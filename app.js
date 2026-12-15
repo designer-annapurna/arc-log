@@ -293,7 +293,9 @@ Back|Seated Cable Row (Wide Grip)|Cable
 Biceps|Wide-grip Barbell Curl|Barbell
 Biceps|Reverse Cable Curl (Zig-zag)|Cable
 Triceps|One-arm Overhead Tricep Extension|Dumbbell
-Triceps|Bench Dip (Weighted)|Plate`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Triceps|Bench Dip (Weighted)|Plate
+Forearms|Machine Wrist Curl|Machine
+Forearms|Machine Reverse Wrist Curl|Machine`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);
@@ -324,7 +326,7 @@ function save() {
 }
 /* Called by cloud.js */
 const App = {
-  fresh, render: () => render(),
+  fresh, render: () => render(), lib: () => LIB,
   getS: () => S,
   setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { } },
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
@@ -565,7 +567,7 @@ function toast(msg, kind) { document.querySelectorAll('.toast').forEach(t => t.r
   d.innerHTML = `<span class="t-ic" aria-hidden="true">${k === 'ok' ? '✓' : k === 'bad' ? '!' : 'i'}</span><span>${esc(k === 'ok' ? String(msg).replace(/\s*✓\s*$/, '') : msg)}</span>`;
   const sheet = [...document.querySelectorAll('.modal .sheet')].pop(), dock = [...document.querySelectorAll('.rv-dock, .start-row')].find(x => x.offsetParent);
   if (sheet) { d.style.bottom = 'auto'; d.style.top = 'calc(12px + env(safe-area-inset-top))'; }
-  else if (dock) { const r = dock.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > innerHeight * .55) d.style.bottom = Math.round(innerHeight - r.top + 10) + 'px'; }
+  else if (dock) { const r = dock.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > innerHeight * .55) d.style.bottom = Math.round(innerHeight - r.top + 18) + 'px'; }
   document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
   setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 250); }, k === 'bad' ? 3200 : 2600); }
 /* Phone back button: every inner page sits on top of the Workout page in browser history,
@@ -584,7 +586,7 @@ addEventListener('pointerdown', () => { try { const st = history.state || ROOT; 
   const st = history.state || ROOT, m = st.m ? 1 : 0, d = st.d || 0;
   const want = { t, s, d: 0 };
   if (t === 'workout' && !s) { if (d + m > 0) histBack(d + m); else history.replaceState(st.g ? { ...ROOT, g: 1 } : ROOT, ''); return; }
-  if (!s && st.t === t && st.s && d > 0) { histBack(1 + m); return; }
+  if (!s && st.t === t && st.s && d > 0) { histBack(Math.max(1, d - 1) + m); return; }
   if (m) { history.replaceState({ ...want, d: Math.max(d, 1) }, ''); return; }
   if (s && st.t === t && st.s !== s) { history.pushState({ ...want, d: d + 1 }, ''); return; }
   if (d === 0) history.pushState({ ...want, d: 1 }, ''); else history.replaceState({ ...want, d }, '');
@@ -1668,12 +1670,13 @@ function vHEdit() {
       <p class="small" id="heErr" role="alert" style="color:var(--bad);margin:8px 2px 0;min-height:1.2em"></p></div>
     ${wkCardsHtml(D)}
     <button class="btn alt wide" data-a="addEx" type="button" style="margin:4px 0 12px">+ Exercise jodo</button><div style="height:90px" aria-hidden="true"></div>
-    <div class="rv-actions rv-dock"><button class="btn alt" data-a="cancel" type="button">Cancel</button><button class="btn wide" data-a="saveH" type="button">Save karo</button></div>`;
+    <div class="rv-actions rv-dock"><button class="icon-btn danger" data-a="delH" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="btn alt" data-a="cancel" type="button">Cancel</button><button class="btn wide" data-a="saveH" type="button">Save karo</button></div>`;
   const top = { heN: 'name', heD: '_d', heT: '_t', heH: '_h', heM: '_m' };
   wkBind(D, {
     input: e => { const k = top[e.target.id]; if (k) { D[k] = e.target.value; $('heErr').textContent = ''; } },
     click: a => {
       if (a === 'cancel') return history.back();
+      if (a === 'delH') return ask('Ye workout history se delete karna hai?', () => { trashPut('workout', w); S.workouts = S.workouts.filter(x => x !== w); hDraft = null; CUR = null; save(); go('history'); trashToast(); }, true);
       if (a === 'addEx') return pickExercises(ids => { ids.forEach(x => D.items.push({ ex: x, sets: [{ w: null, r: null, done: false }] })); render(); });
       if (a === 'saveH' && hSave(w)) history.back(); } });
 }
@@ -1688,6 +1691,41 @@ function vShareList() {
     if (a === 'viewR' || a === 'shareR') shareRoutine(r); };
   view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); shareRoutine(S.routines.find(x => x.id === e.target.dataset.id)); } };
 }
+const SOCIAL = [
+  { k: 'yt', name: 'YouTube', handle: '@The_Abhinav_Arc', url: 'https://www.youtube.com/@The_Abhinav_Arc', ic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="currentColor"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>' },
+  { k: 'ig', name: 'Instagram', handle: '@the_abhinav_arc', url: 'https://www.instagram.com/the_abhinav_arc', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>' },
+  { k: 'fb', name: 'Facebook', handle: 'Abhinav Vyas', url: 'https://www.facebook.com/profile.php?id=61595576904714', ic: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M13.2 19v-6h2l.3-2.4h-2.3V9.2c0-.7.2-1.1 1.2-1.1h1.2V6a16 16 0 0 0-1.8-.1c-1.8 0-3 1.1-3 3.1v1.6H8.8V13h2v6z" fill="#fff"/></svg>' }];
+function socialCard() {
+  return `<div class="card soc-card"><p class="h" style="margin-top:0">Mujhe follow karo</p>
+    <div class="soc-list">${SOCIAL.map(x => `<a class="soc soc-${x.k}" href="${x.url}" target="_blank" rel="noopener noreferrer"><span class="soc-ic">${x.ic}</span><span class="sp"><b>${x.name}</b><span class="small mute">${esc(x.handle)}</span></span><span class="soc-go" aria-hidden="true">↗</span></a>`).join('')}</div>
+    <p class="credit">Made by <b>Abhinav Vyas</b></p></div>`;
+}
+function installCard() {
+  const inApp = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (inApp) return `<div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small" style="margin:0;color:var(--ok)">✓ App aapke phone par install hai. Isse home screen ke icon se kholo.</p></div>`;
+  const step = (n, t) => `<li><span class="ins-n">${n}</span><span>${t}</span></li>`;
+  return `<div class="card ins-card"><p class="h" style="margin-top:0">Phone par app ki tarah install karo</p>
+    <p class="small mute" style="margin:0 0 10px">Install karne ke baad Arc Log home screen par ek app ki tarah khulegi, poori screen me, aur bina internet ke bhi chalegi.</p>
+    ${window.__instP ? '<button class="btn wide" data-a="instNow" type="button" style="margin-bottom:12px">⬇ Abhi install karo</button>' : ''}
+    <div class="ins-tabs" role="tablist"><button type="button" role="tab" data-os="and" class="${ios ? '' : 'on'}" aria-selected="${!ios}">Android</button><button type="button" role="tab" data-os="ios" class="${ios ? 'on' : ''}" aria-selected="${ios}">iPhone</button></div>
+    <ol class="ins-steps" data-for="and" ${ios ? 'hidden' : ''}>
+      ${step(1, 'Ye link <b>Google Chrome</b> me kholo (Instagram ya WhatsApp ke andar wale browser me install nahi hota; wahan ⋮ dabake "Open in Chrome" chuno).')}
+      ${step(2, 'Upar right corner me <b>⋮</b> (teen dots) dabao.')}
+      ${step(3, '<b>"Install app"</b> ya <b>"Add to Home screen"</b> dabao.')}
+      ${step(4, 'Agar "Add to Home screen" aaye to <b>"Install"</b> chuno (shortcut nahi).')}
+      ${step(5, 'Popup me phir se <b>"Install"</b> dabao.')}
+      ${step(6, 'Home screen par <b>Arc Log</b> ka icon aa jayega. Ab app wahi se kholo.')}</ol>
+    <ol class="ins-steps" data-for="ios" ${ios ? '' : 'hidden'}>
+      ${step(1, 'Ye link <b>Safari</b> me kholo (Instagram ya WhatsApp ke andar se nahi; wahan ••• dabake "Open in Safari" chuno).')}
+      ${step(2, 'Neeche beech me <b>Share</b> button dabao (dabba jisme upar teer bana hai). iPad par ye upar right me hota hai.')}
+      ${step(3, 'List ko thoda upar scroll karo aur <b>"Add to Home Screen"</b> dabao. Na dikhe to neeche "Edit Actions" se jod lo.')}
+      ${step(4, '"Open as Web App" on rehne do aur upar right me <b>"Add"</b> dabao.')}
+      ${step(5, 'Home screen par <b>Arc Log</b> ka icon aa jayega. Ab app wahi se kholo.')}</ol>
+    <p class="small mute" style="margin:8px 0 0">Data aapke account me online save rehta hai, isliye app me wahi email se login karo jisse abhi kiya hai.</p></div>`;
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__instP = e; if (typeof tab !== 'undefined' && tab === 'more' && !sub) render(); });
+addEventListener('appinstalled', () => { window.__instP = null; if (tab === 'more') render(); });
 function vMore() {
   const isProf = sub === 'profile', P = S.profile;
   view.innerHTML = isProf ? `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Profile</p></div>
@@ -1699,9 +1737,9 @@ function vMore() {
       <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>
     <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
       <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
-    <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
     <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
       <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>
+    ${socialCard()}
     <div class="card acc-del"><p class="h" style="margin-top:0">Account delete karo</p><p class="small mute" style="margin:0 0 10px">Aapka account aur saara online data hamesha ke liye mit jayega.</p>
       <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
@@ -1712,12 +1750,16 @@ function vMore() {
       <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>
     <div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
       <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>
-`;
-  view.onclick = e => { const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
+    ${socialCard()}
+    ${installCard()}`;
+  view.onclick = e => { const b = e.target.closest('[data-rest],[data-a],[data-os]'); if (!b) return;
     if (b.dataset.a === 'shareList') return go('more', 'share');
     if (b.dataset.a === 'trash') return go('more', 'trash');
     if (b.dataset.a === 'back') return history.back();
     if (b.dataset.a === 'pfEdit') return profileSheet(false);
+    if (b.dataset.a === 'instNow') { const p = window.__instP; if (!p) return; window.__instP = null; p.prompt(); p.userChoice.then(c => { if (c && c.outcome === 'accepted') toast('App install ho gayi ✓'); render(); }).catch(() => { }); return; }
+    if (b.dataset.os) { view.querySelectorAll('[data-os]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+      view.querySelectorAll('.ins-steps').forEach(x => x.hidden = x.dataset.for !== b.dataset.os); return; }
     if (b.dataset.rest) { S.settings.rest = +b.dataset.rest; save(); render(); }
     if (b.dataset.a === 'exp') { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `arc-log-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
