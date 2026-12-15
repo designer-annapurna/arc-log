@@ -429,7 +429,7 @@ function swipeable(el, onDel = () => delRoutine(el.dataset.id)) {
   let x0 = 0, y0 = 0, dx = 0, base = 0, drag = false, decided = false, horiz = false;
   const set = (v, anim) => { card.style.transition = anim ? 'transform .22s ease' : 'none'; card.style.transform = v ? `translateX(${v}px)` : ''; el.classList.toggle('open', v <= -OPEN / 2); if (v < 0) el.classList.add('mv'); else if (anim) setTimeout(() => { if (!card.style.transform) el.classList.remove('mv'); }, 240); else el.classList.remove('mv'); del.tabIndex = v <= -OPEN / 2 ? 0 : -1; del.setAttribute('aria-hidden', v <= -OPEN / 2 ? 'false' : 'true'); };
   const closeOthers = () => view.querySelectorAll('.swipe.open').forEach(o => { if (o !== el) { o.querySelector('.swipe-card').style.transition = 'transform .22s ease'; o.querySelector('.swipe-card').style.transform = ''; o.classList.remove('open'); setTimeout(() => o.classList.remove('mv'), 240); } });
-  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
+  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip, input')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
   card.addEventListener('pointermove', e => { if (!drag) return; const mx = e.clientX - x0, my = e.clientY - y0;
     if (!decided && Math.hypot(mx, my) > 8) { decided = true; horiz = Math.abs(mx) > Math.abs(my); if (horiz) { closeOthers(); card.setPointerCapture(e.pointerId); } }
     if (!horiz) return; dx = mx; let v = base + dx; if (v > 0) v = 0; if (v < -OPEN) v = -OPEN - (-OPEN - v) * 0.25; set(v, false); });
@@ -454,7 +454,7 @@ function vRoutineEdit() {
     <p class="h" style="margin-top:16px">Exercises</p>
     ${r.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">Order badalne ke liye ⠿ pakad kar upar-neeche khiskao.</p>' : ''}
     ${r.items.length ? '<p class="small mute" style="margin:-4px 0 8px">Exercise hatane ke liye left swipe karo.</p>' : ''}
-    <div id="exList">${r.items.map((it, i) => `<div class="swipe ri-wrap" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card ri swipe-card">
+    <div id="exList">${r.items.map((it, i) => `<div class="swipe srow ri-wrap" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card ri swipe-card">
       <button class="grip" type="button" aria-label="${esc(exById(it.ex).name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
       ${thumb(exById(it.ex), 'sm')}<b class="sp">${esc(exById(it.ex).name)}</b>
       <label class="setsL small mute">Sets<input class="setsIn" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"></label>
@@ -486,28 +486,54 @@ function sortable(list, onMove, rowSel = '.ri-wrap') {
     e.preventDefault(); const i = +g.closest(rowSel).dataset.i, j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= rows().length) return;
     onMove(i, j); const ng = $('exList') && $('exList').querySelectorAll('.grip')[j]; if (ng) ng.focus(); });
   list.addEventListener('pointerdown', e => {
-    const g = e.target.closest('.grip'); if (!g || (e.pointerType === 'mouse' && e.button)) return;
+    const g = e.target.closest('.grip'); if (!g || (e.pointerType === 'mouse' && e.button) || document.querySelector('.srow.ghost')) return;
     e.preventDefault(); g.setPointerCapture(e.pointerId);
-    const row = g.closest(rowSel), all = rows(), from = all.indexOf(row), gap = 12;
-    const tops = all.map(el => el.getBoundingClientRect().top), h = row.getBoundingClientRect().height + gap;
+    const row = g.closest(rowSel), all = rows(), from = all.indexOf(row);
+    const rects = all.map(el => el.getBoundingClientRect()), rb = rects[from];
+    const gap = all.length > 1 ? (from + 1 < all.length ? rects[from + 1].top - rb.bottom : rb.top - rects[from - 1].bottom) : 0;
+    const h = rb.height + gap;
+    /* the card that follows the finger */
     const ghost = row.cloneNode(true); ghost.classList.add('ghost'); ghost.removeAttribute('data-i');
-    const rb = row.getBoundingClientRect(); Object.assign(ghost.style, { left: rb.left + 'px', top: rb.top + 'px', width: rb.width + 'px' });
-    document.body.appendChild(ghost); row.classList.add('slot'); all.forEach(el => { if (el !== row) el.style.transition = 'transform .18s ease'; });
-    let y0 = e.clientY, sy0 = scrollY, to = from, lastY = e.clientY, scrollT = null, moved = false;
+    Object.assign(ghost.style, { left: rb.left + 'px', top: rb.top + 'px', width: rb.width + 'px', height: rb.height + 'px' });
+    document.body.appendChild(ghost);
+    row.classList.add('slot');                       /* original stays as an invisible gap */
+    all.forEach(el => { if (el !== row) el.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)'; });
+    requestAnimationFrame(() => ghost.classList.add('lift'));
+    const y0 = e.clientY, sy0 = scrollY;
+    let to = from, lastY = y0, moved = false, raf = 0, scrollT = 0;
+    const sc = () => scrollY - sy0;
     const place = () => {
-      const dy = lastY - y0 + (scrollY - sy0), mid = rb.top - (scrollY - sy0) + dy + rb.height / 2;
-      ghost.style.transform = `translateY(${lastY - y0}px) scale(1.02)`;
-      to = from; for (let k = 0; k < all.length; k++) { if (k === from) continue; const c = tops[k] - (scrollY - sy0) + all[k].offsetHeight / 2; if (k > from && mid > c) to = k; if (k < from && mid < c && to === from) to = k; }
-      for (let k = 0; k < all.length; k++) { const el = all[k]; if (el === row) continue;
-        el.style.transform = k > from && k <= to ? `translateY(${-h}px)` : k < from && k >= to ? `translateY(${h}px)` : ''; }
-      row.style.transform = to !== from ? `translateY(${(tops[to] - tops[from]) + (to > from ? (all[to].offsetHeight - row.offsetHeight) : 0)}px)` : '';
+      raf = 0;
+      ghost.style.transform = `translateY(${lastY - y0}px)`;
+      const top = rb.top + (lastY - y0) + sc(), bot = top + rb.height;   /* ghost edges, in page coords of the start */
+      to = from;
+      for (let k = from + 1; k < all.length; k++) if (bot > rects[k].top + Math.min(rects[k].height, rb.height) / 2) to = k;
+      for (let k = from - 1; k >= 0; k--) if (top < rects[k].bottom - Math.min(rects[k].height, rb.height) / 2) to = k;
+      for (let k = 0; k < all.length; k++) { if (k === from) continue;
+        all[k].style.transform = k > from && k <= to ? `translateY(${-h}px)` : k < from && k >= to ? `translateY(${h}px)` : ''; }
     };
-    const edge = () => { if (!moved) { scrollT = requestAnimationFrame(edge); return; } const z = 70, vh = innerHeight; const v = lastY < z ? -10 : lastY > vh - z - 70 ? 10 : 0; if (v) { scrollBy(0, v); place(); } scrollT = requestAnimationFrame(edge); };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(place); };
+    const edge = () => {
+      if (moved) { const z = 80, v = lastY < z ? -Math.ceil((z - lastY) / 8) : lastY > innerHeight - z - 60 ? Math.ceil((lastY - innerHeight + z + 60) / 8) : 0;
+        if (v) { scrollBy(0, v); schedule(); } }
+      scrollT = requestAnimationFrame(edge);
+    };
     scrollT = requestAnimationFrame(edge);
-    const move = ev => { lastY = ev.clientY; if (Math.abs(lastY - y0) > 6) moved = true; place(); };
-    const up = () => { cancelAnimationFrame(scrollT); g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
-      ghost.remove(); row.classList.remove('slot'); all.forEach(el => { el.style.transition = ''; el.style.transform = ''; });
-      if (to !== from) { onMove(from, to); try { navigator.vibrate && navigator.vibrate(15); } catch (x) { } } };
+    const move = ev => { lastY = ev.clientY; if (Math.abs(lastY - y0) > 4) moved = true; schedule(); };
+    const up = () => {
+      cancelAnimationFrame(scrollT); cancelAnimationFrame(raf);
+      g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+      /* glide the card into its new place, then save the new order */
+      const finalTop = to > from ? rects[to].bottom - rb.height : rects[to].top;
+      ghost.classList.remove('lift'); ghost.classList.add('drop');
+      ghost.style.transform = `translateY(${finalTop - rb.top - sc()}px)`;
+      setTimeout(() => {
+        ghost.remove(); row.classList.remove('slot');
+        all.forEach(el => { el.style.transition = 'none'; el.style.transform = ''; });
+        if (to !== from) { onMove(from, to); try { navigator.vibrate && navigator.vibrate(15); } catch (x) { } }
+        else requestAnimationFrame(() => all.forEach(el => { el.style.transition = ''; }));
+      }, 200);
+    };
     g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
     try { navigator.vibrate && navigator.vibrate(10); } catch (x) { }
   });
@@ -555,7 +581,7 @@ function vActive() {
   const A = S.active;
   $('topRight').innerHTML = `<span class="mute small" id="elapsed">${fmtDur((Date.now() - A.start) / 1000)}</span>`;
   view.innerHTML = `<input class="in" id="wName" value="${esc(A.name)}" maxlength="40" style="font-weight:800;font-size:18px;margin-bottom:12px" aria-label="Workout ka naam">
-    ${A.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">Order badalne ke liye ⠿ pakad kar upar-neeche khiskao.</p>' : ''}
+    ${A.items.length ? '<p class="small mute" style="margin:-4px 0 8px">⠿ pakad kar order badlo. Hatane ke liye card left swipe karo.</p>' : ''}
     <div id="exList">${A.items.map((it, i) => exCard(it, i)).join('') || '<div class="empty">Neeche se exercise jodo.</div>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
@@ -570,12 +596,14 @@ function vActive() {
     if (a === 'ck') toggleSet(i, si);
     if (a === 'cancel') ask('Ye workout cancel karna hai? Iska data save nahi hoga.', () => { S.active = null; stopRest(); save(); go('workout'); }, true);
     if (a === 'finish') finish(); };
-  sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); save(); render(); }, '.ex');
+  view.querySelectorAll('.ex-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = A.items[i]; if (!it || document.querySelector('.modal')) return;
+    ask(`"${exById(it.ex).name}" ko is workout se hatana hai? Iske sets bhi hat jayenge.`, () => { A.items.splice(i, 1); save(); render(); toast('Exercise hata di'); }, true); }));
+  sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); save(); render(); }, '.ex-wrap');
   drawRest();
 }
 function exCard(it, i) {
   const ex = exById(it.ex), prev = lastSets(it.ex);
-  return `<div class="ex" data-i="${i}"><div class="ex-h"><button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>${thumb(ex)}<b>${esc(ex.name)}</b><button class="btn alt sm" data-a="rmEx" data-i="${i}" type="button" aria-label="Exercise hatao">✕</button></div>
+  return `<div class="swipe srow ex-wrap" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="ex swipe-card"><div class="ex-h">${thumb(ex)}<b>${esc(ex.name)}</b><button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button></div>
     <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => `${kg(s.w || 0)}×${s.r || 0}`).join(', ') : 'Pehli baar'}</div>
     <div class="sets"><div class="hd">Set</div><div class="hd">Pichhla</div><div class="hd">kg</div><div class="hd">Reps</div><div class="hd">✓</div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
@@ -583,7 +611,7 @@ function exCard(it, i) {
       <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.5" min="0" value="${s.w ?? ''}" placeholder="${p ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>
       <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="numeric" min="0" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} reps"></div>
       <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button>`; }).join('')}
-    </div><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button" style="margin-top:8px">+ Set</button></div>`;
+    </div><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button" style="margin-top:8px">+ Set</button></div></div>`;
 }
 function toggleSet(i, si) {
   const it = S.active.items[i], s = it.sets[si], p = (lastSets(it.ex) || [])[si];
