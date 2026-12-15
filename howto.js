@@ -164,5 +164,5 @@
     }
     return null;
   }
-  window.exSteps = ex => { try { const r = ex.muscle === 'Chest' ? chest(ex) : ex.muscle === 'Back' ? back(ex) : ex.muscle === 'Legs' ? legs(ex) : null; return r && r.map(cap); } catch (e) { return null; } };
+  window.exSteps = ex0 => { if (ex0 && Array.isArray(ex0.steps) && ex0.steps.length) return ex0.steps.map(String); const ex = ex0 && ex0.imgName ? { ...ex0, name: ex0.imgName } : ex0; try { const r = ex.muscle === 'Chest' ? chest(ex) : ex.muscle === 'Back' ? back(ex) : ex.muscle === 'Legs' ? legs(ex) : null; return r && r.map(cap); } catch (e) { return null; } };
 })();

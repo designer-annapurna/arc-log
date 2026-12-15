@@ -181,7 +181,7 @@
   const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   /* exercises that are the same movement share one picture */
   const SAME = { 'bench-press-dumbbell': 'flat-dumbbell-press' };
-  window.exPhoto = ex => { const k = SAME[slug(ex.name)] || slug(ex.name); return PHOTOS.has(k) ? 'img/' + k + '.webp' : null; };
+  window.exPhoto = ex => { const nm = ex.imgName || ex.name, k = SAME[slug(nm)] || slug(nm); return PHOTOS.has(k) ? 'img/' + k + '.webp' : null; };
   const cache = new Map();
   window.exImg = ex => {
     const key = ex.muscle === 'Chest' ? ex.id + ex.name : '_default';

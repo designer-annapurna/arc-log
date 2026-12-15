@@ -246,4 +246,8 @@ window.cloudGetShare = async id => {
 };
 window.cloudShareAdded = id => updateDoc(doc(db, 'shares', id), { adds: increment(1) }).catch(() => { });
 window.cloudUser = () => auth.currentUser;
+/* exercise catalog changes made on the admin page: readable by everyone */
+const loadCatalog = () => getDocs(collection(db, 'catalog')).then(q => { const list = q.docs.map(d => ({ id: d.id, ...d.data() }));
+  dispatchEvent(new CustomEvent('catalog', { detail: list })); }).catch(() => { });
+loadCatalog(); addEventListener('online', loadCatalog);
 window.dispatchEvent(new Event('cloud-ready'));

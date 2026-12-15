@@ -289,7 +289,7 @@ LIB.push(...EXTRA);
 
 /* ---------- data ---------- */
 function fresh() {
-  const id = n => LIB.find(e => e.name === n).id, rt = (name, list) => ({ id: uid(), name, items: list.map(n => ({ ex: id(n), sets: 3 })) });
+  const id = n => (LIB.find(e => (e.imgName || e.name) === n) || LIB.find(e => e.name === n) || LIB[0]).id, rt = (name, list) => ({ id: uid(), name, items: list.map(n => ({ ex: id(n), sets: 3 })) });
   return { v: 1, custom: [], workouts: [], runs: [], active: null, settings: { rest: 90 },
     routines: [rt('Push day', ['Bench Press (Barbell)', 'Incline Bench Press (Dumbbell)', 'Dumbbell Shoulder Press', 'Lateral Raise', 'Tricep Pushdown']),
       rt('Pull day', ['Lat Pulldown', 'Seated Cable Row', 'One-arm Dumbbell Row', 'Face Pull', 'Dumbbell Curl']),
@@ -323,7 +323,9 @@ function showApp(on) {
   document.body.classList.toggle('noauth', !on);
 }
 /* how a set is logged: wr = kg × reps, r = reps only, t = time, wd = kg + meters, d = meters */
+const KMAP = { wr: { k: 'wr', lab: 'Reps' }, r: { k: 'r', lab: 'Reps' }, sec: { k: 't', u: 'sec', lab: 'Sec' }, min: { k: 't', u: 'min', lab: 'Min' }, d: { k: 'd', lab: 'Meter' }, wd: { k: 'wd', lab: 'Meter' } };
 function exType(ex) {
+  if (ex.k && KMAP[ex.k]) return KMAP[ex.k];
   const n = (ex.name || '').toLowerCase();
   if (n.includes('(seconds)')) return { k: 't', u: 'sec', lab: 'Sec' };
   if (n.includes('(minutes)')) return { k: 't', u: 'min', lab: 'Min' };
@@ -401,6 +403,28 @@ function ssMenu(items, i, done) {
 
 const exById = id => LIB.find(e => e.id === id) || S.custom.find(e => e.id === id) || { id, name: 'Unknown exercise', muscle: '', equip: '' };
 const allEx = () => [...LIB, ...S.custom];
+/* ---------- admin catalog: name edits, new and removed exercises, set from the admin page (Firestore catalog/*) ---------- */
+const CAT_KEY = 'arclog_cat';
+const LIB_ORIG = new Map(LIB.map(e => [e.id, { ...e }]));
+function applyCatalog(list) {
+  if (!Array.isArray(list)) return;
+  for (let i = LIB.length - 1; i >= 0; i--) if (LIB[i].admin) LIB.splice(i, 1);           /* drop admin-added ones, re-add below */
+  for (const e of LIB) { const o = LIB_ORIG.get(e.id); if (o) { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, o); } }
+  for (const d of list) {
+    if (!d || typeof d.name !== 'string') continue;
+    if (d.base) { const e = LIB.find(x => x.id === d.base); if (!e) continue;
+      if (d.status === 'deleted') { e.hidden = true; continue; }
+      if (!e.imgName) e.imgName = e.name;
+      Object.assign(e, { name: d.name.slice(0, 60), muscle: MUSCLES.includes(d.muscle) ? d.muscle : e.muscle, equip: d.equip || e.equip }); if (d.k) e.k = d.k; else delete e.k; if (Array.isArray(d.steps) && d.steps.length) e.steps = d.steps.slice(0, 10);
+    } else if (d.status !== 'deleted') {
+      LIB.push({ id: 'a_' + d.id, name: d.name.slice(0, 60), muscle: MUSCLES.includes(d.muscle) ? d.muscle : 'Full body', equip: d.equip || 'Other', ...(d.k ? { k: d.k } : {}), ...(d.img ? { imgName: d.img } : {}), ...(Array.isArray(d.steps) && d.steps.length ? { steps: d.steps.slice(0, 10) } : {}), admin: true });
+    } else if (d.status === 'deleted') { /* an admin-added exercise that was removed again: keep it for old workouts only */
+      LIB.push({ id: 'a_' + d.id, name: d.name.slice(0, 60), muscle: d.muscle || 'Full body', equip: d.equip || 'Other', ...(d.k ? { k: d.k } : {}), hidden: true, admin: true });
+    }
+  }
+}
+try { applyCatalog(JSON.parse(localStorage.getItem(CAT_KEY) || '[]')); } catch (e) { }
+addEventListener('catalog', e => { try { localStorage.setItem(CAT_KEY, JSON.stringify(e.detail)); } catch (x) { } applyCatalog(e.detail); if (S) render(); });
 
 /* last finished sets for an exercise */
 function lastSets(exId, beforeTs = Infinity) {
@@ -487,14 +511,16 @@ function sheetIn(m, close) {
     if (!sh.querySelector('.grab')) sh.insertAdjacentHTML('afterbegin', '<span class="grab" aria-hidden="true"></span>');
     m.classList.add('rise');
     let y0 = null, x0 = 0, dy = 0, drag = false;
-    const inScroll = t => { const sc = t.closest('.pk-list, .pg-list, .sh-list, .ss-pick'); return sc && sc.scrollTop > 0; };
-    const start = (x, y, t) => { if (t.closest('input, textarea, select') || sh.scrollTop > 0 || inScroll(t)) return; y0 = y; x0 = x; dy = 0; drag = false; };
+    const inScroll = t => { for (let el = t; el && el !== sh.parentNode; el = el.parentElement) { if (el.scrollTop > 0) return true; } return false; };
+    let blockUntil = 0;
+    sh.addEventListener('click', ev => { if (Date.now() < blockUntil) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+    const start = (x, y, t) => { if (t.closest('input, textarea, select') || sh.scrollTop > 0 || inScroll(t) || (m.querySelector('.pk-list, .pg-list') && t.closest('.pk-list, .pg-list, .filters'))) return; y0 = y; x0 = x; dy = 0; drag = false; };
     const move = (x, y, e) => { if (y0 == null) return; dy = y - y0;
       if (!drag) { if (dy > 10 && dy > Math.abs(x - x0)) { drag = true; sh.style.transition = 'none'; } else if (Math.abs(dy) > 10 || Math.abs(x - x0) > 10) { y0 = null; return; } else return; }
       if (e && e.cancelable) e.preventDefault(); sh.style.transform = `translateY(${Math.max(0, dy)}px)`; };
     const end = () => { if (y0 == null) return; y0 = null; if (!drag) return;
       if (dy > Math.min(140, sh.offsetHeight * .3)) close(); else { sh.style.transition = 'transform .2s ease'; sh.style.transform = ''; }
-      sh.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); setTimeout(() => { drag = false; }, 0); };
+      blockUntil = Date.now() + 350; drag = false; };
     sh.addEventListener('touchstart', e => e.touches.length === 1 && start(e.touches[0].clientX, e.touches[0].clientY, e.target), { passive: true });
     sh.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
     sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
@@ -696,6 +722,8 @@ async function storyImage(r) {
 }
 /* opening a shared link: #r/<id> → preview → add to my routines */
 let pendingShare = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1] || null;
+const shareSeen = new Set();
+if (pendingShare) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
 async function openShared() {
   if (!pendingShare || !S || !USER || document.querySelector('.modal.shared')) return;
   if (window.__shBusy) return; window.__shBusy = true; try { await openShared2(); } finally { window.__shBusy = false; }
@@ -703,13 +731,13 @@ async function openShared() {
 async function openShared2() {
   const id = pendingShare;
   let loading = document.querySelector('.modal.sh-loading');
-  if (!loading) { loading = modal(`<div class="sh-load" role="status"><span class="spin" aria-hidden="true"></span><p>Workout load ho raha hai…</p></div>`).m; loading.classList.add('sh-loading'); }
+  if (!loading) { loading = document.createElement('div'); loading.className = 'modal sh-loading'; loading.innerHTML = `<div class="sheet"><div class="sh-load" role="status"><span class="spin" aria-hidden="true"></span><p>Workout load ho raha hai…</p></div></div>`; document.body.appendChild(loading); }
   if (!window.cloudGetShare) { addEventListener('cloud-ready', openShared, { once: true }); return; }
   let d = null; try { d = await window.cloudGetShare(id); } catch (x) { }
   loading.remove();
-  pendingShare = null; try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
+  pendingShare = null; shareSeen.add(id); try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
   if (!d) { toast('Ye workout link kaam nahi kar raha'); return; }
-  const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && x.name === it.name) || allEx().find(x => x.name.toLowerCase() === String(it.name).toLowerCase()) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
+  const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && (x.name === it.name || x.imgName === it.name)) || allEx().find(x => x.name.toLowerCase() === String(it.name).toLowerCase()) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
   const { m, close } = modal(`<p class="small mute" style="margin:0">Kisi ne aapke saath workout share kiya</p>
     <h2 style="font-size:28px;margin:4px 0 4px">${esc(d.name || 'Workout')}</h2>
     <p class="small mute" style="margin:0 0 12px">${items.length} exercises · ${items.reduce((a, it) => a + (+it.sets || 0), 0)} sets</p>
@@ -727,7 +755,9 @@ async function openShared2() {
       S.routines.unshift(r); save(); close(); tab = 'workout'; sub = null; render(); toast(`"${r.name}" aapke workouts me jud gaya ✓`); });
   m.classList.add('shared');
 }
-addEventListener('hashchange', () => { const h = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1]; if (h) { pendingShare = h; openShared(); } });
+addEventListener('hashchange', () => { const h = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1];
+  if (!h) return; try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
+  if (shareSeen.has(h)) return; pendingShare = h; openShared(); });
 
 /* ---------- routine view: all exercises with sets, Edit and Start on top ---------- */
 let SIV = [];
@@ -882,7 +912,7 @@ function sortable(list, onMove, rowSel = '.ri-wrap') {
 function pickExercises(cb) {
   let q = '', mus = 'All'; const sel = new Set(); let pinned = new Set();   /* chosen ones go on top when the list is re-filtered */
   const words = () => q.toLowerCase().split(/\s+/).filter(Boolean);
-  const listHtml = () => allEx().filter(e => { const hay = (e.name + ' ' + e.equip + ' ' + e.muscle + ' ' + (MH[e.muscle] || '')).toLowerCase();
+  const listHtml = () => allEx().filter(e => !e.hidden).filter(e => { const hay = (e.name + ' ' + e.equip + ' ' + e.muscle + ' ' + (MH[e.muscle] || '')).toLowerCase();
       return (mus === 'All' || e.muscle === mus) && words().every(w => hay.includes(w)); }).sort((a, b) => (pinned.has(b.id) - pinned.has(a.id)) || a.name.localeCompare(b.name))
     .map(e => `<div class="pick ${sel.has(e.id) ? 'sel' : ''}" data-id="${e.id}" role="checkbox" tabindex="0" aria-checked="${sel.has(e.id)}"><span class="pk-th">${thumb(e)}${sel.has(e.id) ? '<span class="pk-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18 8"/></svg></span>' : ''}</span><span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span class="pk-info" data-info="${e.id}" role="button" tabindex="0" aria-label="${esc(e.name)} kaise karein"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></span></div>`).join('')
     || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
@@ -941,7 +971,7 @@ function newExercise(name, cb) {
       if (!e.target.closest('[data-a=ok]')) return; const inp = m.querySelector('#neN'), n = inp.value.trim().replace(/\s+/g, ' '), er = m.querySelector('#neErr');
       const bad = t => { er.textContent = t; inp.classList.add('bad'); inp.focus(); };
       if (n.length < 2) return bad('Exercise ka naam likho (kam se kam 2 akshar).');
-      if (allEx().some(x => x.name.toLowerCase() === n.toLowerCase())) return bad('Ye exercise pehle se list me hai. Search me dhundo.');
+      if (allEx().some(x => !x.hidden && x.name.toLowerCase() === n.toLowerCase())) return bad('Ye exercise pehle se list me hai. Search me dhundo.');
       const ex = { id: 'c' + uid(), name: n, muscle: m.querySelector('#neM').value, equip: m.querySelector('#neE').value }; S.custom.push(ex); save(); close(); cb(ex.id); });
 }
 
@@ -953,7 +983,7 @@ function startWorkout(r) {
 }
 let rest = null, restTick = null, SIA = [];
 /* running workout name: plain heading, pencil opens a text box only when you want to rename */
-const awTitle = A => `<h2 class="aw-name">${esc(A.name || 'Workout')}</h2><button class="aw-edit" data-a="rename" type="button" aria-label="Workout ka naam badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`;
+const awTitle = A => `<h2 class="aw-name">${esc(A.name || 'Workout')}</h2><button class="aw-edit" data-a="shareA" type="button" aria-label="Ye workout share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button><button class="aw-edit" data-a="rename" type="button" aria-label="Workout ka naam badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`;
 /* tap a column heading in a running exercise: a sheet explains what goes there */
 function hdInfo(k, it) {
   const T = exType(exById(it.ex)), u = T.k === 't' ? (T.u === 'sec' ? 'seconds' : 'minutes') : '';
@@ -970,6 +1000,8 @@ function hdInfo(k, it) {
   modal(`<div class="hd-sheet"><p class="hd-t">${esc(D[0])}</p><p class="hd-d">${esc(D[1])}</p>
     <button class="btn wide" data-a="ok" type="button">Samajh gaya!</button></div>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
 }
+/* the running workout as a plan (exercises, set count, supersets) so it can be shared */
+const activeAsPlan = () => { const A = S.active; return { id: 'active', name: A.name || 'Workout', items: A.items.map(it => ({ ex: it.ex, sets: Math.max(1, Math.min(12, it.sets.length)), ...(it.g ? { g: it.g } : {}) })) }; };
 let renamedAt = 0;
 function renameActive() {
   if (Date.now() - renamedAt < 500) return;
@@ -1006,7 +1038,8 @@ function vActive() {
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
     <div style="height:70px"></div>`;
-  $('awTitle').onclick = e => { if (!e.target.closest('[data-a=rename]')) return; e.stopPropagation(); renameActive(); };
+  $('awTitle').onclick = e => { if (e.target.closest('[data-a=shareA]')) { e.stopPropagation(); return shareRoutine(activeAsPlan()); }
+    if (!e.target.closest('[data-a=rename]')) return; e.stopPropagation(); renameActive(); };
   view.oninput = e => { const t = e.target; if (t.dataset.f == null) return; const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, v = num(t.value);
     s[f] = v; const ok = v == null || okVal(exType(exById(it.ex)), f, f === 'w' ? v : v);
     t.classList.toggle('bad', !ok && t.value !== ''); if (s.done && !ok) { s.done = false; t.closest('.sets').querySelectorAll(`[data-s="${t.dataset.s}"]`).forEach(x => { x.classList.remove('on'); x.parentElement.classList.remove('done'); }); }
@@ -1314,6 +1347,8 @@ function vMore() {
         <input type="checkbox" id="restOn" role="switch" ${S.settings.restOn === false ? '' : 'checked'}><span class="sw" aria-hidden="true"></span></label>
       <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
       <p class="small mute" style="margin:8px 0 0">Har set ✓ karne par itna rest timer chalega.</p></div>
+    ${S.routines.length ? `<div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 8px">Workout chal raha ho tab bhi yahan se apne saved workouts share kar sakte ho.</p>
+      <div class="mshare">${S.routines.map(r => `<button class="ms-row" data-share="${r.id}" type="button"><span class="sp"><b>${esc(r.name || 'Bina naam ka workout')}</b><span class="small mute">${r.items.length} exercises</span></span><span class="ms-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></span></button>`).join('')}</div></div>` : ''}
     <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
       <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
       <div class="row"><button class="btn alt sp" data-a="logout" type="button">Logout</button><button class="btn red sp" data-a="delAcc" type="button">Account delete karo</button></div></div>
@@ -1322,7 +1357,8 @@ function vMore() {
     <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
     <div class="card"><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
       <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>`;
-  view.onclick = e => { const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
+  view.onclick = e => { const sh = e.target.closest('[data-share]'); if (sh) return shareRoutine(S.routines.find(r => r.id === sh.dataset.share));
+    const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
     if (b.dataset.rest) { S.settings.rest = +b.dataset.rest; save(); render(); }
     if (b.dataset.a === 'exp') { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `arc-log-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
