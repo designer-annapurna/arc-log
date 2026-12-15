@@ -13,8 +13,8 @@ const e1rm = (w, r) => r > 0 ? w * (1 + r / 30) : 0;
 const kg = v => (Math.round(v * 10) / 10).toLocaleString('en-IN');
 
 /* ---------- exercise library (own list) ---------- */
-const MUSCLES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
-const MH = { Chest: 'Chhati', Back: 'Peeth', Legs: 'Pair', Shoulders: 'Kandhe', Arms: 'Haath', Core: 'Pet / Core' };
+const MUSCLES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Full body', 'Cardio'];
+const MH = { Chest: 'Chhati', Back: 'Peeth', Legs: 'Pair', Shoulders: 'Kandhe', Arms: 'Haath', Core: 'Pet / Core', 'Full body': 'Full body', Cardio: 'Cardio' };
 const LIB = [
   ['Bench Press (Barbell)', 'Chest', 'Barbell'], ['Incline Bench Press (Dumbbell)', 'Chest', 'Dumbbell'], ['Flat Dumbbell Press', 'Chest', 'Dumbbell'], ['Dumbbell Fly', 'Chest', 'Dumbbell'],
   ['Cable Crossover', 'Chest', 'Cable'], ['Machine Chest Press', 'Chest', 'Machine'], ['Push-up', 'Chest', 'Bodyweight'], ['Chest Dip', 'Chest', 'Bodyweight'], ['Pec Deck', 'Chest', 'Machine'],
@@ -29,6 +29,263 @@ const LIB = [
   ['Tricep Pushdown', 'Arms', 'Cable'], ['Skull Crusher', 'Arms', 'Barbell'], ['Overhead Tricep Extension', 'Arms', 'Dumbbell'], ['Close-grip Bench Press', 'Arms', 'Barbell'], ['Bench Dip', 'Arms', 'Bodyweight'],
   ['Plank (seconds)', 'Core', 'Bodyweight'], ['Crunch', 'Core', 'Bodyweight'], ['Hanging Leg Raise', 'Core', 'Bodyweight'], ['Cable Crunch', 'Core', 'Cable'], ['Russian Twist', 'Core', 'Bodyweight'], ['Ab Wheel Rollout', 'Core', 'Bodyweight']
 ].map(([name, muscle, equip], i) => ({ id: 'x' + i, name, muscle, equip }));
+// more exercises, added later: new ids ('y' + index) so saved workouts keep pointing to the right exercise
+const EXTRA = `Chest|Bench Press (Dumbbell)|Dumbbell
+Chest|Bench Press (Smith Machine)|Smith Machine
+Chest|Incline Bench Press (Barbell)|Barbell
+Chest|Incline Bench Press (Smith Machine)|Smith Machine
+Chest|Decline Bench Press (Barbell)|Barbell
+Chest|Decline Bench Press (Dumbbell)|Dumbbell
+Chest|Floor Press (Barbell)|Barbell
+Chest|Floor Press (Dumbbell)|Dumbbell
+Chest|Incline Dumbbell Fly|Dumbbell
+Chest|Decline Dumbbell Fly|Dumbbell
+Chest|Cable Fly (Low to High)|Cable
+Chest|Cable Fly (High to Low)|Cable
+Chest|Incline Cable Fly|Cable
+Chest|Single-arm Cable Fly|Cable
+Chest|Machine Fly|Machine
+Chest|Incline Machine Press|Machine
+Chest|Decline Machine Press|Machine
+Chest|Hammer Strength Chest Press|Machine
+Chest|Svend Press|Other
+Chest|Dumbbell Pullover|Dumbbell
+Chest|Squeeze Press (Dumbbell)|Dumbbell
+Chest|Landmine Press|Barbell
+Chest|Incline Push-up|Bodyweight
+Chest|Decline Push-up|Bodyweight
+Chest|Diamond Push-up|Bodyweight
+Chest|Wide Push-up|Bodyweight
+Chest|Weighted Push-up|Bodyweight
+Chest|Knee Push-up|Bodyweight
+Chest|Plyo Push-up|Bodyweight
+Chest|Weighted Dip|Bodyweight
+Chest|Ring Dip|Bodyweight
+Chest|Band Chest Press|Band
+Back|Sumo Deadlift|Barbell
+Back|Trap Bar Deadlift|Barbell
+Back|Rack Pull|Barbell
+Back|Deficit Deadlift|Barbell
+Back|Dumbbell Deadlift|Dumbbell
+Back|Weighted Pull-up|Bodyweight
+Back|Assisted Pull-up (Machine)|Machine
+Back|Neutral-grip Pull-up|Bodyweight
+Back|Wide-grip Pull-up|Bodyweight
+Back|Weighted Chin-up|Bodyweight
+Back|Wide-grip Lat Pulldown|Cable
+Back|Close-grip Lat Pulldown|Cable
+Back|Reverse-grip Lat Pulldown|Cable
+Back|Single-arm Lat Pulldown|Cable
+Back|Machine Lat Pulldown|Machine
+Back|Pendlay Row|Barbell
+Back|Yates Row (Underhand)|Barbell
+Back|Bent-over Dumbbell Row (Both arms)|Dumbbell
+Back|Chest-supported Dumbbell Row|Dumbbell
+Back|Chest-supported T-Bar Row|Machine
+Back|Seal Row|Barbell
+Back|Machine Row|Machine
+Back|Hammer Strength High Row|Machine
+Back|Hammer Strength Low Row|Machine
+Back|Single-arm Cable Row|Cable
+Back|Meadows Row|Barbell
+Back|Smith Machine Row|Smith Machine
+Back|Inverted Row|Bodyweight
+Back|Renegade Row|Dumbbell
+Back|Cable Pullover (Rope)|Cable
+Back|Good Morning|Barbell
+Back|Back Extension (Hyperextension)|Bodyweight
+Back|Weighted Back Extension|Other
+Back|Reverse Hyperextension|Machine
+Back|Superman|Bodyweight
+Back|Band Pulldown|Band
+Back|Band Row|Band
+Legs|Squat (Smith Machine)|Smith Machine
+Legs|Box Squat|Barbell
+Legs|Pause Squat|Barbell
+Legs|Zercher Squat|Barbell
+Legs|Overhead Squat|Barbell
+Legs|Safety Bar Squat|Barbell
+Legs|Belt Squat|Machine
+Legs|Pendulum Squat|Machine
+Legs|V-Squat|Machine
+Legs|Reverse Hack Squat|Machine
+Legs|Dumbbell Squat|Dumbbell
+Legs|Kettlebell Goblet Squat|Kettlebell
+Legs|Sissy Squat|Bodyweight
+Legs|Pistol Squat|Bodyweight
+Legs|Bodyweight Squat|Bodyweight
+Legs|Jump Squat|Bodyweight
+Legs|Split Squat|Dumbbell
+Legs|Smith Machine Split Squat|Smith Machine
+Legs|Forward Lunge|Dumbbell
+Legs|Reverse Lunge|Dumbbell
+Legs|Lateral Lunge|Dumbbell
+Legs|Curtsy Lunge|Dumbbell
+Legs|Barbell Lunge|Barbell
+Legs|Bodyweight Lunge|Bodyweight
+Legs|Step-up|Dumbbell
+Legs|Box Jump|Bodyweight
+Legs|Single-leg Leg Press|Machine
+Legs|Horizontal Leg Press|Machine
+Legs|Single-leg Leg Extension|Machine
+Legs|Romanian Deadlift (Dumbbell)|Dumbbell
+Legs|Single-leg Romanian Deadlift|Dumbbell
+Legs|Stiff-leg Deadlift|Barbell
+Legs|Standing Leg Curl|Machine
+Legs|Nordic Hamstring Curl|Bodyweight
+Legs|Glute Ham Raise|Machine
+Legs|Glute Bridge|Bodyweight
+Legs|Single-leg Glute Bridge|Bodyweight
+Legs|Barbell Glute Bridge|Barbell
+Legs|Hip Thrust (Machine)|Machine
+Legs|Hip Thrust (Smith Machine)|Smith Machine
+Legs|Single-leg Hip Thrust|Bodyweight
+Legs|Cable Pull-through|Cable
+Legs|Cable Glute Kickback|Cable
+Legs|Glute Kickback (Machine)|Machine
+Legs|Hip Abduction (Machine)|Machine
+Legs|Hip Adduction (Machine)|Machine
+Legs|Cable Hip Abduction|Cable
+Legs|Band Lateral Walk|Band
+Legs|Frog Pump|Bodyweight
+Legs|Donkey Calf Raise|Machine
+Legs|Calf Press (Leg Press)|Machine
+Legs|Single-leg Calf Raise|Dumbbell
+Legs|Smith Machine Calf Raise|Smith Machine
+Legs|Bodyweight Calf Raise|Bodyweight
+Legs|Tibialis Raise|Other
+Legs|Wall Sit (seconds)|Bodyweight
+Shoulders|Seated Overhead Press (Barbell)|Barbell
+Shoulders|Seated Dumbbell Shoulder Press|Dumbbell
+Shoulders|Push Press|Barbell
+Shoulders|Machine Shoulder Press|Machine
+Shoulders|Smith Machine Shoulder Press|Smith Machine
+Shoulders|Landmine Shoulder Press|Barbell
+Shoulders|Single-arm Dumbbell Shoulder Press|Dumbbell
+Shoulders|Z Press|Barbell
+Shoulders|Behind-the-neck Press|Barbell
+Shoulders|Kettlebell Press|Kettlebell
+Shoulders|Machine Lateral Raise|Machine
+Shoulders|Seated Lateral Raise|Dumbbell
+Shoulders|Lean-away Lateral Raise|Dumbbell
+Shoulders|Single-arm Cable Lateral Raise|Cable
+Shoulders|Cable Front Raise|Cable
+Shoulders|Plate Front Raise|Other
+Shoulders|Barbell Front Raise|Barbell
+Shoulders|Reverse Pec Deck|Machine
+Shoulders|Cable Rear Delt Fly|Cable
+Shoulders|Bent-over Rear Delt Raise|Dumbbell
+Shoulders|Cable Upright Row|Cable
+Shoulders|Dumbbell Upright Row|Dumbbell
+Shoulders|Y-Raise|Dumbbell
+Shoulders|Lu Raise|Dumbbell
+Shoulders|Handstand Push-up|Bodyweight
+Shoulders|Pike Push-up|Bodyweight
+Shoulders|Band Pull-apart|Band
+Shoulders|Cable External Rotation|Cable
+Shoulders|Cable Internal Rotation|Cable
+Shoulders|Cuban Press|Dumbbell
+Shoulders|Shrug (Barbell)|Barbell
+Shoulders|Shrug (Machine)|Machine
+Shoulders|Shrug (Smith Machine)|Smith Machine
+Shoulders|Shrug (Cable)|Cable
+Arms|EZ Bar Curl|EZ Bar
+Arms|Incline Dumbbell Curl|Dumbbell
+Arms|Seated Dumbbell Curl|Dumbbell
+Arms|Concentration Curl|Dumbbell
+Arms|Spider Curl|Dumbbell
+Arms|Preacher Curl (EZ Bar)|EZ Bar
+Arms|Preacher Curl (Dumbbell)|Dumbbell
+Arms|Machine Bicep Curl|Machine
+Arms|Rope Hammer Curl (Cable)|Cable
+Arms|Bayesian Cable Curl|Cable
+Arms|Single-arm Cable Curl|Cable
+Arms|Reverse Curl|EZ Bar
+Arms|Zottman Curl|Dumbbell
+Arms|Drag Curl|Barbell
+Arms|21s Bicep Curl|Barbell
+Arms|Cross-body Hammer Curl|Dumbbell
+Arms|Band Curl|Band
+Arms|Tricep Pushdown (Rope)|Cable
+Arms|Tricep Pushdown (V-bar)|Cable
+Arms|Reverse-grip Tricep Pushdown|Cable
+Arms|Single-arm Tricep Pushdown|Cable
+Arms|Overhead Cable Tricep Extension|Cable
+Arms|EZ Bar Skull Crusher|EZ Bar
+Arms|Dumbbell Skull Crusher|Dumbbell
+Arms|JM Press|Barbell
+Arms|Tricep Kickback (Dumbbell)|Dumbbell
+Arms|Tricep Kickback (Cable)|Cable
+Arms|Seated Dip Machine|Machine
+Arms|Machine Tricep Extension|Machine
+Arms|French Press|EZ Bar
+Arms|Tricep Dip|Bodyweight
+Arms|Band Tricep Pushdown|Band
+Arms|Wrist Curl|Dumbbell
+Arms|Reverse Wrist Curl|Dumbbell
+Arms|Barbell Wrist Curl|Barbell
+Arms|Plate Pinch (seconds)|Other
+Arms|Dead Hang (seconds)|Bodyweight
+Core|Side Plank (seconds)|Bodyweight
+Core|Hollow Hold (seconds)|Bodyweight
+Core|L-sit (seconds)|Bodyweight
+Core|Dead Bug|Bodyweight
+Core|Bird Dog|Bodyweight
+Core|Bicycle Crunch|Bodyweight
+Core|Reverse Crunch|Bodyweight
+Core|Oblique Crunch|Bodyweight
+Core|Sit-up|Bodyweight
+Core|Decline Sit-up|Bodyweight
+Core|Lying Leg Raise|Bodyweight
+Core|Hanging Knee Raise|Bodyweight
+Core|Captain's Chair Leg Raise|Machine
+Core|Toes to Bar|Bodyweight
+Core|V-up|Bodyweight
+Core|Mountain Climber|Bodyweight
+Core|Flutter Kicks|Bodyweight
+Core|Heel Touches|Bodyweight
+Core|Pallof Press|Cable
+Core|Cable Woodchopper|Cable
+Core|Landmine Rotation|Barbell
+Core|Ab Crunch Machine|Machine
+Core|Weighted Crunch|Other
+Core|Dragon Flag|Bodyweight
+Core|Kneeling Ab Wheel Rollout|Bodyweight
+Core|Side Bend (Dumbbell)|Dumbbell
+Full body|Power Clean|Barbell
+Full body|Hang Clean|Barbell
+Full body|Clean and Jerk|Barbell
+Full body|Snatch|Barbell
+Full body|Power Snatch|Barbell
+Full body|Thruster|Barbell
+Full body|Dumbbell Thruster|Dumbbell
+Full body|Burpee|Bodyweight
+Full body|Kettlebell Swing|Kettlebell
+Full body|Kettlebell Snatch|Kettlebell
+Full body|Kettlebell Clean and Press|Kettlebell
+Full body|Turkish Get-up|Kettlebell
+Full body|Farmer's Walk (meters)|Dumbbell
+Full body|Sled Push (meters)|Other
+Full body|Sled Pull (meters)|Other
+Full body|Battle Ropes (seconds)|Other
+Full body|Wall Ball|Other
+Full body|Man Maker|Dumbbell
+Full body|Bear Crawl (meters)|Bodyweight
+Cardio|Treadmill Run (minutes)|Machine
+Cardio|Incline Treadmill Walk (minutes)|Machine
+Cardio|Stationary Bike (minutes)|Machine
+Cardio|Spin Bike (minutes)|Machine
+Cardio|Rowing Machine (minutes)|Machine
+Cardio|Elliptical (minutes)|Machine
+Cardio|Stair Climber (minutes)|Machine
+Cardio|Assault Bike (minutes)|Machine
+Cardio|Ski Erg (minutes)|Machine
+Cardio|Jump Rope (minutes)|Other
+Cardio|Swimming (minutes)|Other
+Cardio|Sprint (meters)|Bodyweight
+Cardio|Jumping Jacks|Bodyweight
+Cardio|High Knees (seconds)|Bodyweight`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+LIB.push(...EXTRA);
 
 /* ---------- data ---------- */
 function fresh() {
@@ -132,7 +389,9 @@ function vRoutineEdit() {
 /* ---------- exercise picker ---------- */
 function pickExercises(cb) {
   let q = '', mus = 'All'; const sel = new Set();
-  const listHtml = () => allEx().filter(e => (mus === 'All' || e.muscle === mus) && e.name.toLowerCase().includes(q.toLowerCase()))
+  const words = () => q.toLowerCase().split(/\s+/).filter(Boolean);
+  const listHtml = () => allEx().filter(e => { const hay = (e.name + ' ' + e.equip + ' ' + e.muscle + ' ' + (MH[e.muscle] || '')).toLowerCase();
+      return (mus === 'All' || e.muscle === mus) && words().every(w => hay.includes(w)); }).sort((a, b) => a.name.localeCompare(b.name))
     .map(e => `<button class="pick ${sel.has(e.id) ? 'sel' : ''}" data-id="${e.id}" type="button"><span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span>${sel.has(e.id) ? '✓' : '+'}</span></button>`).join('')
     || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
   const { m, close } = modal(`<div class="row"><p class="h sp" style="margin:0">Exercise chuno</p><button class="btn sm" data-a="ok" type="button">Jodo (<span id="pkN">0</span>)</button></div>
@@ -149,7 +408,7 @@ function pickExercises(cb) {
 function newExercise(name, cb) {
   modal(`<p class="h">Nayi exercise</p><label class="l" for="neN">Naam</label><input class="in" id="neN" value="${esc(name)}" maxlength="40">
     <label class="l" for="neM">Muscle</label><select class="in" id="neM">${MUSCLES.map(x => `<option value="${x}">${MH[x]}</option>`).join('')}</select>
-    <label class="l" for="neE">Equipment</label><select class="in" id="neE">${['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Bodyweight', 'Other'].map(x => `<option>${x}</option>`).join('')}</select>
+    <label class="l" for="neE">Equipment</label><select class="in" id="neE">${['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Bodyweight', 'Smith Machine', 'Kettlebell', 'EZ Bar', 'Band', 'Other'].map(x => `<option>${x}</option>`).join('')}</select>
     <button class="btn wide" data-a="ok" type="button" style="margin-top:14px">Banao</button>`, (e, close, m) => {
       if (!e.target.closest('[data-a=ok]')) return; const n = m.querySelector('#neN').value.trim(); if (!n) return;
       const ex = { id: 'c' + uid(), name: n, muscle: m.querySelector('#neM').value, equip: m.querySelector('#neE').value }; S.custom.push(ex); save(); close(); cb(ex.id); });
