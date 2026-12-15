@@ -254,12 +254,38 @@ ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 ol.steps li{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;line-height:1.5;font-size:15.5px}
 ol.steps .num{flex:none;width:28px;height:28px;border-radius:50%;background:rgba(142,241,74,.14);color:var(--ok);font-weight:800;display:grid;place-items:center;font-size:14px;margin-top:-1px}
 .info-empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:16px;color:var(--mute);text-align:center}
+.sets.one{grid-template-columns:34px 1fr 1.5fr 48px}
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:18px 18px 16px;margin-bottom:14px;border:1px solid #23301b;background:radial-gradient(120% 90% at 100% 0%,rgba(56,214,255,.16),transparent 55%),radial-gradient(90% 90% at 0% 100%,rgba(142,241,74,.18),transparent 60%),var(--card)}
+.hero-hi{margin:0 0 12px;color:var(--mute);font-weight:600}
+.hero-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hero-row b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:40px;line-height:1}
+.hero-row b small{font-size:18px;color:var(--mute)}
+.hero-row span{font-size:13px;color:var(--mute)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:16px 0 10px}
+.week span{height:34px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--mute);background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.week span.on{background:var(--ok);border-color:var(--ok);color:#10140c}
+.week span.today{outline:2px solid var(--cy);outline-offset:1px}
+.hero-last{margin:0;font-size:13px;color:var(--mute)}
+.hero-last b{color:var(--ink)}
+.start-empty{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:16px;font-size:17px;box-shadow:0 10px 28px rgba(142,241,74,.22)}
+.start-empty svg{width:20px;height:20px}
+.sec-h{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+.sec-h h2{flex:1;font-size:24px}
+.empty-r{border:1px dashed var(--line);border-radius:16px;padding:18px;text-align:center;color:var(--mute)}
+.rcard{padding:14px}
+.rc-top{display:flex;align-items:flex-start;gap:10px}
+.rc-name{display:block;font-size:18px}
+.rc-meta{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.rc-thumbs{display:flex;gap:6px;margin:12px 0;overflow:hidden}
+.rc-thumbs .thumb.sm{width:56px;height:42px}
+.rc-thumbs .more{flex:none;width:44px;height:42px;border-radius:10px;display:grid;place-items:center;background:var(--card2);color:var(--mute);font-weight:700;font-size:13px}
+.rc-go{min-height:48px;border-radius:12px}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=19"></script>
-<script src="howto.js?v=19"></script>
-<script src="app.js?v=19"></script>
-<script type="module" src="cloud.js?v=19"></script>
+<script src="imgs.js?v=20"></script>
+<script src="howto.js?v=20"></script>
+<script src="app.js?v=20"></script>
+<script type="module" src="cloud.js?v=20"></script>
 </body>
 </html>

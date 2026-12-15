@@ -1,6 +1,5 @@
 /* Arc Log: workout tracker. Data is kept on the phone and synced to the user's account (cloud.js). */
 {
-const FORM_CHECK = 'https://designer-annapurna.github.io/form-check/';
 const KEY = 'arclog_v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -322,6 +321,19 @@ function showApp(on) {
   $('auth').hidden = on; $('view').hidden = !on; $('tabs').hidden = !on; $('topRight').hidden = !on;
   document.body.classList.toggle('noauth', !on);
 }
+/* how a set is logged: wr = kg × reps, r = reps only, t = time, wd = kg + meters, d = meters */
+function exType(ex) {
+  const n = (ex.name || '').toLowerCase();
+  if (n.includes('(seconds)')) return { k: 't', u: 'sec', lab: 'Sec' };
+  if (n.includes('(minutes)')) return { k: 't', u: 'min', lab: 'Min' };
+  if (n.includes('(meters)')) return ex.equip === 'Bodyweight' || ex.equip === 'Other' && !/walk|sled/.test(n) ? { k: 'd', lab: 'Meter' } : { k: 'wd', lab: 'Meter' };
+  if (ex.equip === 'Bodyweight' && !n.startsWith('weighted')) return { k: 'r', lab: 'Reps' };
+  return { k: 'wr', lab: 'Reps' };
+}
+function fmtSet(ex, s) {
+  const t = exType(ex), r = s.r || 0;
+  return t.k === 'r' ? `${r} reps` : t.k === 't' ? (t.u === 'sec' ? `${r}s` : `${r} min`) : t.k === 'd' ? `${r} m` : t.k === 'wd' ? `${kg(s.w || 0)}kg · ${r}m` : `${kg(s.w || 0)}×${r}`;
+}
 const thumb = (ex, cls = '') => { const ph = window.exPhoto && exPhoto(ex);
   return ph ? `<span class="thumb photo ${cls}" data-thumb="${ex.id}"><img src="${ph}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb ${cls}" data-thumb="${ex.id}">${window.exImg ? exImg(ex) : ''}</span>`; };
 const exById = id => LIB.find(e => e.id === id) || S.custom.find(e => e.id === id) || { id, name: 'Unknown exercise', muscle: '', equip: '' };
@@ -357,8 +369,9 @@ function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(
 function guard() { try { const st = history.state || ROOT; if (!st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
 function go(t, s = null) {
   tab = t; sub = s; render(); window.scrollTo(0, 0); setTimeout(guard, 0);
-/* browsers may skip a history entry added before the first tap, so add a fresh one after the first tap */
-addEventListener('pointerdown', () => { try { const st = history.state || ROOT; if (st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 2 }, ''); } catch (e) { } }, { once: true, capture: true });
+/* browsers may skip history entries that were added without a tap (on load, or right after back),
+   so every tap on the Workout page leaves one fresh guard entry in place */
+addEventListener('pointerdown', () => { try { const st = history.state || ROOT; if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });
   clearTimeout(modalBackT);
   const st = history.state || ROOT, m = st.m ? 1 : 0, d = st.d || 0;
   const want = { t, s, d: 0 };
@@ -405,18 +418,28 @@ function render() {
 /* ---------- start screen ---------- */
 function vStart() {
   const last = S.workouts.at(-1), wk = weekStats();
+  const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], todayI = (new Date().getDay() + 6) % 7;
+  const done = new Set(S.workouts.filter(w => w.start >= mon.getTime()).map(w => (new Date(w.start).getDay() + 6) % 7));
+  const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  const DEL = '<button class="swipe-del" data-a="delR" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button>';
   view.innerHTML = `
-    <div class="card"><div class="row"><div class="sp"><div class="mute small">Is hafte</div><div class="big">${wk.n} <span class="small mute" style="font-family:'Fira Sans'">workouts</span></div></div>
-      <div style="text-align:right"><div class="mute small">Volume</div><div class="big">${kg(wk.vol / 1000)}<span class="small mute" style="font-family:'Fira Sans'"> t</span></div></div></div>
-      ${last ? `<p class="small mute" style="margin:8px 0 0">Pichhla workout: ${esc(last.name)} · ${fmtDate(last.start)}</p>` : ''}</div>
-    <button class="btn wide" data-a="empty" type="button">+ Khaali workout shuru karo</button>
-    <div class="row" style="margin:18px 0 8px"><p class="h sp" style="margin:0">Mere routines</p><button class="btn alt sm" data-a="newR" type="button">+ Naya routine</button></div>
-    ${S.routines.length ? '<p class="small mute" style="margin:-2px 0 8px">Delete karne ke liye card ko left swipe karo.</p>' : ''}
-    ${S.routines.map(r => `<div class="swipe" data-id="${r.id}"><button class="swipe-del" data-a="delR" data-id="${r.id}" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card swipe-card"><div class="row"><b class="sp" style="font-size:17px">${esc(r.name || "Bina naam ka routine")}</b><button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
-      <div class="routine-items">${r.items.map(it => esc(exById(it.ex).name) + ` ×${it.sets}`).join(' · ') || 'Koi exercise nahi'}</div>
-      <button class="btn wide" data-a="startR" data-id="${r.id}" type="button">▶ ${esc(r.name || "Routine")} shuru karo</button></div></div>`).join('')}
-    <a class="card row" href="${FORM_CHECK}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;border-color:#2f4a1d">
-      <span style="font-size:28px">🎥</span><span class="sp"><b>Form Check</b><br><span class="small mute">Set ki video daalo, form score aur coach video pao</span></span><span class="mute">↗</span></a>`;
+    <section class="hero">
+      <p class="hero-hi">${hello} 💪</p>
+      <div class="hero-row"><div><b>${wk.n}</b><span>Is hafte workouts</span></div><div><b>${kg(wk.vol / 1000)}<small> t</small></b><span>Is hafte volume</span></div></div>
+      <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : ''}">${d}</span>`).join('')}</div>
+      ${last ? `<p class="hero-last">Pichhla: <b>${esc(last.name)}</b> · ${fmtDate(last.start)}</p>` : '<p class="hero-last">Aaj se shuru karte hain.</p>'}
+    </section>
+    <button class="btn wide start-empty" data-a="empty" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Khaali workout shuru karo</button>
+    <div class="sec-h"><h2>Mere routines</h2><button class="btn alt sm" data-a="newR" type="button">+ Naya</button></div>
+    ${S.routines.length ? '<p class="small mute" style="margin:-4px 0 10px">Delete karne ke liye card ko left swipe karo.</p>' : '<div class="empty-r">Abhi koi routine nahi. "+ Naya" se apna pehla routine banao.</div>'}
+    ${S.routines.map(r => { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
+      const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3);
+      return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard">
+        <div class="rc-top"><div class="sp"><b class="rc-name">${esc(r.name || 'Bina naam ka routine')}</b><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
+          <button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
+        ${ex.length ? `<div class="rc-thumbs">${ex.slice(0, 5).map(e => thumb(e, 'sm')).join('')}${ex.length > 5 ? `<span class="more">+${ex.length - 5}</span>` : ''}</div>` : '<p class="small mute" style="margin:8px 0 0">Koi exercise nahi</p>'}
+        <button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button></div></div>`; }).join('')}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
@@ -588,7 +611,7 @@ function exInfo(ex) {
       <h2 class="info-title">${esc(ex.name)}</h2>
       <div class="info-tags"><span class="tag mus">${esc(MH[ex.muscle] || ex.muscle)}</span><span class="tag">${esc(ex.equip)}</span></div>
       ${sessions ? `<div class="info-stats"><div><b>${kg(b.w)}</b><span>Sabse bhaari kg</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM kg</span></div><div><b>${sessions}</b><span>Baar kiya</span></div></div>
-        ${last ? `<p class="info-last">Pichhli baar: ${last.map(x => `${kg(x.w || 0)}×${x.r || 0}`).join(', ')}</p>` : ''}` : ''}
+        ${last ? `<p class="info-last">Pichhli baar: ${last.map(x => fmtSet(ex, x)).join(', ')}</p>` : ''}` : ''}
       <p class="info-h">Steps</p>
       ${steps ? `<ol class="steps">${steps.map((x, k) => `<li><span class="num">${k + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol>` : '<div class="info-empty">Is exercise ke steps jald jodenge.</div>'}
     </div></div>`,
@@ -636,21 +659,21 @@ function vActive() {
   drawRest();
 }
 function exCard(it, i) {
-  const ex = exById(it.ex), prev = lastSets(it.ex);
+  const ex = exById(it.ex), prev = lastSets(it.ex), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
   return `<div class="swipe srow ex-wrap" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="ex swipe-card"><div class="ex-h"><button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>${thumb(ex)}<b>${esc(ex.name)}</b></div>
-    <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => `${kg(s.w || 0)}×${s.r || 0}`).join(', ') : 'Pehli baar'}</div>
-    <div class="sets"><div class="hd">Set</div><div class="hd">Pichhla</div><div class="hd">kg</div><div class="hd">Reps</div><div class="hd">✓</div>
+    <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => fmtSet(ex, s)).join(', ') : 'Pehli baar'}</div>
+    <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="hd">Set</div><div class="hd">Pichhla</div>${T.k === 'wr' || T.k === 'wd' ? '<div class="hd">kg</div>' : ''}<div class="hd">${T.lab}</div><div class="hd">✓</div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
-      return `<div class="n" data-a="rmSet" data-i="${i}" data-s="${j}" title="Set hatane ke liye dabao">${j + 1}</div><div class="pv">${p ? `${kg(p.w || 0)}×${p.r || 0}` : '–'}</div>
-      <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.5" min="0" value="${s.w ?? ''}" placeholder="${p ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>
-      <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="numeric" min="0" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} reps"></div>
+      return `<div class="n" data-a="rmSet" data-i="${i}" data-s="${j}" title="Set hatane ke liye dabao">${j + 1}</div><div class="pv">${p ? fmtSet(ex, p) : '–'}</div>
+      ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.5" min="0" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
+      <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="numeric" min="0" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}"></div>
       <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button>`; }).join('')}
     </div><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button" style="margin-top:8px">+ Set</button></div></div>`;
 }
 function toggleSet(i, si) {
   const it = S.active.items[i], s = it.sets[si], p = (lastSets(it.ex) || [])[si];
   if (!s.done) { if (s.w == null && p) s.w = p.w; if (s.r == null && p) s.r = p.r; if (s.w == null) s.w = 0;
-    if (!s.r) { toast('Pehle reps likho'); return; } s.done = true; startRest(); }
+    if (!s.r) { const T = exType(exById(S.active.items[i].ex)); toast(T.k === 't' ? 'Pehle time likho' : T.k === 'd' || T.k === 'wd' ? 'Pehle meter likho' : 'Pehle reps likho'); return; } s.done = true; startRest(); }
   else s.done = false;
   save(); render();
 }
@@ -701,7 +724,7 @@ function vDetail() {
     <h2 style="margin:12px 0 4px">${esc(w.name)}</h2><p class="mute small" style="margin:0 0 12px">${new Date(w.start).toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short' })}</p>
     <div class="stat"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>Time</span></div><div><b>${kg(volOf(w))}</b><span>Volume (kg)</span></div><div><b>${setsOf(w)}</b><span>Sets</span></div></div>
     ${(w.prs || []).length ? `<div class="card" style="margin-top:12px"><b>🏆 Records</b>${w.prs.map(p => `<p style="margin:4px 0" class="small">${esc(p)}</p>`).join('')}</div>` : ''}
-    ${w.items.map(it => `<div class="card" style="margin-top:12px"><b>${esc(exById(it.ex).name)}</b>${it.sets.map((s, j) => `<div class="row small" style="margin-top:6px"><span class="mute" style="width:46px">Set ${j + 1}</span><b>${kg(s.w || 0)} kg × ${s.r}</b></div>`).join('')}</div>`).join('')}
+    ${w.items.map(it => `<div class="card" style="margin-top:12px"><b>${esc(exById(it.ex).name)}</b>${it.sets.map((s, j) => `<div class="row small" style="margin-top:6px"><span class="mute" style="width:46px">Set ${j + 1}</span><b>${fmtSet(exById(it.ex), s)}</b></div>`).join('')}</div>`).join('')}
     <div class="row" style="margin-top:12px"><button class="btn alt sp" data-a="again" type="button">Ye workout dobara karo</button><button class="btn red sp" data-a="del" type="button">Delete</button></div>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'back') go('history');
@@ -804,7 +827,6 @@ function vMore() {
     <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
       <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
     <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
-    <a class="card row" href="${FORM_CHECK}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="sp"><b>🎥 Form Check kholo</b></span><span class="mute">↗</span></a>
     <div class="card"><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
       <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
