@@ -609,7 +609,7 @@ function vRoutineView() {
   const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
   view.innerHTML = `<div class="rv-head"><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>
       <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Banaya: ${madeOn(r)}` : ''}</p>
-      <div class="rv-actions"><button class="btn wide" data-a="start" type="button">▶ Workout shuru karo</button>
+      <div class="rv-actions rv-dock"><button class="btn wide" data-a="start" type="button">▶ Workout shuru karo</button>
         <button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div></div>
     ${r.items.length ? `<ol class="rv-list">${r.items.map((it, k) => { const e = exById(it.ex), p = lastSets(it.ex);
       return `<li class="card rv-row"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b><br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span>${p ? `<br><span class="small mute">Pichhli baar: ${p.map(x => fmtSet(e, x)).join(', ')}</span>` : ''}</span><b class="rv-sets">${it.sets}<small> sets</small></b></li>`; }).join('')}</ol>`
@@ -991,6 +991,6 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
   if (last && d) { USER = last; S = normalize(d); showApp(true); render(); } else showApp(false); })();
 addEventListener('cloud-ready', () => setTimeout(openShared, 500));
 /* sticky parts sit right under the top bar */
-(() => { const top = document.querySelector('.top'); if (!top) return; const set = () => document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px'); set(); try { new ResizeObserver(set).observe(top); } catch (e) { addEventListener('resize', set); } })();
+(() => { const top = document.querySelector('.top'); if (!top) return; const tabs = $('tabs'), set = () => { document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px'); if (tabs && tabs.offsetHeight) document.documentElement.style.setProperty('--tabh', tabs.offsetHeight + 'px'); }; set(); try { const ro = new ResizeObserver(set); ro.observe(top); tabs && ro.observe(tabs); } catch (e) { addEventListener('resize', set); } })();
 setTimeout(() => { if (!window.cloudSave && !S) { const l = $('aLoading'); if (l) l.textContent = 'Login ke liye internet chahiye. Net on karke page dobara kholo.'; } }, 12000);
 }

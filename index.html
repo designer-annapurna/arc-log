@@ -321,10 +321,11 @@ body:has(.modal){overflow:hidden}
 .rv-head{margin-bottom:14px}
 .rv-name{font-size:32px;line-height:1.05;margin:4px 0 4px;word-break:break-word}
 .rv-actions{display:flex;gap:8px;align-items:center;margin-top:14px}
+.rv-dock{position:fixed;left:0;right:0;bottom:var(--tabh,64px);z-index:4;margin:0;padding:10px max(16px, calc((100vw - 720px) / 2 + 14px));background:rgba(12,13,16,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
 .rv-actions .btn.wide{flex:1;min-height:50px}
 .rv-actions .btn.alt{min-height:50px;padding:0 18px}
 .rv-actions .icon-btn{width:50px;height:50px;margin:0}
-.rv-list{list-style:none;margin:0;padding:0}
+.rv-list{list-style:none;margin:0;padding:0 0 calc(96px + env(safe-area-inset-bottom))}
 .rv-row{display:flex;align-items:center;gap:12px}
 .rv-n{flex:none;width:24px;text-align:center;color:var(--mute);font-weight:700}
 .rv-sets{flex:none;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;color:var(--ok);text-align:right}
@@ -337,9 +338,9 @@ body:has(.modal){overflow:hidden}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=27"></script>
-<script src="howto.js?v=27"></script>
-<script src="app.js?v=27"></script>
-<script type="module" src="cloud.js?v=27"></script>
+<script src="imgs.js?v=28"></script>
+<script src="howto.js?v=28"></script>
+<script src="app.js?v=28"></script>
+<script type="module" src="cloud.js?v=28"></script>
 </body>
 </html>
