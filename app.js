@@ -432,10 +432,13 @@ function vStart() {
       <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k < todayI ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : k < todayI ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
       ${last ? `<div class="hero-last"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><span class="sp"><span class="hl-k">Pichhla workout</span><b>${esc(last.name)}</b></span><span class="hl-d">${fmtDate(last.start)}</span></div>` : '<div class="hero-last"><span class="sp hl-k">Aaj se shuru karte hain 💪</span></div>'}
     </section>
-    <div class="start-row"><button class="btn alt start-empty" data-a="empty" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Khaali workout</button>
-      <button class="btn start-new" data-a="newR" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h7M18 14v8M14 18h8"/></svg>Naya workout</button></div>
-    <div class="sec-h"><h2>Mere workouts</h2></div>
-    ${S.routines.length ? '<p class="small mute" style="margin:-4px 0 10px">Delete karne ke liye card ko left swipe karo.</p>' : '<div class="empty-r">Abhi koi workout nahi. "Naya workout" se apna pehla workout banao.</div>'}
+    <div class="start-sticky">
+      <div class="start-row"><button class="btn alt start-empty" data-a="empty" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="sb-t"><b>Abhi shuru karo</b><small>Bina plan, exercise jodte jao</small></span></button>
+        <button class="btn start-new" data-a="newR" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="sb-t"><b>Plan banao</b><small>Save karo, baar-baar use karo</small></span></button></div>
+      <div class="sec-h"><h2>Mere workouts</h2></div>
+      ${S.routines.length ? '<p class="small mute sticky-hint">Delete karne ke liye card ko left swipe karo.</p>' : ''}
+    </div>
+    ${S.routines.length ? '' : '<div class="empty-r">Abhi koi saved workout nahi. "Plan banao" se apna pehla workout banao.</div>'}
     ${S.routines.map(r => { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
       const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
       return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard" data-a="viewR" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(r.name || 'Workout')} kholo">
@@ -987,5 +990,7 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
   const d = last && App.local(last.uid);
   if (last && d) { USER = last; S = normalize(d); showApp(true); render(); } else showApp(false); })();
 addEventListener('cloud-ready', () => setTimeout(openShared, 500));
+/* sticky parts sit right under the top bar */
+(() => { const top = document.querySelector('.top'); if (!top) return; const set = () => document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px'); set(); try { new ResizeObserver(set).observe(top); } catch (e) { addEventListener('resize', set); } })();
 setTimeout(() => { if (!window.cloudSave && !S) { const l = $('aLoading'); if (l) l.textContent = 'Login ke liye internet chahiye. Net on karke page dobara kholo.'; } }, 12000);
 }

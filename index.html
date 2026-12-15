@@ -274,11 +274,18 @@ ol.steps .num{flex:none;width:28px;height:28px;border-radius:50%;background:rgba
 .hl-k{display:block;font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
 .hero-last b{display:block;font-size:15px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hl-d{flex:none;font-size:12.5px;font-weight:700;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.start-sticky{position:sticky;top:var(--toph,56px);z-index:3;margin:0 -16px;padding:10px 16px 6px;background:linear-gradient(var(--bg) 88%,rgba(12,13,16,0))}
 .start-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.start-empty,.start-new{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:16px;font-size:16px;padding:0 10px;white-space:nowrap}
+.start-empty,.start-new{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:64px;border-radius:16px;padding:8px 12px;text-align:left}
+.sb-ic{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+.start-new .sb-ic{background:rgba(0,0,0,.14)}
+.sb-ic svg{width:18px;height:18px}
+.sb-t{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.sb-t b{font-size:15px;white-space:nowrap}
+.sb-t small{font-size:11.5px;font-weight:500;opacity:.75;margin-top:2px;white-space:normal}
+.sticky-hint{margin:-4px 0 4px}
 .start-new{box-shadow:0 10px 28px rgba(142,241,74,.22)}
-.start-empty svg,.start-new svg{width:20px;height:20px;flex:none}
-.sec-h{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+.sec-h{display:flex;align-items:center;gap:10px;margin:16px 0 8px}
 .sec-h h2{flex:1;font-size:24px}
 .empty-r{border:1px dashed var(--line);border-radius:16px;padding:18px;text-align:center;color:var(--mute)}
 .rcard{padding:14px}
@@ -329,9 +336,9 @@ body:has(.modal){overflow:hidden}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=25"></script>
-<script src="howto.js?v=25"></script>
-<script src="app.js?v=25"></script>
-<script type="module" src="cloud.js?v=25"></script>
+<script src="imgs.js?v=26"></script>
+<script src="howto.js?v=26"></script>
+<script src="app.js?v=26"></script>
+<script type="module" src="cloud.js?v=26"></script>
 </body>
 </html>
