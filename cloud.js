@@ -6,7 +6,7 @@ const V = '13.5.1';
 const FB = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(FB + 'firebase-app.js');
 const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
-  signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } = await import(FB + 'firebase-auth.js');
+  signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } = await import(FB + 'firebase-auth.js');
 const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, writeBatch } = await import(FB + 'firebase-firestore.js');
 
 const app = initializeApp({
@@ -119,17 +119,19 @@ window.cloudLogout = async () => { clearTimeout(timer); if (timer) push(); timer
 /* ---------- account delete ---------- */
 window.cloudDelete = () => {
   const u = auth.currentUser; if (!u) return;
+  const viaPw = u.providerData.some(p => p.providerId === 'password');
   const { close } = App.modal(`<p class="h">Account delete karna hai?</p>
-    <p class="small mute">Aapke saare workouts, runs aur routines server se hamesha ke liye mit jayenge. Pakka karne ke liye password daalo.</p>
-    <label class="l" for="delPw">Password</label><input class="in" id="delPw" type="password" autocomplete="current-password">
+    <p class="small mute">Aapke saare workouts, runs aur routines server se hamesha ke liye mit jayenge. ${viaPw ? 'Pakka karne ke liye password daalo.' : 'Pakka karne ke liye Google account dobara chunna hoga.'}</p>
+    ${viaPw ? '<label class="l" for="delPw">Password</label><input class="in" id="delPw" type="password" autocomplete="current-password">' : ''}
     <p class="small" id="delErr" style="color:var(--bad);min-height:1.4em;margin:6px 0"></p>
     <div class="row"><button class="btn alt sp" data-a="no" type="button">Nahi</button><button class="btn red sp" data-a="yes" type="button">Delete karo</button></div>`,
     async (e, close) => {
       const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'no') return close();
-      const pw = $('delPw').value, err = $('delErr'); if (!pw) { err.textContent = 'Password daalo'; return; }
+      const pw = viaPw ? $('delPw').value : '', err = $('delErr'); if (viaPw && !pw) { err.textContent = 'Password daalo'; return; }
       a.disabled = true; err.textContent = 'Delete ho raha hai…';
       try {
-        await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
+        if (viaPw) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
+        else await reauthenticateWithPopup(u, google);
         const uid = u.uid, refs = [doc(db, 'users', uid)];
         for (const c of ['workouts', 'runs']) (await getDocs(collection(db, 'users', uid, c))).forEach(d => refs.push(d.ref));
         for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
@@ -154,24 +156,55 @@ function msg(e) {
     'auth/user-not-found': 'Is email se koi account nahi hai. Naya account banao.',
     'auth/too-many-requests': 'Bahut baar koshish ho gayi. Thodi der baad try karo.',
     'auth/network-request-failed': 'Internet nahi mila. Net on karke dobara try karo.',
-    'auth/requires-recent-login': 'Dobara login karke try karo.'
+    'auth/requires-recent-login': 'Dobara login karke try karo.',
+    'auth/account-exists-with-different-credential': 'Is email se pehle password wala account bana hai. Email aur password se login karo.',
+    'auth/unauthorized-domain': 'Google login is website par abhi chalu nahi hai.',
+    'auth/user-mismatch': 'Wahi Google account chuno jisse login kiya tha.'
   })[c] || 'Kuch gadbad hui. Dobara try karo.';
 }
 let mode = 'login';
+const google = new GoogleAuthProvider();
+google.setCustomParameters({ prompt: 'select_account' });
+const TXT = {
+  login: ['Wapas aao 👋', 'Apne account me login karo.', 'Login'],
+  signup: ['Account banao 💪', 'Free hai. Data online save rahega, kisi bhi phone se dekh sakte ho.', 'Account banao'],
+  reset: ['Password reset', 'Email daalo, naya password banane ka link bhej denge.', 'Link bhejo']
+};
 function setMode(m) {
   mode = m;
-  $('aTitle').textContent = m === 'login' ? 'Login karo' : m === 'signup' ? 'Naya account banao' : 'Password reset';
-  $('aSub').textContent = m === 'login' ? 'Apne email aur password se.' : m === 'signup' ? 'Aapka data is account me online save rahega, kisi bhi phone se login karke dekh sakte ho.' : 'Email daalo, password badalne ka link bhej denge.';
+  const [t, sub, go] = TXT[m];
+  $('aTitle').textContent = t; $('aSub').textContent = sub; $('aGo').textContent = go;
+  const seg = document.querySelector('.seg');
+  seg.hidden = m === 'reset'; seg.classList.toggle('signup', m === 'signup');
+  $('tLogin').setAttribute('aria-selected', m === 'login'); $('tSignup').setAttribute('aria-selected', m === 'signup');
+  $('aGoogle').hidden = $('aOr').hidden = m === 'reset';
+  $('aGoogle').querySelector('span').textContent = m === 'signup' ? 'Google se sign up karo' : 'Google se continue karo';
   $('aPwWrap').hidden = m === 'reset';
   $('aPw').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
-  $('aGo').textContent = m === 'login' ? 'Login' : m === 'signup' ? 'Account banao' : 'Link bhejo';
-  $('aSwitch').innerHTML = m === 'login' ? 'Account nahi hai? <b>Naya banao</b>' : 'Account hai? <b>Login karo</b>';
-  $('aForgot').hidden = m !== 'login';
+  $('aPw').placeholder = m === 'signup' ? 'Password (6+ akshar)' : 'Password';
+  $('aForgot').hidden = m !== 'login'; $('aBack').hidden = m !== 'reset';
   $('aErr').textContent = ''; $('aErr').style.color = '';
 }
-$('aSwitch').onclick = () => setMode(mode === 'login' ? 'signup' : 'login');
+$('tLogin').onclick = () => setMode('login');
+$('tSignup').onclick = () => setMode('signup');
 $('aForgot').onclick = () => setMode('reset');
-$('aShow').onclick = () => { const p = $('aPw'); p.type = p.type === 'password' ? 'text' : 'password'; $('aShow').textContent = p.type === 'password' ? 'Dikhao' : 'Chhupao'; };
+$('aBack').onclick = () => setMode('login');
+$('aShow').onclick = () => {
+  const p = $('aPw'), show = p.type === 'password';
+  p.type = show ? 'text' : 'password';
+  $('aShow').setAttribute('aria-pressed', show); $('aShow').setAttribute('aria-label', show ? 'Password chhupao' : 'Password dikhao');
+  p.focus({ preventScroll: true });
+};
+$('aGoogle').onclick = async () => {
+  const b = $('aGoogle'), err = $('aErr'); err.textContent = ''; b.disabled = true;
+  try { await signInWithPopup(auth, google); }
+  catch (x) {
+    if (x.code === 'auth/popup-blocked' || x.code === 'auth/operation-not-supported-in-this-environment') { try { await signInWithRedirect(auth, google); return; } catch (y) { x = y; } }
+    if (x.code !== 'auth/popup-closed-by-user' && x.code !== 'auth/cancelled-popup-request') err.textContent = msg(x);
+  }
+  b.disabled = false;
+};
+getRedirectResult(auth).catch(x => { $('aErr').textContent = msg(x); });
 $('authForm').onsubmit = async e => {
   e.preventDefault();
   const email = $('aEmail').value.trim(), pw = $('aPw').value, err = $('aErr'), btn = $('aGo');
