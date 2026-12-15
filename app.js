@@ -912,16 +912,20 @@ function startWorkout(r) {
 let rest = null, restTick = null, SIA = [];
 /* running workout name: plain heading, pencil opens a text box only when you want to rename */
 const awTitle = A => `<h2 class="aw-name">${esc(A.name || 'Workout')}</h2><button class="aw-edit" data-a="rename" type="button" aria-label="Workout ka naam badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`;
+let renamedAt = 0;
 function renameActive() {
+  if (Date.now() - renamedAt < 500) return;
   const A = S.active, box = $('awTitle'); if (!A || !box) return;
   box.innerHTML = `<input class="in aw-in" id="wName" value="${esc(A.name || 'Workout')}" maxlength="40" aria-label="Workout ka naam" autocomplete="off"><button class="btn sm aw-ok" data-a="nameOk" type="button">✓</button>`;
-  const inp = $('wName'); inp.focus(); inp.select();
+  const inp = $('wName'); inp.focus(); const L = inp.value.length; try { inp.setSelectionRange(L, L); } catch (e) { }
   let done = false;
   const fin = () => { if (done) return; done = true; const v = inp.value.trim().replace(/\s+/g, ' ');
-    if (v && v !== A.name) { A.name = v.slice(0, 40); save(); toast('Naam badal diya ✓'); } box.innerHTML = awTitle(A); };
+    if (v && v !== A.name) { A.name = v.slice(0, 40); save(); toast('Naam badal diya ✓'); } box.innerHTML = awTitle(A); renamedAt = Date.now(); };
   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); fin(); } if (e.key === 'Escape') { done = true; box.innerHTML = awTitle(A); } };
-  inp.onblur = () => setTimeout(fin, 120);
-  box.querySelector('.aw-ok').onpointerdown = e => { e.preventDefault(); fin(); };
+  const ok = box.querySelector('.aw-ok');
+  inp.onblur = e => { if (e.relatedTarget === ok) return; setTimeout(fin, 250); };
+  ok.onpointerdown = e => e.preventDefault();
+  ok.onclick = e => { e.stopPropagation(); fin(); };
 }
 /* per running workout: show move handles / superset buttons only when switched on in the ⋮ panel */
 const UI = () => (S.active && (S.active.ui || (S.active.ui = { move: false, ss: false }))) || { move: false, ss: false };
