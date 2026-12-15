@@ -215,11 +215,33 @@ input.in.bad{border-color:var(--bad);box-shadow:0 0 0 3px rgba(255,90,100,.18)}
 .srow.ghost .grip{color:var(--ok)}
 .ex-wrap .ex{margin:0}
 .swipe-card .ex-h,.swipe-card .prev,.swipe-card .hd,.swipe-card .n,.swipe-card .pv,.ri b{-webkit-user-select:none;user-select:none}
+.pick{position:relative;cursor:pointer}
+.pick.sel{background:rgba(56,214,255,.10)}
+.pk-th{position:relative;flex:none}
+.pk-tick{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--cy);color:#06202a;display:grid;place-items:center;box-shadow:0 0 0 2px var(--card)}
+.pk-tick svg{width:16px;height:16px}
+.pk-info{flex:none;width:44px;height:44px;margin-right:-6px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}
+.pk-info svg{width:26px;height:26px}
+.pk-info:active{background:var(--card2);color:var(--ink)}
+.pk-add{position:absolute;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2}
+.pk-add .btn{min-height:54px;font-size:17px;border-radius:14px;background:var(--cy);color:#06202a;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.pk-sheet{position:relative}
+.pk-list.has-add{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.modal.full{align-items:stretch}
+.modal.full .sheet{max-height:none;height:100%;border-radius:0}
+.info-top{display:flex;align-items:center;gap:8px;margin:-4px 0 12px}
+.info-img{border-radius:16px;overflow:hidden;background:radial-gradient(circle at 30% 20%,#23272f,#121418);aspect-ratio:4/3;display:grid;place-items:center}
+.info-img.photo{background:#fff}
+.info-img img,.info-img svg{width:100%;height:100%;object-fit:contain;display:block}
+ol.steps{margin:0;padding-left:22px}
+ol.steps li{margin:0 0 10px;line-height:1.5}
+[data-thumb]{cursor:pointer}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=16"></script>
-<script src="app.js?v=16"></script>
-<script type="module" src="cloud.js?v=16"></script>
+<script src="imgs.js?v=17"></script>
+<script src="howto.js?v=17"></script>
+<script src="app.js?v=17"></script>
+<script type="module" src="cloud.js?v=17"></script>
 </body>
 </html>

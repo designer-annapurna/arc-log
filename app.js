@@ -323,7 +323,7 @@ function showApp(on) {
   document.body.classList.toggle('noauth', !on);
 }
 const thumb = (ex, cls = '') => { const ph = window.exPhoto && exPhoto(ex);
-  return ph ? `<span class="thumb photo ${cls}"><img src="${ph}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb ${cls}">${window.exImg ? exImg(ex) : ''}</span>`; };
+  return ph ? `<span class="thumb photo ${cls}" data-thumb="${ex.id}"><img src="${ph}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb ${cls}" data-thumb="${ex.id}">${window.exImg ? exImg(ex) : ''}</span>`; };
 const exById = id => LIB.find(e => e.id === id) || S.custom.find(e => e.id === id) || { id, name: 'Unknown exercise', muscle: '', equip: '' };
 const allEx = () => [...LIB, ...S.custom];
 
@@ -369,11 +369,12 @@ function go(t, s = null) {
 addEventListener('popstate', e => {
   if (ignorePop > 0) { ignorePop--; return; }
   const open = document.querySelectorAll('.modal');
-  if (open.length) { open.forEach(x => x.remove()); return; }
+  if (open.length) { open[open.length - 1].remove(); if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
   if (tab === 'workout' && sub === 'routine' && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
   const st = e.state || ROOT; tab = st.t; sub = st.s; render(); window.scrollTo(0, 0); guard();
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
+$('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb]'); if (t && !t.closest('.srow.ghost')) { e.stopPropagation(); exInfo(exById(t.dataset.thumb)); } }, true);
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); });
 
 function modal(html, onClick) {
@@ -555,21 +556,36 @@ function pickExercises(cb) {
   const words = () => q.toLowerCase().split(/\s+/).filter(Boolean);
   const listHtml = () => allEx().filter(e => { const hay = (e.name + ' ' + e.equip + ' ' + e.muscle + ' ' + (MH[e.muscle] || '')).toLowerCase();
       return (mus === 'All' || e.muscle === mus) && words().every(w => hay.includes(w)); }).sort((a, b) => (pinned.has(b.id) - pinned.has(a.id)) || a.name.localeCompare(b.name))
-    .map(e => `<button class="pick ${sel.has(e.id) ? 'sel' : ''}" data-id="${e.id}" type="button" aria-pressed="${sel.has(e.id)}">${thumb(e)}<span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span class="pk-ic" aria-hidden="true">${sel.has(e.id)
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
-      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}</span></button>`).join('')
+    .map(e => `<div class="pick ${sel.has(e.id) ? 'sel' : ''}" data-id="${e.id}" role="checkbox" tabindex="0" aria-checked="${sel.has(e.id)}"><span class="pk-th">${thumb(e)}${sel.has(e.id) ? '<span class="pk-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18 8"/></svg></span>' : ''}</span><span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span class="pk-info" data-info="${e.id}" role="button" tabindex="0" aria-label="${esc(e.name)} kaise karein"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></span></div>`).join('')
     || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
-  const { m, close } = modal(`<div class="pk-head"><div class="row"><p class="h sp" style="margin:0">Exercise chuno</p><button class="btn sm" data-a="ok" type="button">Jodo (<span id="pkN">0</span>)</button></div>
+  const { m, close } = modal(`<div class="pk-head"><div class="row"><p class="h sp" style="margin:0">Exercise chuno</p></div>
     <input class="in" id="pkQ" placeholder="Search…" style="margin-top:10px" type="search" autocomplete="off">
     <div class="filters" id="pkF">${['All', ...MUSCLES].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div></div>
-    <div class="pk-list" id="pkScroll"><div id="pkL">${listHtml()}</div><button class="btn alt wide" data-a="new" type="button" style="margin-top:10px">+ Nayi exercise banao</button></div>`,
-    (e, close) => { const p = e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
-      if (p) { sel.has(p.dataset.id) ? sel.delete(p.dataset.id) : sel.add(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkN').textContent = sel.size; }
+    <div class="pk-list" id="pkScroll"><div id="pkL">${listHtml()}</div><button class="btn alt wide" data-a="new" type="button" style="margin-top:10px">+ Nayi exercise banao</button></div>
+    <div class="pk-add" id="pkAdd" hidden><button class="btn wide" data-a="ok" type="button" id="pkOk">Jodo</button></div>`,
+    (e, close) => { const inf = e.target.closest('[data-info]'), p = !inf && e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
+      if (inf) { exInfo(exById(inf.dataset.info)); return; }
+      if (p) { sel.has(p.dataset.id) ? sel.delete(p.dataset.id) : sel.add(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); upd(); }
       if (f) { pinned = new Set(sel); mus = f.dataset.m; for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
       if (a && a.dataset.a === 'ok') { close(); cb([...sel]); }
       if (a && a.dataset.a === 'new') { close(); newExercise(q, id => cb([id])); } });
+  const upd = () => { const n = sel.size; m.querySelector('#pkAdd').hidden = !n; m.querySelector('#pkOk').textContent = n === 1 ? '1 exercise jodo' : n + ' exercises jodo'; m.querySelector('#pkScroll').classList.toggle('has-add', !!n); };
+  m.querySelector('#pkL').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pick, [data-info]')) { e.preventDefault(); e.target.click(); } });
   m.querySelector('.sheet').classList.add('pk-sheet');
   m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); q = e.target.value; m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
+}
+/* how-to page: big picture, name, muscle and equipment, steps, and the user's own record */
+function exInfo(ex) {
+  const ph = window.exPhoto && exPhoto(ex), steps = window.exSteps && exSteps(ex), b = bests(ex.id), last = lastSets(ex.id);
+  const { m } = modal(`<div class="info-top"><button class="btn alt sm" data-a="x" type="button" aria-label="Wapas">←</button><p class="h sp" style="margin:0;text-align:center">${esc(ex.name)}</p><span style="width:44px"></span></div>
+    <div class="info-img ${ph ? 'photo' : ''}">${ph ? `<img src="${ph}" alt="${esc(ex.name)}">` : (window.exImg ? exImg(ex) : '')}</div>
+    <h2 style="font-size:26px;margin:14px 0 4px">${esc(ex.name)}</h2>
+    <p class="mute" style="margin:0 0 12px">${esc(MH[ex.muscle] || ex.muscle)} · ${esc(ex.equip)}</p>
+    ${b.w ? `<div class="stat" style="margin-bottom:14px"><div><b>${kg(b.w)}</b><span>Sabse bhaari (kg)</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></div><div><b>${last ? last.length : 0}</b><span>Pichhli baar sets</span></div></div>` : ''}
+    <p class="h">Kaise karein</p>
+    ${steps ? `<ol class="steps">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '<p class="mute">Is exercise ke steps jald jodenge.</p>'}`,
+    (e, close) => { if (e.target.closest('[data-a=x]')) close(); });
+  m.classList.add('full');
 }
 function newExercise(name, cb) {
   modal(`<p class="h">Nayi exercise</p><label class="l" for="neN">Naam</label><input class="in" id="neN" value="${esc(name)}" maxlength="40">
