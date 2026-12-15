@@ -925,6 +925,22 @@ function startWorkout(r) {
 let rest = null, restTick = null, SIA = [];
 /* running workout name: plain heading, pencil opens a text box only when you want to rename */
 const awTitle = A => `<h2 class="aw-name">${esc(A.name || 'Workout')}</h2><button class="aw-edit" data-a="rename" type="button" aria-label="Workout ka naam badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`;
+/* tap a column heading in a running exercise: a sheet explains what goes there */
+function hdInfo(k, it) {
+  const T = exType(exById(it.ex)), u = T.k === 't' ? (T.u === 'sec' ? 'seconds' : 'minutes') : '';
+  const D = {
+    set: ['Set', 'Set ka number. Ek set matlab exercise ke kuch reps bina ruke ek saath. Kisi set ko hatana ho to us line ko left swipe karo, baaki sets apne aap 1, 2, 3… me lag jaate hain.'],
+    prev: ['Pichhla', 'Pichhli baar is exercise ke isi set me aapne kya kiya tha. Box khaali chhod kar ✓ dabaoge to wahi value apne aap bhar jaegi.'],
+    kg: ['Weight (kg)', `Is set me kitna weight uthaya, kilogram me. Dumbbell me ek haath ka weight likho, barbell me rod + plates milakar. ${LIM.kg[0]} se ${LIM.kg[1]} kg tak.`],
+    val: T.k === 't' ? [T.lab === 'Sec' ? 'Seconds' : 'Minutes', `Exercise kitni der tak ki ya hold ki, ${u} me. Jaise plank 45 sec.`]
+      : T.k === 'd' || T.k === 'wd' ? ['Meter', 'Kitni doori tak ki, meter me. Jaise sled push 30 m.']
+      : ['Reps (Repetitions)', 'Reps matlab is set me exercise kitni baar poori ki. Sirf poore kiye hue reps likho, adhoore nahi.'],
+    ck: ['✓ Set poora', 'Set poora hone par ✓ dabao. Tabhi set gina jaata hai aur rest timer chalta hai. Jin sets par ✓ nahi hoga, woh workout khatam karne par save nahi honge.']
+  }[k];
+  if (!D) return;
+  modal(`<div class="hd-sheet"><span class="hd-grab" aria-hidden="true"></span><p class="hd-t">${esc(D[0])}</p><p class="hd-d">${esc(D[1])}</p>
+    <button class="btn wide" data-a="ok" type="button">Samajh gaya!</button></div>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
+}
 let renamedAt = 0;
 function renameActive() {
   if (Date.now() - renamedAt < 500) return;
@@ -970,7 +986,8 @@ function vActive() {
     if (t.value === '') { s[f] = null; t.classList.remove('bad'); save(); return; }
     const v = tidy(f, num(t.value)); s[f] = v; if (v != null && String(v) !== t.value) t.value = v;
     if (!okVal(T, f, v)) { t.classList.add('bad'); toast(limMsg(T, f)); } else t.classList.remove('bad'); save(); };
-  view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, si = +b.dataset.s;
+  view.onclick = e => { const h = e.target.closest('[data-hd]'); if (h) return hdInfo(h.dataset.hd, A.items[+h.dataset.i]);
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, si = +b.dataset.s;
     if (a === 'add') pickExercises(ids => { ids.forEach(id => A.items.push({ ex: id, sets: [{ w: null, r: null, done: false }] })); save(); render(); });
     if (a === 'ss') ssMenu(A.items, i, () => { save(); render(); });
     if (a === 'more') exMenu(i);
@@ -1000,7 +1017,7 @@ function exCard(it, i) {
     <button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${UI().ss && (S.active.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
     <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => fmtSet(ex, s)).join(', ') : 'Pehli baar'}</div>
-    <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="set-h"><div class="hd">Set</div><div class="hd">Pichhla</div>${T.k === 'wr' || T.k === 'wd' ? '<div class="hd">kg</div>' : ''}<div class="hd">${T.lab}</div><div class="hd">✓</div></div>
+    <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="set-h">${[['set', 'Set'], ['prev', 'Pichhla'], ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
       <div class="n">${j + 1}</div><div class="pv">${p ? fmtSet(ex, p) : '–'}</div>
