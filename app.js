@@ -322,6 +322,7 @@ function showApp(on) {
   $('auth').hidden = on; $('view').hidden = !on; $('tabs').hidden = !on; $('topRight').hidden = !on;
   document.body.classList.toggle('noauth', !on);
 }
+const thumb = (ex, cls = '') => `<span class="thumb ${cls}">${window.exImg ? exImg(ex) : ''}</span>`;
 const exById = id => LIB.find(e => e.id === id) || S.custom.find(e => e.id === id) || { id, name: 'Unknown exercise', muscle: '', equip: '' };
 const allEx = () => [...LIB, ...S.custom];
 
@@ -346,13 +347,39 @@ const view = $('view');
 function toast(msg) { const d = document.createElement('div'); d.textContent = msg; d.setAttribute('role', 'status');
   Object.assign(d.style, { position: 'fixed', left: '50%', top: '72px', transform: 'translateX(-50%)', background: '#22252c', border: '1px solid #3a3e48', borderRadius: '12px', padding: '10px 14px', zIndex: 30, maxWidth: '90vw', fontWeight: 600 });
   document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
-function go(t, s = null) { tab = t; sub = s; render(); window.scrollTo(0, 0); }
+/* Phone back button: every inner page sits on top of the Workout page in browser history,
+   so back returns to Workout (or closes an open sheet) instead of leaving the app. */
+const ROOT = { t: 'workout', s: null, d: 0 };
+let modalBackT = null, ignorePop = 0, ignoreT = null;
+function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 700); history.go(-n); }
+function go(t, s = null) {
+  tab = t; sub = s; render(); window.scrollTo(0, 0);
+  clearTimeout(modalBackT);
+  const st = history.state || ROOT, m = st.m ? 1 : 0, d = st.d || 0;
+  const want = { t, s, d: 0 };
+  if (t === 'workout' && !s) { if (d + m > 0) histBack(d + m); else history.replaceState(ROOT, ''); return; }
+  if (!s && st.t === t && st.s && d > 0) { histBack(1 + m); return; }
+  if (m) { history.replaceState({ ...want, d: Math.max(d, 1) }, ''); return; }
+  if (s && st.t === t && !st.s) { history.pushState({ ...want, d: d + 1 }, ''); return; }
+  if (d === 0) history.pushState({ ...want, d: 1 }, ''); else history.replaceState({ ...want, d }, '');
+}
+addEventListener('popstate', e => {
+  if (ignorePop > 0) { ignorePop--; return; }
+  const open = document.querySelectorAll('.modal');
+  if (open.length) { open.forEach(x => x.remove()); return; }
+  const st = e.state || ROOT; tab = st.t; sub = st.s; render(); window.scrollTo(0, 0);
+});
+try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); });
 
 function modal(html, onClick) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
   m.addEventListener('click', e => { if (e.target === m) close(); else onClick && onClick(e, close, m); });
-  const close = () => m.remove(); document.body.appendChild(m); return { m, close };
+  const close = () => { m.remove(); clearTimeout(modalBackT);
+    modalBackT = setTimeout(() => { if (!document.querySelector('.modal') && history.state && history.state.m) { histBack(1); } }, 0); };
+  clearTimeout(modalBackT);
+  if (!(history.state && history.state.m)) history.pushState({ ...(history.state || ROOT), m: 1 }, '');
+  document.body.appendChild(m); return { m, close };
 }
 function ask(text, yes, danger) {
   modal(`<p class="h">${esc(text)}</p><div class="row"><button class="btn alt sp" data-a="no" type="button">Nahi</button><button class="btn ${danger ? 'red' : ''} sp" data-a="yes" type="button">Haan</button></div>`,
@@ -422,7 +449,7 @@ function vRoutineEdit() {
     ${r.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">Order badalne ke liye ⠿ pakad kar upar-neeche khiskao.</p>' : ''}
     <div id="exList">${r.items.map((it, i) => `<div class="card ri" data-i="${i}">
       <button class="grip" type="button" aria-label="${esc(exById(it.ex).name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
-      <b class="sp">${esc(exById(it.ex).name)}</b>
+      ${thumb(exById(it.ex), 'sm')}<b class="sp">${esc(exById(it.ex).name)}</b>
       <label class="small mute">Sets <input class="in" style="width:64px;display:inline-block" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}" data-sets="${i}"></label>
       <button class="btn red sm" data-a="rm" data-i="${i}" type="button" aria-label="Hatao">✕</button></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
@@ -476,7 +503,9 @@ function pickExercises(cb) {
   const words = () => q.toLowerCase().split(/\s+/).filter(Boolean);
   const listHtml = () => allEx().filter(e => { const hay = (e.name + ' ' + e.equip + ' ' + e.muscle + ' ' + (MH[e.muscle] || '')).toLowerCase();
       return (mus === 'All' || e.muscle === mus) && words().every(w => hay.includes(w)); }).sort((a, b) => a.name.localeCompare(b.name))
-    .map(e => `<button class="pick ${sel.has(e.id) ? 'sel' : ''}" data-id="${e.id}" type="button"><span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span>${sel.has(e.id) ? '✓' : '+'}</span></button>`).join('')
+    .map(e => `<button class="pick ${sel.has(e.id) ? 'sel' : ''}" data-id="${e.id}" type="button" aria-pressed="${sel.has(e.id)}">${thumb(e)}<span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span class="pk-ic" aria-hidden="true">${sel.has(e.id)
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}</span></button>`).join('')
     || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
   const { m, close } = modal(`<div class="row"><p class="h sp" style="margin:0">Exercise chuno</p><button class="btn sm" data-a="ok" type="button">Jodo (<span id="pkN">0</span>)</button></div>
     <input class="in" id="pkQ" placeholder="Search…" style="margin-top:10px">
@@ -527,7 +556,7 @@ function vActive() {
 }
 function exCard(it, i) {
   const ex = exById(it.ex), prev = lastSets(it.ex);
-  return `<div class="ex"><div class="ex-h"><b>${esc(ex.name)}</b><button class="btn alt sm" data-a="rmEx" data-i="${i}" type="button" aria-label="Exercise hatao">✕</button></div>
+  return `<div class="ex"><div class="ex-h">${thumb(ex)}<b>${esc(ex.name)}</b><button class="btn alt sm" data-a="rmEx" data-i="${i}" type="button" aria-label="Exercise hatao">✕</button></div>
     <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => `${kg(s.w || 0)}×${s.r || 0}`).join(', ') : 'Pehli baar'}</div>
     <div class="sets"><div class="hd">Set</div><div class="hd">Pichhla</div><div class="hd">kg</div><div class="hd">Reps</div><div class="hd">✓</div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
