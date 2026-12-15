@@ -333,7 +333,7 @@ function exType(ex) {
 }
 function fmtSet(ex, s) {
   const t = exType(ex), r = s.r || 0;
-  return t.k === 'r' ? `${r} reps` : t.k === 't' ? (t.u === 'sec' ? `${r}s` : `${r} min`) : t.k === 'd' ? `${r} m` : t.k === 'wd' ? `${kg(s.w || 0)}kg · ${r}m` : `${kg(s.w || 0)}×${r}`;
+  return t.k === 'r' ? `${r} reps` : t.k === 't' ? (t.u === 'sec' ? `${r} sec` : `${r} min`) : t.k === 'd' ? `${r} m` : t.k === 'wd' ? `${kg(s.w || 0)} kg × ${r} m` : `${kg(s.w || 0)} kg × ${r} reps`;
 }
 const thumb = (ex, cls = '') => { const ph = window.exPhoto && exPhoto(ex);
   return ph ? `<span class="thumb photo ${cls}" data-thumb="${ex.id}"><img src="${ph}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb ${cls}" data-thumb="${ex.id}">${window.exImg ? exImg(ex) : ''}</span>`; };
@@ -866,26 +866,48 @@ function finish() {
 }
 
 /* ---------- history ---------- */
+let histMonth = null;   /* first day of the month shown in History */
 function vHistory() {
-  const ws = [...S.workouts].reverse();
-  if (!ws.length) { view.innerHTML = `<div class="empty"><svg viewBox="0 0 120 80"><rect x="10" y="10" width="100" height="60" rx="10" fill="#15171c" stroke="#262931"/><path d="M28 40h64M44 30v20M76 30v20M36 34v12M84 34v12" stroke="#8ef14a" stroke-width="5" stroke-linecap="round"/></svg><p>Abhi koi workout nahi. Pehla workout Workout tab se shuru karo.</p></div>`; view.onclick = null; return; }
-  const tot = { n: ws.length, sets: ws.reduce((a, w) => a + setsOf(w), 0), time: ws.reduce((a, w) => a + (w.end - w.start), 0) };
-  let html = `<h2 class="pg-title">History</h2>
-    <div class="hist-sum"><div><b>${tot.n}</b><span>Workouts</span></div><div><b>${tot.sets}</b><span>Sets</span></div><div><b>${Math.round(tot.time / 3600000)}<small>h</small></b><span>Gym time</span></div></div>`;
-  let month = '';
-  for (const w of ws) {
-    const d = new Date(w.start), m = d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-    if (m !== month) { month = m; html += `<p class="hist-month">${m}</p>`; }
-    const names = w.items.map(it => exById(it.ex).name), prs = (w.prs || []).length;
-    html += `<button class="hist-card" data-id="${w.id}" type="button">
+  const now = new Date(), cur = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (!histMonth) { try { const k = +sessionStorage.getItem('arc_hm'); histMonth = k ? new Date(k) : cur; } catch (e) { histMonth = cur; } }
+  if (histMonth > cur) histMonth = cur;
+  const y = histMonth.getFullYear(), mo = histMonth.getMonth(), from = histMonth.getTime(), to = new Date(y, mo + 1, 1).getTime();
+  const ws = S.workouts.filter(w => w.start >= from && w.start < to).sort((a, b) => b.start - a.start);
+  const daysIn = new Date(y, mo + 1, 0).getDate(), lead = (new Date(y, mo, 1).getDay() + 6) % 7;
+  const doneDays = new Set(ws.map(w => new Date(w.start).getDate()));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const first = S.workouts.length ? Math.min(...S.workouts.map(w => w.start)) : now.getTime();
+  const firstDay = new Date(new Date(first).getFullYear(), new Date(first).getMonth(), new Date(first).getDate()).getTime();
+  let cells = '';
+  for (let k = 0; k < lead; k++) cells += '<span class="cal-d empty"></span>';
+  for (let d = 1; d <= daysIn; d++) {
+    const t = new Date(y, mo, d).getTime(), cls = doneDays.has(d) ? 'on' : t < today && t >= firstDay ? 'skip' : t > today ? 'future' : '';
+    cells += `<span class="cal-d ${cls} ${t === today ? 'today' : ''}" title="${doneDays.has(d) ? 'Workout hua' : cls === 'skip' ? 'Skip' : ''}">${d}</span>`;
+  }
+  const sets = ws.reduce((a, w) => a + setsOf(w), 0), time = ws.reduce((a, w) => a + (w.end - w.start), 0), atCur = histMonth.getTime() === cur.getTime();
+  const pastDays = Math.max(0, Math.min(daysIn, Math.floor((Math.min(to, today + 86400000) - Math.max(from, firstDay)) / 86400000)));
+  let html = `<div class="mon-nav"><button class="icon-btn" data-a="prevM" type="button" aria-label="Pichhla mahina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="mon-title">${histMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h2>
+      <button class="icon-btn" data-a="nextM" type="button" aria-label="Agla mahina" ${atCur ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <section class="cal-card">
+      <div class="cal-head">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
+      <div class="cal-grid">${cells}</div>
+      <div class="cal-legend"><span><i class="lg on"></i>Workout hua</span><span><i class="lg skip"></i>Skip</span>${pastDays ? `<span class="cal-rate">${doneDays.size}/${pastDays} din</span>` : ''}</div>
+    </section>
+    <div class="hist-sum"><div><b>${ws.length}</b><span>Workouts</span></div><div><b>${sets}</b><span>Sets</span></div><div><b>${time < 3600000 ? Math.round(time / 60000) + '<small>m</small>' : (time / 3600000).toFixed(time >= 36000000 ? 0 : 1) + '<small>h</small>'}</b><span>Gym time</span></div></div>
+    <p class="hist-month">Is mahine ke workouts</p>`;
+  html += ws.length ? ws.map(w => { const d = new Date(w.start), names = w.items.map(it => exById(it.ex).name), prs = (w.prs || []).length;
+    return `<button class="hist-card" data-id="${w.id}" type="button">
       <span class="hc-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></span>
       <span class="hc-main"><span class="hc-top"><b class="hc-name">${esc(w.name)}</b>${prs ? `<span class="chip pr">🏆 ${prs}</span>` : ''}</span>
         <span class="hc-chips"><span>⏱ ${fmtDur((w.end - w.start) / 1000)}</span><span>${setsOf(w)} sets</span>${volOf(w) ? `<span>${kg(volOf(w))} kg</span>` : ''}</span>
         <span class="hc-ex">${names.map(esc).join(' · ') || 'Koi exercise nahi'}</span></span>
-      <span class="hc-go" aria-hidden="true">›</span></button>`;
-  }
+      <span class="hc-go" aria-hidden="true">›</span></button>`; }).join('')
+    : `<div class="empty-r">Is mahine koi workout nahi hua.</div>`;
   view.innerHTML = html;
-  view.onclick = e => { const b = e.target.closest('[data-id]'); if (b) go('history', b.dataset.id); };
+  view.onclick = e => { const a = e.target.closest('[data-a]');
+    if (a && (a.dataset.a === 'prevM' || a.dataset.a === 'nextM')) { histMonth = new Date(y, mo + (a.dataset.a === 'prevM' ? -1 : 1), 1); try { sessionStorage.setItem('arc_hm', histMonth.getTime()); } catch (x) { } render(); return; }
+    const b = e.target.closest('[data-id]'); if (b) go('history', b.dataset.id); };
 }
 function vDetail() {
   const w = S.workouts.find(x => x.id === sub); if (!w) return go('history');
@@ -953,7 +975,7 @@ function vProgress() {
     <select class="in" id="progSel">${used.map(e => `<option value="${e.id}" ${e.id === progEx ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
     <div class="stat" style="margin-top:10px"><div><b>${kg(b.w)}</b><span>Sabse bhaari (kg)</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></div><div><b>${sess.length}</b><span>Sessions</span></div></div>
     <div class="card" style="margin-top:10px"><p class="small mute" style="margin:0 0 6px">Est. 1RM har session me (kg)</p><div class="fig" id="e1Fig"><svg></svg></div>
-    <p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} · ${fmtDate(bestSet.t)}. Est. 1RM ek andaza hai ki aap ek rep me kitna utha sakte ho.</p></div>`;
+    <p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} reps · ${fmtDate(bestSet.t)}. Est. 1RM ek andaza hai ki aap ek rep me kitna utha sakte ho.</p></div>`;
   barChart($('volFig'), weeks(8, S.workouts, w => w.start, volOf).map(x => ({ ...x, t: x.v >= 1000 ? (x.v / 1000).toFixed(1) + 't' : Math.round(x.v) })));
   lineChart($('e1Fig'), sess.map(s => ({ x: s.t, y: s.e })));
   $('progSel').onchange = e => { progEx = e.target.value; render(); };
