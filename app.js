@@ -422,6 +422,16 @@ function vStart() {
 }
 function delRoutine(id) { const r = S.routines.find(x => x.id === id); if (!r || document.querySelector('.modal')) return;
   ask(`"${r.name}" routine delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); render(); toast('Routine delete ho gaya'); }, true); }
+/* a tap anywhere outside an open card's Delete button slides the card closed again */
+document.addEventListener('pointerdown', e => {
+  document.querySelectorAll('.swipe.open').forEach(o => {
+    if (e.target.closest('.swipe-del') && o.contains(e.target)) return;
+    if (o.contains(e.target) && e.target.closest('.swipe-card')) return;   /* its own card: the card's tap handler closes it */
+    const c = o.querySelector('.swipe-card'); c.style.transition = 'transform .22s ease'; c.style.transform = ''; o.classList.remove('open');
+    const d = o.querySelector('.swipe-del'); d.tabIndex = -1; d.setAttribute('aria-hidden', 'true');
+    setTimeout(() => { if (!o.classList.contains('open')) o.classList.remove('mv'); }, 240);
+  });
+}, true);
 /* left swipe on a routine card shows a Delete button behind it */
 const OPEN = 96;
 function swipeable(el, onDel = () => delRoutine(el.dataset.id)) {
