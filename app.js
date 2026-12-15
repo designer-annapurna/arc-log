@@ -293,7 +293,7 @@ Back|Seated Cable Row (Wide Grip)|Cable
 Biceps|Wide-grip Barbell Curl|Barbell
 Biceps|Reverse Cable Curl (Zig-zag)|Cable
 Triceps|One-arm Overhead Tricep Extension|Dumbbell
-Triceps|Bench Dip (Weighted)|Other`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Triceps|Bench Dip (Weighted)|Plate`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);
@@ -604,19 +604,32 @@ function render() {
   if (!S) return;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
-  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? vDetail : vHistory, progress: vProgress, run: vRun, more: vMore })[tab]();
+  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? vDetail : vHistory, progress: vProgress, run: vRun, more: sub === 'share' ? vShareList : vMore })[tab]();
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
 }
 
 /* ---------- start screen ---------- */
 const expanded = new Set(); let viewing = null;
+const DEL = '<button class="swipe-del" data-a="delR" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button>';
+/* one saved-workout card (Workout page, and the share list in More without the start button) */
+function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
+      const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
+      const SI = ssInfo(normGroups(r.items)), nSS = new Set(r.items.filter(x => x.g).map(x => x.g)).size;
+      return `<div class="${o.swipe ? 'swipe' : 'rc-wrap'}" data-id="${r.id}">${o.swipe ? DEL : ''}<div class="card swipe-card rcard" data-a="viewR" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(r.name || 'Workout')} kholo">
+        <div class="rc-top"><div class="sp"><div class="rc-title"><b class="rc-name">${esc(r.name || 'Bina naam ka workout')}</b>${ssBadge(nSS)}</div><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
+          <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Workout')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
+        ${ex.length ? (open ? `<ol class="rc-full">${r.items.map((it, k) => { const f = SI[k];
+            return `<li class="${f ? `ss-li${f.first ? '' : ' ss-nt'}${f.last ? '' : ' ss-nb'}` : ''}"${f ? ` style="--ss:${f.col}"` : ''}><span>${esc(exById(it.ex).name)}${f && f.first ? ` <span class="ss-chip on ss-mini">⛓ ${f.label.replace('Superset ', '')}</span>` : ''}</span><b>${it.sets}×</b></li>`; }).join('')}</ol>`
+          : `<p class="rc-list">${r.items.map((it, k) => { const f = SI[k], n = esc(exById(it.ex).name);
+            return (k ? (f && !f.first ? '<span class="ss-plus" style="color:' + f.col + '"> + </span>' : ' · ') : '') + (f ? `<span style="color:${f.col}">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
+        <div class="rc-foot">${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
+        ${o.start ? `<button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button>` : ''}</div></div>`; }
 function vStart() {
   const last = S.workouts.at(-1), wk = weekStats();
   const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], todayI = (new Date().getDay() + 6) % 7;
   const done = new Set(S.workouts.filter(w => w.start >= mon.getTime()).map(w => (new Date(w.start).getDay() + 6) % 7));
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-  const DEL = '<button class="swipe-del" data-a="delR" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button>';
   view.innerHTML = `
     <section class="hero">
       <p class="hero-hi">${hello} 💪</p>
@@ -631,18 +644,7 @@ function vStart() {
     <div class="sec-h"><h2>Mere workouts</h2></div>
     ${S.routines.length ? '<p class="small mute sticky-hint">Delete karne ke liye card ko left swipe karo.</p>' : ''}
     ${S.routines.length ? '' : '<div class="empty-r">Abhi koi saved workout nahi. "Plan banao" se apna pehla workout banao.</div>'}
-    ${S.routines.map(r => { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
-      const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
-      const SI = ssInfo(normGroups(r.items)), nSS = new Set(r.items.filter(x => x.g).map(x => x.g)).size;
-      return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard" data-a="viewR" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(r.name || 'Workout')} kholo">
-        <div class="rc-top"><div class="sp"><div class="rc-title"><b class="rc-name">${esc(r.name || 'Bina naam ka workout')}</b>${ssBadge(nSS)}</div><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
-          <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Workout')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
-        ${ex.length ? (open ? `<ol class="rc-full">${r.items.map((it, k) => { const f = SI[k];
-            return `<li class="${f ? `ss-li${f.first ? '' : ' ss-nt'}${f.last ? '' : ' ss-nb'}` : ''}"${f ? ` style="--ss:${f.col}"` : ''}><span>${esc(exById(it.ex).name)}${f && f.first ? ` <span class="ss-chip on ss-mini">⛓ ${f.label.replace('Superset ', '')}</span>` : ''}</span><b>${it.sets}×</b></li>`; }).join('')}</ol>`
-          : `<p class="rc-list">${r.items.map((it, k) => { const f = SI[k], n = esc(exById(it.ex).name);
-            return (k ? (f && !f.first ? '<span class="ss-plus" style="color:' + f.col + '"> + </span>' : ' · ') : '') + (f ? `<span style="color:${f.col}">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
-        <div class="rc-foot">${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
-        <button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button></div></div>`; }).join('')}`;
+    ${S.routines.map(r => rCard(r)).join('')}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
@@ -826,15 +828,16 @@ function vRoutineView() {
   const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
   view.innerHTML = `<div class="rv-head"><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>${ssBadge(new Set(r.items.filter(x => x.g).map(x => x.g)).size)}
       <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Date created: ${madeOn(r)}` : ''}</p>
-      <div class="rv-actions rv-dock"><button class="btn wide" data-a="start" type="button">▶ Workout shuru karo</button>
-        <button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div></div>
+      <div class="rv-actions rv-dock"><button class="btn wide" data-a="start" type="button">▶ Shuru karo</button>
+        <button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn danger" data-a="delV" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div></div>
     ${r.items.length ? `<ol class="rv-list">${(SIV = ssInfo(normGroups(r.items))) && r.items.map((it, k) => { const e = exById(it.ex), p = lastSets(it.ex);
       return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span>${p ? `<br><span class="small mute">Pichhli baar: ${p.map(x => fmtSet(e, x)).join(', ')}</span>` : ''}</span><b class="rv-sets">${it.sets}<small> sets</small></b></li>`; }).join('')}</ol>`
       : '<div class="empty-r">Is workout me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'start') startWorkout(r);
     if (b.dataset.a === 'edit') { editing = r.id; go('workout', 'routine'); }
-    if (b.dataset.a === 'share') shareRoutine(r); };
+    if (b.dataset.a === 'share') shareRoutine(r);
+    if (b.dataset.a === 'delV') ask(`"${r.name || 'Ye workout'}" workout delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); viewing = null; keepSel(); save(); go('workout'); toast('Workout delete ho gaya ✓'); }, true); };
 }
 
 /* ---------- routine editor ---------- */
@@ -1426,14 +1429,24 @@ function vRun() {
 }
 
 /* ---------- more ---------- */
+/* More → Workouts share karo: saved workouts listed like the Workout page, tap one to share it */
+function vShareList() {
+  view.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Workouts share karo</p></div>
+    ${S.routines.length ? `<p class="small mute" style="margin:-4px 0 10px">Jo workout share karna hai us par tap karo.</p>${S.routines.map(r => rCard(r, { start: false, swipe: false })).join('')}` : '<div class="empty-r">Abhi koi saved workout nahi hai. Workout page par "Plan banao" se banao.</div>'}`;
+  view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, r = S.routines.find(x => x.id === b.dataset.id);
+    if (a === 'back') return history.back();
+    if (a === 'moreR') { expanded.has(b.dataset.id) ? expanded.delete(b.dataset.id) : expanded.add(b.dataset.id); return render(); }
+    if (a === 'viewR' || a === 'shareR') shareRoutine(r); };
+  view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); shareRoutine(S.routines.find(x => x.id === e.target.dataset.id)); } };
+}
 function vMore() {
   view.innerHTML = `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
         <input type="checkbox" id="restOn" role="switch" ${S.settings.restOn === false ? '' : 'checked'}><span class="sw" aria-hidden="true"></span></label>
       <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
       <p class="small mute" style="margin:8px 0 0">Har set ✓ karne par itna rest timer chalega.</p></div>
-    ${S.routines.length ? `<div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 8px">Workout chal raha ho tab bhi yahan se apne saved workouts share kar sakte ho.</p>
-      <div class="mshare">${S.routines.map(r => `<button class="ms-row" data-share="${r.id}" type="button"><span class="sp"><b>${esc(r.name || 'Bina naam ka workout')}</b><span class="small mute">${r.items.length} exercises</span></span><span class="ms-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></span></button>`).join('')}</div></div>` : ''}
+    <div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 10px">Workout chal raha ho tab bhi apne saved workouts yahan se share kar sakte ho.</p>
+      <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>
     <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
       <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
       <div class="row"><button class="btn alt sp" data-a="logout" type="button">Logout</button><button class="btn red sp" data-a="delAcc" type="button">Account delete karo</button></div></div>
@@ -1442,8 +1455,8 @@ function vMore() {
     <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
     <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
       <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>`;
-  view.onclick = e => { const sh = e.target.closest('[data-share]'); if (sh) return shareRoutine(S.routines.find(r => r.id === sh.dataset.share));
-    const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
+  view.onclick = e => { const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
+    if (b.dataset.a === 'shareList') return go('more', 'share');
     if (b.dataset.rest) { S.settings.rest = +b.dataset.rest; save(); render(); }
     if (b.dataset.a === 'exp') { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `arc-log-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
