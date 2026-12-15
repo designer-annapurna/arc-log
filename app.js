@@ -353,12 +353,14 @@ function toast(msg) { const d = document.createElement('div'); d.textContent = m
 const ROOT = { t: 'workout', s: null, d: 0 };
 let modalBackT = null, ignorePop = 0, ignoreT = null;
 function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 700); history.go(-n); }
+/* while a workout is running, an extra history entry sits on top of the Workout page so back does nothing */
+function guard() { try { const st = history.state || ROOT; if (S && S.active && tab === 'workout' && !sub && !st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
 function go(t, s = null) {
-  tab = t; sub = s; render(); window.scrollTo(0, 0);
+  tab = t; sub = s; render(); window.scrollTo(0, 0); setTimeout(guard, 0);
   clearTimeout(modalBackT);
   const st = history.state || ROOT, m = st.m ? 1 : 0, d = st.d || 0;
   const want = { t, s, d: 0 };
-  if (t === 'workout' && !s) { if (d + m > 0) histBack(d + m); else history.replaceState(ROOT, ''); return; }
+  if (t === 'workout' && !s) { if (d + m > 0) histBack(d + m); else history.replaceState(st.g ? { ...ROOT, g: 1 } : ROOT, ''); return; }
   if (!s && st.t === t && st.s && d > 0) { histBack(1 + m); return; }
   if (m) { history.replaceState({ ...want, d: Math.max(d, 1) }, ''); return; }
   if (s && st.t === t && !st.s) { history.pushState({ ...want, d: d + 1 }, ''); return; }
@@ -369,7 +371,7 @@ addEventListener('popstate', e => {
   const open = document.querySelectorAll('.modal');
   if (open.length) { open.forEach(x => x.remove()); return; }
   if (tab === 'workout' && sub === 'routine' && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
-  const st = e.state || ROOT; tab = st.t; sub = st.s; render(); window.scrollTo(0, 0);
+  const st = e.state || ROOT; tab = st.t; sub = st.s; render(); window.scrollTo(0, 0); guard();
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); });
@@ -393,6 +395,7 @@ function render() {
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
   ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : vStart), history: sub ? vDetail : vHistory, progress: vProgress, run: vRun, more: vMore })[tab]();
+  if (tab === 'workout' && !sub && S.active) setTimeout(guard, 0);
 }
 
 /* ---------- start screen ---------- */
@@ -421,20 +424,20 @@ function delRoutine(id) { const r = S.routines.find(x => x.id === id); if (!r ||
   ask(`"${r.name}" routine delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); render(); toast('Routine delete ho gaya'); }, true); }
 /* left swipe on a routine card shows a Delete button behind it */
 const OPEN = 96;
-function swipeable(el) {
+function swipeable(el, onDel = () => delRoutine(el.dataset.id)) {
   const card = el.querySelector('.swipe-card'), del = el.querySelector('.swipe-del');
   let x0 = 0, y0 = 0, dx = 0, base = 0, drag = false, decided = false, horiz = false;
   const set = (v, anim) => { card.style.transition = anim ? 'transform .22s ease' : 'none'; card.style.transform = v ? `translateX(${v}px)` : ''; el.classList.toggle('open', v <= -OPEN / 2); if (v < 0) el.classList.add('mv'); else if (anim) setTimeout(() => { if (!card.style.transform) el.classList.remove('mv'); }, 240); else el.classList.remove('mv'); del.tabIndex = v <= -OPEN / 2 ? 0 : -1; del.setAttribute('aria-hidden', v <= -OPEN / 2 ? 'false' : 'true'); };
   const closeOthers = () => view.querySelectorAll('.swipe.open').forEach(o => { if (o !== el) { o.querySelector('.swipe-card').style.transition = 'transform .22s ease'; o.querySelector('.swipe-card').style.transform = ''; o.classList.remove('open'); setTimeout(() => o.classList.remove('mv'), 240); } });
-  card.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
+  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
   card.addEventListener('pointermove', e => { if (!drag) return; const mx = e.clientX - x0, my = e.clientY - y0;
     if (!decided && Math.hypot(mx, my) > 8) { decided = true; horiz = Math.abs(mx) > Math.abs(my); if (horiz) { closeOthers(); card.setPointerCapture(e.pointerId); } }
     if (!horiz) return; dx = mx; let v = base + dx; if (v > 0) v = 0; if (v < -OPEN) v = -OPEN - (-OPEN - v) * 0.25; set(v, false); });
   const end = () => { if (!drag) return; drag = false; if (!horiz) return; const v = base + dx; set(v < -OPEN / 2 ? -OPEN : 0, true); };
   card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
   /* delete reacts on finger lift, without waiting for the browser's click */
-  del.addEventListener('pointerup', e => { if (!el.classList.contains('open')) return; e.preventDefault(); e.stopPropagation(); delRoutine(el.dataset.id); });
-  del.addEventListener('click', e => { e.stopPropagation(); if (e.detail === 0) delRoutine(el.dataset.id); });
+  del.addEventListener('pointerup', e => { if (!el.classList.contains('open')) return; e.preventDefault(); e.stopPropagation(); onDel(); });
+  del.addEventListener('click', e => { e.stopPropagation(); if (e.detail === 0) onDel(); });
   /* a swipe should not also count as a tap on the buttons */
   card.addEventListener('click', e => { if (horiz && Math.abs(dx) > 8) { e.stopPropagation(); e.preventDefault(); horiz = false; return; }
     if (el.classList.contains('open')) { e.stopPropagation(); set(0, true); } }, true);
@@ -450,11 +453,12 @@ function vRoutineEdit() {
     <p class="small" id="rNameErr" role="alert" style="color:var(--bad);margin:6px 2px 0;min-height:0"></p>
     <p class="h" style="margin-top:16px">Exercises</p>
     ${r.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">Order badalne ke liye ⠿ pakad kar upar-neeche khiskao.</p>' : ''}
-    <div id="exList">${r.items.map((it, i) => `<div class="card ri" data-i="${i}">
+    ${r.items.length ? '<p class="small mute" style="margin:-4px 0 8px">Exercise hatane ke liye left swipe karo.</p>' : ''}
+    <div id="exList">${r.items.map((it, i) => `<div class="swipe ri-wrap" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card ri swipe-card">
       <button class="grip" type="button" aria-label="${esc(exById(it.ex).name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
       ${thumb(exById(it.ex), 'sm')}<b class="sp">${esc(exById(it.ex).name)}</b>
       <label class="setsL small mute">Sets<input class="setsIn" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"></label>
-      <button class="btn red sm" data-a="rm" data-i="${i}" type="button" aria-label="Hatao">✕</button></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
+      </div></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Routine delete</button><button class="btn sp" data-a="done" type="button">Save</button></div>`;
   $('rName').oninput = e => { r.name = e.target.value.trim() ? e.target.value : ''; $('rName').classList.remove('bad'); $('rNameErr').textContent = ''; save(); };
@@ -462,9 +466,10 @@ function vRoutineEdit() {
   view.oninput = e => { if (e.target.dataset.sets != null) { r.items[+e.target.dataset.sets].sets = Math.max(1, Math.min(12, +e.target.value || 1)); save(); } };
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises(ids => { ids.forEach(id => r.items.push({ ex: id, sets: 3 })); save(); render(); });
-    if (a === 'rm') { r.items.splice(i, 1); save(); render(); }
     if (a === 'del') ask(`"${r.name}" delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); go('workout'); }, true);
     if (a === 'done') { if (!nameOk()) return; go('workout'); } };
+  view.querySelectorAll('.ri-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = r.items[i]; if (!it || document.querySelector('.modal')) return;
+    ask(`"${exById(it.ex).name}" ko is routine se hatana hai?`, () => { r.items.splice(i, 1); save(); render(); toast('Exercise hata di'); }, true); }));
   sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); save(); render(); });
 }
 /* a routine needs a name: show the error under the field instead of leaving */
@@ -475,14 +480,14 @@ function nameOk() {
 }
 /* drag the ⠿ handle to reorder rows; arrow keys on the handle do the same */
 function sortable(list, onMove) {
-  const rows = () => [...list.querySelectorAll('.ri')];
+  const rows = () => [...list.querySelectorAll('.ri-wrap')];
   list.addEventListener('keydown', e => { const g = e.target.closest('.grip'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-    e.preventDefault(); const i = +g.closest('.ri').dataset.i, j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= rows().length) return;
+    e.preventDefault(); const i = +g.closest('.ri-wrap').dataset.i, j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= rows().length) return;
     onMove(i, j); const ng = $('exList') && $('exList').querySelectorAll('.grip')[j]; if (ng) ng.focus(); });
   list.addEventListener('pointerdown', e => {
     const g = e.target.closest('.grip'); if (!g || (e.pointerType === 'mouse' && e.button)) return;
     e.preventDefault(); g.setPointerCapture(e.pointerId);
-    const row = g.closest('.ri'), all = rows(), from = all.indexOf(row), gap = 12;
+    const row = g.closest('.ri-wrap'), all = rows(), from = all.indexOf(row), gap = 12;
     const tops = all.map(el => el.getBoundingClientRect().top), h = row.getBoundingClientRect().height + gap;
     const ghost = row.cloneNode(true); ghost.classList.add('ghost'); ghost.removeAttribute('data-i');
     const rb = row.getBoundingClientRect(); Object.assign(ghost.style, { left: rb.left + 'px', top: rb.top + 'px', width: rb.width + 'px' });
