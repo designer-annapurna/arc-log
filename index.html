@@ -265,14 +265,18 @@ ol.steps .num{flex:none;width:28px;height:28px;border-radius:50%;background:rgba
 .week span{height:34px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--mute);background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .week span.on{background:var(--ok);border-color:var(--ok);color:#10140c}
 .week span.skip{background:rgba(255,90,100,.16);border-color:rgba(255,90,100,.55);color:#ff7d86}
-.week span.today{box-shadow:inset 0 0 0 2px var(--ok);color:var(--ink)}
+.week span.today{border-color:var(--ok);color:var(--ink)}
 .week span.on,.week span.today.on{background:var(--ok);border-color:var(--ok);color:#0b0d08}
-.week span.today.on{box-shadow:0 0 0 2px rgba(142,241,74,.35)}
-.hero-last{margin:0;font-size:13px;color:var(--mute)}
-.hero-last b{color:var(--ink)}
+.hero-last{display:flex;align-items:center;gap:10px;margin-top:4px;padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.hl-ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(56,214,255,.12);color:var(--cy)}
+.hl-ic svg{width:18px;height:18px}
+.hero-last .sp{min-width:0}
+.hl-k{display:block;font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
+.hero-last b{display:block;font-size:15px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hl-d{flex:none;font-size:12.5px;font-weight:700;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
 .start-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .start-empty,.start-new{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:16px;font-size:16px;padding:0 10px;white-space:nowrap}
-.start-empty{box-shadow:0 10px 28px rgba(142,241,74,.22)}
+.start-new{box-shadow:0 10px 28px rgba(142,241,74,.22)}
 .start-empty svg,.start-new svg{width:20px;height:20px;flex:none}
 .sec-h{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
 .sec-h h2{flex:1;font-size:24px}
@@ -325,9 +329,9 @@ body:has(.modal){overflow:hidden}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=24"></script>
-<script src="howto.js?v=24"></script>
-<script src="app.js?v=24"></script>
-<script type="module" src="cloud.js?v=24"></script>
+<script src="imgs.js?v=25"></script>
+<script src="howto.js?v=25"></script>
+<script src="app.js?v=25"></script>
+<script type="module" src="cloud.js?v=25"></script>
 </body>
 </html>

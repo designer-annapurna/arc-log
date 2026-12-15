@@ -430,10 +430,10 @@ function vStart() {
       <p class="hero-hi">${hello} 💪</p>
       <div class="hero-row"><div><b>${wk.n}</b><span>Is hafte workouts</span></div><div><b>${kg(wk.vol / 1000)}<small> t</small></b><span>Is hafte volume</span></div></div>
       <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k < todayI ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : k < todayI ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
-      ${last ? `<p class="hero-last">Pichhla: <b>${esc(last.name)}</b> · ${fmtDate(last.start)}</p>` : '<p class="hero-last">Aaj se shuru karte hain.</p>'}
+      ${last ? `<div class="hero-last"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><span class="sp"><span class="hl-k">Pichhla workout</span><b>${esc(last.name)}</b></span><span class="hl-d">${fmtDate(last.start)}</span></div>` : '<div class="hero-last"><span class="sp hl-k">Aaj se shuru karte hain 💪</span></div>'}
     </section>
-    <div class="start-row"><button class="btn start-empty" data-a="empty" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Khaali workout</button>
-      <button class="btn alt start-new" data-a="newR" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h7M18 14v8M14 18h8"/></svg>Naya workout</button></div>
+    <div class="start-row"><button class="btn alt start-empty" data-a="empty" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Khaali workout</button>
+      <button class="btn start-new" data-a="newR" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h7M18 14v8M14 18h8"/></svg>Naya workout</button></div>
     <div class="sec-h"><h2>Mere workouts</h2></div>
     ${S.routines.length ? '<p class="small mute" style="margin:-4px 0 10px">Delete karne ke liye card ko left swipe karo.</p>' : '<div class="empty-r">Abhi koi workout nahi. "Naya workout" se apna pehla workout banao.</div>'}
     ${S.routines.map(r => { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
