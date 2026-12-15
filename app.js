@@ -322,7 +322,8 @@ function showApp(on) {
   $('auth').hidden = on; $('view').hidden = !on; $('tabs').hidden = !on; $('topRight').hidden = !on;
   document.body.classList.toggle('noauth', !on);
 }
-const thumb = (ex, cls = '') => `<span class="thumb ${cls}">${window.exImg ? exImg(ex) : ''}</span>`;
+const thumb = (ex, cls = '') => { const ph = window.exPhoto && exPhoto(ex);
+  return ph ? `<span class="thumb photo ${cls}"><img src="${ph}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb ${cls}">${window.exImg ? exImg(ex) : ''}</span>`; };
 const exById = id => LIB.find(e => e.id === id) || S.custom.find(e => e.id === id) || { id, name: 'Unknown exercise', muscle: '', equip: '' };
 const allEx = () => [...LIB, ...S.custom];
 

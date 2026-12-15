@@ -176,6 +176,10 @@
     return lying(eq, tilt, 'press');
   }
 
+  /* image files in img/ (name = exercise name in lowercase with dashes). Add names here as files arrive. */
+  const PHOTOS = new Set(["bench-press-barbell", "cable-crossover", "chest-dip", "dumbbell-fly", "flat-dumbbell-press", "incline-bench-press-dumbbell", "machine-chest-press", "push-up"]);
+  const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  window.exPhoto = ex => PHOTOS.has(slug(ex.name)) ? 'img/' + slug(ex.name) + '.webp' : null;
   const cache = new Map();
   window.exImg = ex => {
     const key = ex.muscle === 'Chest' ? ex.id + ex.name : '_default';
