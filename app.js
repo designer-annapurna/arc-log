@@ -375,16 +375,37 @@ function vStart() {
       ${last ? `<p class="small mute" style="margin:8px 0 0">Pichhla workout: ${esc(last.name)} · ${fmtDate(last.start)}</p>` : ''}</div>
     <button class="btn wide" data-a="empty" type="button">+ Khaali workout shuru karo</button>
     <div class="row" style="margin:18px 0 8px"><p class="h sp" style="margin:0">Mere routines</p><button class="btn alt sm" data-a="newR" type="button">+ Naya routine</button></div>
-    ${S.routines.map(r => `<div class="card"><div class="row"><b class="sp" style="font-size:17px">${esc(r.name)}</b><button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
+    ${S.routines.length ? '<p class="small mute" style="margin:-2px 0 8px">Delete karne ke liye card ko left swipe karo.</p>' : ''}
+    ${S.routines.map(r => `<div class="swipe" data-id="${r.id}"><button class="swipe-del" data-a="delR" data-id="${r.id}" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card swipe-card"><div class="row"><b class="sp" style="font-size:17px">${esc(r.name)}</b><button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
       <div class="routine-items">${r.items.map(it => esc(exById(it.ex).name) + ` ×${it.sets}`).join(' · ') || 'Koi exercise nahi'}</div>
-      <button class="btn wide" data-a="startR" data-id="${r.id}" type="button">▶ ${esc(r.name)} shuru karo</button></div>`).join('')}
+      <button class="btn wide" data-a="startR" data-id="${r.id}" type="button">▶ ${esc(r.name)} shuru karo</button></div></div>`).join('')}
     <a class="card row" href="${FORM_CHECK}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;border-color:#2f4a1d">
       <span style="font-size:28px">🎥</span><span class="sp"><b>Form Check</b><br><span class="small mute">Set ki video daalo, form score aur coach video pao</span></span><span class="mute">↗</span></a>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
-    if (a === 'newR') { const r = { id: uid(), name: 'Naya routine', items: [] }; S.routines.push(r); save(); editing = r.id; go('workout', 'routine'); }
+    if (a === 'delR') { const r = S.routines.find(x => x.id === b.dataset.id); if (!r) return;
+      ask(`"${r.name}" routine delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); render(); toast('Routine delete ho gaya'); }, true); return; }
+    if (a === 'newR') { const r = { id: uid(), name: 'Naya routine', items: [] }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
     if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); } };
+  view.querySelectorAll('.swipe').forEach(swipeable);
+}
+/* left swipe on a routine card shows a Delete button behind it */
+const OPEN = 96;
+function swipeable(el) {
+  const card = el.querySelector('.swipe-card'), del = el.querySelector('.swipe-del');
+  let x0 = 0, y0 = 0, dx = 0, base = 0, drag = false, decided = false, horiz = false;
+  const set = (v, anim) => { card.style.transition = anim ? 'transform .22s ease' : 'none'; card.style.transform = v ? `translateX(${v}px)` : ''; el.classList.toggle('open', v <= -OPEN / 2); if (v < 0) el.classList.add('mv'); else if (anim) setTimeout(() => { if (!card.style.transform) el.classList.remove('mv'); }, 240); else el.classList.remove('mv'); del.tabIndex = v <= -OPEN / 2 ? 0 : -1; del.setAttribute('aria-hidden', v <= -OPEN / 2 ? 'false' : 'true'); };
+  const closeOthers = () => view.querySelectorAll('.swipe.open').forEach(o => { if (o !== el) { o.querySelector('.swipe-card').style.transition = 'transform .22s ease'; o.querySelector('.swipe-card').style.transform = ''; o.classList.remove('open'); setTimeout(() => o.classList.remove('mv'), 240); } });
+  card.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
+  card.addEventListener('pointermove', e => { if (!drag) return; const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!decided && Math.hypot(mx, my) > 8) { decided = true; horiz = Math.abs(mx) > Math.abs(my); if (horiz) { closeOthers(); card.setPointerCapture(e.pointerId); } }
+    if (!horiz) return; dx = mx; let v = base + dx; if (v > 0) v = 0; if (v < -OPEN) v = -OPEN - (-OPEN - v) * 0.25; set(v, false); });
+  const end = () => { if (!drag) return; drag = false; if (!horiz) return; const v = base + dx; set(v < -OPEN / 2 ? -OPEN : 0, true); };
+  card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+  /* a swipe should not also count as a tap on the buttons */
+  card.addEventListener('click', e => { if (horiz && Math.abs(dx) > 8) { e.stopPropagation(); e.preventDefault(); horiz = false; return; }
+    if (el.classList.contains('open')) { e.stopPropagation(); set(0, true); } }, true);
 }
 function weekStats() { const now = new Date(), mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   const ws = S.workouts.filter(w => w.start >= mon.getTime()); return { n: ws.length, vol: ws.reduce((a, w) => a + volOf(w), 0) }; }
