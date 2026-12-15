@@ -1,4 +1,4 @@
-/* Arc Log: personal workout tracker. All data stays in this browser (localStorage). */
+/* Arc Log: workout tracker. Data is kept on the phone and synced to the user's account (cloud.js). */
 {
 const FORM_CHECK = 'https://designer-annapurna.github.io/form-check/';
 const KEY = 'arclog_v1';
@@ -295,10 +295,33 @@ function fresh() {
       rt('Pull day', ['Lat Pulldown', 'Seated Cable Row', 'One-arm Dumbbell Row', 'Face Pull', 'Dumbbell Curl']),
       rt('Leg day', ['Hack Squat', 'Leg Press', 'Romanian Deadlift', 'Lying Leg Curl', 'Standing Calf Raise'])] };
 }
-let S;
-try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
-let saveOk = true;
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; toast('Save nahi hua: phone ki storage bhari ho sakti hai. More → Backup le lo.'); } }
+/* Each account keeps a copy on this phone (fast start, works offline) and the cloud copy (cloud.js). */
+let S = null, USER = null;
+const userKey = u => KEY + '_' + u;
+function save() {
+  if (!USER || !S) return;
+  try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { toast('Phone me save nahi hua: storage bhari ho sakti hai.'); }
+  if (window.cloudSave) window.cloudSave();
+}
+/* Called by cloud.js */
+const App = {
+  fresh, render: () => render(),
+  getS: () => S,
+  setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { } },
+  local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
+  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); },
+  loggedOut() { S = null; USER = null; showApp(false); },
+  toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
+};
+window.App = App;
+function normalize(d) {
+  const f = fresh();
+  return { ...f, ...d, settings: { ...f.settings, ...((d && d.settings) || {}) }, workouts: (d && d.workouts) || [], runs: (d && d.runs) || [], custom: (d && d.custom) || [], routines: (d && d.routines) || f.routines, active: (d && d.active) || null };
+}
+function showApp(on) {
+  $('auth').hidden = on; $('view').hidden = !on; $('tabs').hidden = !on; $('topRight').hidden = !on;
+  document.body.classList.toggle('noauth', !on);
+}
 const exById = id => LIB.find(e => e.id === id) || S.custom.find(e => e.id === id) || { id, name: 'Unknown exercise', muscle: '', equip: '' };
 const allEx = () => [...LIB, ...S.custom];
 
@@ -337,6 +360,7 @@ function ask(text, yes, danger) {
 }
 
 function render() {
+  if (!S) return;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
   ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : vStart), history: sub ? vDetail : vHistory, progress: vProgress, run: vRun, more: vMore })[tab]();
@@ -475,7 +499,7 @@ function drawRest() {
     document.body.appendChild(box); }
   $('restT').textContent = fmtDur(left); $('restB').style.width = Math.max(0, Math.min(100, left / rest.total * 100)) + '%';
 }
-setInterval(() => { if (S.active && tab === 'workout') { const el = $('elapsed'); if (el) el.textContent = fmtDur((Date.now() - S.active.start) / 1000); } }, 1000);
+setInterval(() => { if (S && S.active && tab === 'workout') { const el = $('elapsed'); if (el) el.textContent = fmtDur((Date.now() - S.active.start) / 1000); } }, 1000);
 
 function finish() {
   const A = S.active, done = setsOf(A);
@@ -602,7 +626,10 @@ function vMore() {
   view.innerHTML = `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <div class="row">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
       <p class="small mute" style="margin:8px 0 0">Har set ✓ karne par itna rest timer chalega.</p></div>
-    <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Saara data sirf is phone ke browser me hai. Kabhi-kabhi backup file bana lo.</p>
+    <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
+      <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
+      <div class="row"><button class="btn alt sp" data-a="logout" type="button">Logout</button><button class="btn red sp" data-a="delAcc" type="button">Account delete karo</button></div></div>
+    <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
       <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
     <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
     <a class="card row" href="${FORM_CHECK}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="sp"><b>🎥 Form Check kholo</b></span><span class="mute">↗</span></a>
@@ -612,6 +639,8 @@ function vMore() {
     if (b.dataset.rest) { S.settings.rest = +b.dataset.rest; save(); render(); }
     if (b.dataset.a === 'exp') { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `arc-log-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
+    if (b.dataset.a === 'logout') ask('Logout karna hai? Data account me safe rahega.', () => window.cloudLogout && window.cloudLogout());
+    if (b.dataset.a === 'delAcc') window.cloudDelete && window.cloudDelete();
     if (b.dataset.a === 'reset') ask('Saare workouts, runs aur routines hamesha ke liye mit jayenge. Pakka?', () => { S = fresh(); save(); render(); toast('Data mita diya'); }, true); };
   $('imp').onchange = async e => { const f = e.target.files[0]; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.routines)) throw 0;
@@ -623,5 +652,9 @@ function vMore() {
 /* ---------- start ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-render();
+/* fast start: show the last account's data from this phone while the cloud connects */
+(() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
+  const d = last && App.local(last.uid);
+  if (last && d) { USER = last; S = normalize(d); showApp(true); render(); } else showApp(false); })();
+setTimeout(() => { if (!window.cloudSave && !S) { const l = $('aLoading'); if (l) l.textContent = 'Login ke liye internet chahiye. Net on karke page dobara kholo.'; } }, 12000);
 }

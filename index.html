@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Arc Log</title>
-<meta name="description" content="Personal workout tracker: routines, set logging, rest timer, progress charts and running log. Works offline.">
+<meta name="description" content="Personal workout tracker: routines, set logging, rest timer, progress charts and running log. Login karke data online save hota hai. Works offline.">
 <meta name="theme-color" content="#0c0d10">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -46,15 +46,39 @@ label.l{display:block;font-weight:600;margin:10px 0 6px}
 .tabs button{border:0;background:none;color:var(--mute);padding:8px 2px 10px;min-height:62px;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
 .tabs button svg{width:24px;height:24px}
 .tabs button[aria-current=page]{color:var(--ok)}
+.auth{min-height:calc(100vh - 70px);display:flex;align-items:center;justify-content:center;padding:20px 14px}
+.auth-in{width:100%;max-width:420px}
+.linkb{display:block;width:100%;background:none;border:0;color:var(--mute);padding:12px 4px 2px;min-height:44px;font-size:15px}
+.linkb b{color:var(--cy)}
+body.noauth{padding-bottom:0}
 .empty{text-align:center;color:var(--mute);padding:28px 10px}
 .empty svg{width:120px;height:auto;margin-bottom:8px;opacity:.9}
 </style>
 </head>
 <body>
 <header class="top"><h1>ARC <b>LOG</b></h1><span id="topRight"></span></header>
-<main id="view"></main>
+<main id="view" hidden></main>
+<section id="auth" class="auth" hidden aria-labelledby="aTitle">
+  <div class="auth-in">
+    <p class="mute" style="margin:0 0 16px;text-align:center">Gym workout aur running ka record. Free.</p>
+    <p id="aLoading" class="mute">Load ho raha hai…</p>
+    <form id="authForm" class="card" hidden novalidate>
+      <h2 id="aTitle" style="font-size:26px">Login karo</h2>
+      <p id="aSub" class="small mute" style="margin:6px 0 4px"></p>
+      <label class="l" for="aEmail">Email</label>
+      <input class="in" id="aEmail" type="email" autocomplete="email" inputmode="email" required>
+      <div id="aPwWrap"><label class="l" for="aPw">Password</label>
+        <div class="row" style="flex-wrap:nowrap"><input class="in" id="aPw" type="password" autocomplete="current-password" minlength="6"><button class="btn alt sm" id="aShow" type="button">Dikhao</button></div></div>
+      <p id="aErr" class="small" role="alert" style="color:var(--bad);min-height:1.4em;margin:8px 0"></p>
+      <button class="btn wide" id="aGo" type="submit">Login</button>
+      <button class="linkb" id="aForgot" type="button">Password bhool gaye?</button>
+      <button class="linkb" id="aSwitch" type="button"></button>
+    </form>
+  </div>
+</section>
 
-<nav class="tabs" id="tabs" aria-label="Sections">
+
+<nav class="tabs" id="tabs" aria-label="Sections" hidden>
   <button type="button" data-tab="workout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>Workout</button>
   <button type="button" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>History</button>
   <button type="button" data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M6 15l4-4 3 3 5-6"/></svg>Progress</button>
@@ -96,6 +120,7 @@ label.l{display:block;font-weight:600;margin:10px 0 6px}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
+<script type="module" src="cloud.js?v=4"></script>
 </body>
 </html>

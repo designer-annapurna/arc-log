@@ -1,0 +1,190 @@
+/* Arc Log cloud: email + password login (Firebase Auth) and online save (Cloud Firestore).
+   Layout: users/{uid} = settings, routines, custom exercises, active workout
+           users/{uid}/workouts/{id}, users/{uid}/runs/{id} = one document each
+   The security rules only let a signed-in user read and write their own users/{uid} tree. */
+const V = '13.5.1';
+const FB = `https://www.gstatic.com/firebasejs/${V}/`;
+const { initializeApp } = await import(FB + 'firebase-app.js');
+const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
+  signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } = await import(FB + 'firebase-auth.js');
+const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, writeBatch } = await import(FB + 'firebase-firestore.js');
+
+const app = initializeApp({
+  apiKey: 'AIzaSyAxuXm3UfHDP_QrekR90uvMFIRCcXHHjlw',
+  authDomain: 'arc-log-3f700.firebaseapp.com',
+  projectId: 'arc-log-3f700',
+  storageBucket: 'arc-log-3f700.firebasestorage.app',
+  messagingSenderId: '826482147669',
+  appId: '1:826482147669:web:b86752462b01372b062fdc'
+});
+const auth = getAuth(app);
+auth.languageCode = 'hi';
+setPersistence(auth, indexedDBLocalPersistence).catch(() => setPersistence(auth, browserLocalPersistence).catch(() => { }));
+let db;
+try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { db = initializeFirestore(app, {}); }
+
+const $ = id => document.getElementById(id);
+const App = window.App;
+
+/* ---------- sync ---------- */
+let uidNow = null, loaded = false, dirtyWhileLoading = false, timer = null, pending = 0, lastErr = '';
+let synced = { meta: null, w: new Map(), r: new Map() };
+const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null });
+const clean = o => JSON.parse(JSON.stringify(o));
+
+window.cloudStatus = () => !navigator.onLine ? 'Offline ho: data phone me save hai, net aate hi account me chala jayega.'
+  : lastErr ? 'Online save me dikkat: ' + lastErr : pending ? 'Account me save ho raha hai…' : 'Sab kuch account me save hai ✓';
+const showStatus = () => { const el = $('syncState'); if (el) el.textContent = window.cloudStatus(); };
+addEventListener('online', showStatus); addEventListener('offline', showStatus);
+
+window.cloudSave = () => {
+  if (!uidNow) return;
+  if (!loaded) { dirtyWhileLoading = true; return; }
+  clearTimeout(timer); timer = setTimeout(push, 800);
+};
+addEventListener('pagehide', () => { if (timer) { clearTimeout(timer); push(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) { clearTimeout(timer); push(); } });
+
+function push() {
+  timer = null;
+  const S = App.getS(); if (!S || !uidNow) return;
+  const uid = uidNow, ops = [];
+  const m = metaOf(S); if (m !== synced.meta) ops.push(['set', doc(db, 'users', uid), { ...JSON.parse(m), updated: Date.now() }]);
+  const sync = (list, map, col) => {
+    const seen = new Set();
+    for (const it of list) { const id = String(it.id); seen.add(id); const j = JSON.stringify(it); if (map.get(id) !== j) { ops.push(['set', doc(db, 'users', uid, col, id), clean(it)]); map.set(id, j); } }
+    for (const id of [...map.keys()]) if (!seen.has(id)) { ops.push(['del', doc(db, 'users', uid, col, id)]); map.delete(id); }
+  };
+  synced.meta = m; sync(S.workouts, synced.w, 'workouts'); sync(S.runs, synced.r, 'runs');
+  if (!ops.length) return;
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = writeBatch(db);
+    for (const [k, ref, data] of ops.slice(i, i + 400)) k === 'set' ? b.set(ref, data) : b.delete(ref);
+    pending++; showStatus();
+    b.commit().then(() => { lastErr = ''; }).catch(e => {
+      lastErr = e.code === 'permission-denied' ? 'permission nahi mili, dobara login karo' : 'server se jud nahi paaye';
+      synced = { meta: null, w: new Map(), r: new Map() }; /* resend everything next time */
+      App.toast('Online save nahi hua. Data phone me safe hai.');
+    }).finally(() => { pending--; showStatus(); });
+  }
+}
+
+async function load(user) {
+  loaded = false; dirtyWhileLoading = false; uidNow = user.uid;
+  synced = { meta: null, w: new Map(), r: new Map() };
+  let meta, ws, rs;
+  try {
+    [meta, ws, rs] = await Promise.all([getDoc(doc(db, 'users', user.uid)), getDocs(collection(db, 'users', user.uid, 'workouts')), getDocs(collection(db, 'users', user.uid, 'runs'))]);
+  } catch (e) {
+    /* offline with nothing cached: keep this phone's copy */
+    const local = App.local(user.uid);
+    if (local) { if (!App.getS()) App.setS(local); }
+    else App.setS(App.fresh());
+    loaded = true; lastErr = 'server se jud nahi paaye'; showStatus(); return;
+  }
+  if (uidNow !== user.uid) return;
+  if (!meta.exists()) {
+    /* new account: bring in the phone's old data (from before login) if there is any */
+    let start = App.local(user.uid), moved = false;
+    if (!start) { try { const old = JSON.parse(localStorage.getItem('arclog_v1')); if (old && ((old.workouts || []).length || (old.runs || []).length || (old.custom || []).length)) { start = old; moved = true; } } catch (e) { } }
+    App.setS(start || App.fresh());
+    if (moved) { try { localStorage.setItem('arclog_v1_moved', localStorage.getItem('arclog_v1')); localStorage.removeItem('arclog_v1'); } catch (e) { } App.toast('Phone ka purana data aapke account me daal diya ✓'); }
+    loaded = true; push(); return;
+  }
+  const m = meta.data(), workouts = ws.docs.map(d => d.data()).sort((a, b) => (a.start || 0) - (b.start || 0)), runs = rs.docs.map(d => d.data()).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, workouts, runs };
+  synced.meta = metaOf({ ...App.fresh(), ...cloud, settings: { ...App.fresh().settings, ...(m.settings || {}) } });
+  for (const w of workouts) synced.w.set(String(w.id), JSON.stringify(w));
+  for (const r of runs) synced.r.set(String(r.id), JSON.stringify(r));
+  if (dirtyWhileLoading && App.getS()) { loaded = true; push(); }   /* user already changed things on this phone: phone copy wins */
+  else {
+    const cur = App.getS(), same = cur && JSON.stringify([cur.workouts, cur.runs]) === JSON.stringify([workouts, runs]) && metaOf(cur) === synced.meta;
+    if (!same) App.setS(cloud, !!cur); loaded = true;
+  }
+  showStatus();
+}
+
+onAuthStateChanged(auth, user => {
+  if (user) { App.setUser({ uid: user.uid, email: user.email }); load(user); }
+  else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut(); }
+});
+/* when coming back to the app, pick up changes made on another phone (if nothing is waiting to be saved here) */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && auth.currentUser && loaded && !timer && !pending && navigator.onLine) load(auth.currentUser);
+});
+
+window.cloudLogout = async () => { clearTimeout(timer); if (timer) push(); timer = null; await signOut(auth); };
+
+/* ---------- account delete ---------- */
+window.cloudDelete = () => {
+  const u = auth.currentUser; if (!u) return;
+  const { close } = App.modal(`<p class="h">Account delete karna hai?</p>
+    <p class="small mute">Aapke saare workouts, runs aur routines server se hamesha ke liye mit jayenge. Pakka karne ke liye password daalo.</p>
+    <label class="l" for="delPw">Password</label><input class="in" id="delPw" type="password" autocomplete="current-password">
+    <p class="small" id="delErr" style="color:var(--bad);min-height:1.4em;margin:6px 0"></p>
+    <div class="row"><button class="btn alt sp" data-a="no" type="button">Nahi</button><button class="btn red sp" data-a="yes" type="button">Delete karo</button></div>`,
+    async (e, close) => {
+      const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'no') return close();
+      const pw = $('delPw').value, err = $('delErr'); if (!pw) { err.textContent = 'Password daalo'; return; }
+      a.disabled = true; err.textContent = 'Delete ho raha hai…';
+      try {
+        await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
+        const uid = u.uid, refs = [doc(db, 'users', uid)];
+        for (const c of ['workouts', 'runs']) (await getDocs(collection(db, 'users', uid, c))).forEach(d => refs.push(d.ref));
+        for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+        uidNow = null; clearTimeout(timer); timer = null;
+        try { localStorage.removeItem('arclog_v1_' + uid); } catch (x) { }
+        await deleteUser(u); close(); App.toast('Account aur data delete ho gaya');
+      } catch (x) { a.disabled = false; err.textContent = msg(x); }
+    });
+  setTimeout(() => $('delPw') && $('delPw').focus(), 50);
+};
+
+/* ---------- login screen ---------- */
+function msg(e) {
+  const c = (e && e.code) || '';
+  return ({
+    'auth/invalid-email': 'Email sahi nahi lag raha.',
+    'auth/missing-password': 'Password daalo.',
+    'auth/weak-password': 'Password kam se kam 6 akshar ka rakho.',
+    'auth/email-already-in-use': 'Is email se account pehle se bana hai. Login karo.',
+    'auth/invalid-credential': 'Email ya password galat hai.',
+    'auth/wrong-password': 'Password galat hai.',
+    'auth/user-not-found': 'Is email se koi account nahi hai. Naya account banao.',
+    'auth/too-many-requests': 'Bahut baar koshish ho gayi. Thodi der baad try karo.',
+    'auth/network-request-failed': 'Internet nahi mila. Net on karke dobara try karo.',
+    'auth/requires-recent-login': 'Dobara login karke try karo.'
+  })[c] || 'Kuch gadbad hui. Dobara try karo.';
+}
+let mode = 'login';
+function setMode(m) {
+  mode = m;
+  $('aTitle').textContent = m === 'login' ? 'Login karo' : m === 'signup' ? 'Naya account banao' : 'Password reset';
+  $('aSub').textContent = m === 'login' ? 'Apne email aur password se.' : m === 'signup' ? 'Aapka data is account me online save rahega, kisi bhi phone se login karke dekh sakte ho.' : 'Email daalo, password badalne ka link bhej denge.';
+  $('aPwWrap').hidden = m === 'reset';
+  $('aPw').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+  $('aGo').textContent = m === 'login' ? 'Login' : m === 'signup' ? 'Account banao' : 'Link bhejo';
+  $('aSwitch').innerHTML = m === 'login' ? 'Account nahi hai? <b>Naya banao</b>' : 'Account hai? <b>Login karo</b>';
+  $('aForgot').hidden = m !== 'login';
+  $('aErr').textContent = ''; $('aErr').style.color = '';
+}
+$('aSwitch').onclick = () => setMode(mode === 'login' ? 'signup' : 'login');
+$('aForgot').onclick = () => setMode('reset');
+$('aShow').onclick = () => { const p = $('aPw'); p.type = p.type === 'password' ? 'text' : 'password'; $('aShow').textContent = p.type === 'password' ? 'Dikhao' : 'Chhupao'; };
+$('authForm').onsubmit = async e => {
+  e.preventDefault();
+  const email = $('aEmail').value.trim(), pw = $('aPw').value, err = $('aErr'), btn = $('aGo');
+  err.style.color = ''; err.textContent = '';
+  if (!email) { err.textContent = 'Email daalo.'; return; }
+  btn.disabled = true; const label = btn.textContent; btn.textContent = 'Ruko…';
+  try {
+    if (mode === 'login') await signInWithEmailAndPassword(auth, email, pw);
+    else if (mode === 'signup') await createUserWithEmailAndPassword(auth, email, pw);
+    else { await sendPasswordResetEmail(auth, email); err.style.color = 'var(--ok)'; err.textContent = 'Link bhej diya. Email (spam folder bhi) check karo.'; }
+    if (mode !== 'reset') $('aPw').value = '';
+  } catch (x) { err.textContent = msg(x); }
+  btn.disabled = false; btn.textContent = label;
+};
+setMode('login');
+$('aLoading').hidden = true; $('authForm').hidden = false;
