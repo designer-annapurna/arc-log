@@ -177,7 +177,7 @@
   }
 
   /* image files in img/ (name = exercise name in lowercase with dashes). Add names here as files arrive. */
-  const PHOTOS = new Set(["bench-press-barbell", "cable-crossover", "chest-dip", "dumbbell-fly", "flat-dumbbell-press", "incline-bench-press-dumbbell", "machine-chest-press", "push-up"]);
+  const PHOTOS = new Set(["band-chest-press", "bench-press-barbell", "bench-press-smith-machine", "cable-crossover", "cable-fly-high-to-low", "cable-fly-low-to-high", "chest-dip", "decline-bench-press-barbell", "decline-bench-press-dumbbell", "decline-dumbbell-fly", "decline-machine-press", "decline-push-up", "diamond-push-up", "dumbbell-fly", "dumbbell-pullover", "flat-dumbbell-press", "floor-press-barbell", "floor-press-dumbbell", "hammer-strength-chest-press", "incline-bench-press-barbell", "incline-bench-press-dumbbell", "incline-bench-press-smith-machine", "incline-cable-fly", "incline-dumbbell-fly", "incline-machine-press", "incline-push-up", "knee-push-up", "landmine-press", "machine-chest-press", "machine-fly", "pec-deck", "plyo-push-up", "push-up", "ring-dip", "single-arm-cable-fly", "squeeze-press-dumbbell", "svend-press", "weighted-dip", "weighted-push-up", "wide-push-up"]);
   const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   window.exPhoto = ex => PHOTOS.has(slug(ex.name)) ? 'img/' + slug(ex.name) + '.webp' : null;
   const cache = new Map();
