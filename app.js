@@ -447,13 +447,19 @@ addEventListener('popstate', e => {
   if (ignorePop > 0) { ignorePop--; return; }
   const open = document.querySelectorAll('.modal');
   if (open.length) { open[open.length - 1].remove(); if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
-  if (tab === 'workout' && sub === 'routine' && dropEmpty()) { history.replaceState(ROOT, ''); tab = 'workout'; sub = null; render(); window.scrollTo(0, 0); guard(); return; }
+  if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) {
+    history.pushState({ t: 'workout', s: 'routine', d: ((e.state || ROOT).d || 0) + 1 }, ''); askLeave(() => history.back()); return; }
+  if (tab === 'workout' && sub === 'routine' && dropEmpty()) { editSnap = null; keepSnap(); history.replaceState(ROOT, ''); tab = 'workout'; sub = null; render(); window.scrollTo(0, 0); guard(); return; }
   if (tab === 'workout' && sub === 'routine' && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
+  if (sub === 'routine') { editSnap = null; keepSnap(); }
   const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; render(); window.scrollTo(0, 0); guard();
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 $('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb]'); if (t && !t.closest('.srow.ghost')) { e.stopPropagation(); exInfo(exById(t.dataset.thumb)); } }, true);
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go(b.dataset.tab));
+  if (tab === 'workout' && sub === 'routine') { dropEmpty(); editSnap = null; keepSnap(); }
+  go(b.dataset.tab); });
 setTimeout(guard, 0);
 
 function modal(html, onClick) {
@@ -708,6 +714,7 @@ try { const k = JSON.parse(sessionStorage.getItem('arc_sel') || 'null'); if (k) 
 function vRoutineEdit() {
   const r = S.routines.find(x => x.id === editing); if (!r) return go('workout');
   normGroups(r.items); const SI = ssInfo(r.items);
+  if (!editSnap || editSnap.id !== r.id) { editSnap = { id: r.id, json: JSON.stringify(r), isNew: !(r.name || '').trim() && !r.items.length }; keepSnap(); }
   view.innerHTML = `<label class="l" for="rName">Workout ka naam</label><input class="in" id="rName" value="${esc(r.name)}" maxlength="40" placeholder="Jaise: Push day, Leg day" autocomplete="off" aria-describedby="rNameErr">
     <p class="small" id="rNameErr" role="alert" style="color:var(--bad);margin:6px 2px 0;min-height:0"></p>
     <p class="h" style="margin-top:16px">Exercises</p>
@@ -731,11 +738,28 @@ function vRoutineEdit() {
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises(ids => { ids.forEach(id => r.items.push({ ex: id, sets: 3 })); save(); render(); });
     if (a === 'ss') ssMenu(r.items, i, () => { save(); render(); });
-    if (a === 'del') ask(`"${r.name}" delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); go('workout'); }, true);
-    if (a === 'done') { if (!nameOk()) return; const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
+    if (a === 'del') ask(`"${r.name || 'Ye workout'}" delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); editSnap = null; keepSnap(); save(); go('workout'); }, true);
+    if (a === 'done') { if (!nameOk()) return; editSnap = null; keepSnap(); toast('Workout save ho gaya ✓'); const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
   view.querySelectorAll('.ri-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = r.items[i]; if (!it || document.querySelector('.modal')) return;
     ask(`"${exById(it.ex).name}" ko is workout se hatana hai?`, () => { r.items.splice(i, 1); normGroups(r.items); save(); render(); toast('Exercise hata di'); }, true); }));
   sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); normGroups(r.items); save(); render(); });
+}
+/* snapshot of the workout when the editor opened, to ask before leaving with unsaved changes */
+let editSnap = null;
+try { editSnap = JSON.parse(sessionStorage.getItem('arc_snap') || 'null'); } catch (e) { }
+function keepSnap() { try { editSnap ? sessionStorage.setItem('arc_snap', JSON.stringify(editSnap)) : sessionStorage.removeItem('arc_snap'); } catch (e) { } }
+function editDirty() { const r = S.routines.find(x => x.id === editing); return !!(editSnap && r && editSnap.id === r.id && editSnap.json !== JSON.stringify(r)); }
+/* a brand-new plan left completely empty is just dropped, no question */
+function dropEmptyOk() { const r = S.routines.find(x => x.id === editing); return !!(r && !(r.name || '').trim() && !r.items.length); }
+function askLeave(then) {
+  modal(`<p class="h">Changes save karne hain?</p><p class="small mute" style="margin-top:-4px">Is workout me aapne kuch badla hai.</p>
+    <button class="btn wide" data-a="save" type="button" style="margin-top:10px">Haan, save karo</button>
+    <button class="btn red wide" data-a="drop" type="button" style="margin-top:8px">Nahi, changes hatao</button>
+    <button class="btn alt wide" data-a="stay" type="button" style="margin-top:8px">Edit karte raho</button>`, (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close();
+      if (a.dataset.a === 'save') { if (!nameOk()) return; editSnap = null; keepSnap(); setTimeout(then, 80); }
+      if (a.dataset.a === 'drop') { const k = S.routines.findIndex(x => x.id === editSnap.id);
+        if (k >= 0) { if (editSnap.isNew) { S.routines.splice(k, 1); editing = null; } else S.routines[k] = JSON.parse(editSnap.json); }
+        editSnap = null; keepSnap(); keepSel(); save(); setTimeout(then, 80); toast('Changes hata diye'); } });
 }
 /* plan with no name and no exercises: throw it away instead of saving */
 function dropEmpty() {
@@ -874,11 +898,23 @@ function startWorkout(r) {
   save(); go('workout');
 }
 let rest = null, restTick = null, SIA = [];
+/* per running workout: show move handles / superset buttons only when switched on in the ⋮ panel */
+const UI = () => (S.active && (S.active.ui || (S.active.ui = { move: false, ss: false }))) || { move: false, ss: false };
+function exMenu(i) {
+  const A = S.active, it = A.items[i]; if (!it) return; const u = UI();
+  const sw = (k, t, d) => `<label class="tgl"><span class="sp"><b>${t}</b><br><span class="small mute">${d}</span></span><input type="checkbox" data-t="${k}" role="switch" ${u[k] ? 'checked' : ''}><span class="sw" aria-hidden="true"></span></label>`;
+  const { m } = modal(`<p class="h" style="margin-bottom:2px">${esc(exById(it.ex).name)}</p><p class="small mute" style="margin:0 0 8px">Ye settings sirf is chal rahe workout ke liye hain.</p>
+    ${sw('move', 'Exercise move karo', '⠿ pakad kar exercises ka order badlo')}
+    ${sw('ss', 'Superset banao', 'Har exercise par ⛓ Superset button dikhao')}
+    <button class="btn red wide" data-a="rmEx" type="button" style="margin-top:12px">Ye exercise hatao</button>`,
+    (e, close) => { if (e.target.closest('[data-a=rmEx]')) { close(); ask(`"${exById(it.ex).name}" ko is workout se hatana hai? Iske sets bhi hat jayenge.`, () => { const k = A.items.indexOf(it); if (k >= 0) A.items.splice(k, 1); normGroups(A.items); save(); render(); toast('Exercise hata di'); }, true); } });
+  m.addEventListener('change', e => { const t = e.target.dataset.t; if (!t) return; UI()[t] = e.target.checked; save(); render(); });
+}
 function vActive() {
   const A = S.active;
   $('topRight').innerHTML = `<span class="mute small" id="elapsed">${fmtDur((Date.now() - A.start) / 1000)}</span>`;
   view.innerHTML = `<input class="in" id="wName" value="${esc(A.name)}" maxlength="40" style="font-weight:800;font-size:18px;margin-bottom:12px" aria-label="Workout ka naam">
-    ${A.items.length ? '<p class="small mute" style="margin:-4px 0 8px">⠿ pakad kar order badlo. Hatane ke liye card left swipe karo.</p>' : ''}
+    ${A.items.length ? `<p class="small mute" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}Hatane ke liye card left swipe karo. ⋮ se aur options.</p>` : ''}
     <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
@@ -896,6 +932,7 @@ function vActive() {
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, si = +b.dataset.s;
     if (a === 'add') pickExercises(ids => { ids.forEach(id => A.items.push({ ex: id, sets: [{ w: null, r: null, done: false }] })); save(); render(); });
     if (a === 'ss') ssMenu(A.items, i, () => { save(); render(); });
+    if (a === 'more') exMenu(i);
     if (a === 'addSet') { const ss = A.items[i].sets, lastS = ss.at(-1); if (ss.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); ss.push({ w: lastS ? lastS.w : null, r: lastS ? lastS.r : null, done: false }); save(); render(); }
     if (a === 'rmSet') { A.items[i].sets.splice(si, 1); if (!A.items[i].sets.length) A.items.splice(i, 1); normGroups(A.items); save(); render(); }
     if (a === 'rmEx') ask(`${exById(A.items[i].ex).name} hatana hai?`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); }, true);
@@ -910,8 +947,9 @@ function vActive() {
 function exCard(it, i) {
   const ex = exById(it.ex), prev = lastSets(it.ex), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
   const inf = SIA[i];
-  return `<div class="swipe srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h"><button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>${thumb(ex)}<b>${esc(ex.name)}</b></div>
-    ${S.active.items.length > 1 || it.g ? `<div class="ss-line">${ssChip(inf, i)}</div>` : ''}
+  return `<div class="swipe srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
+    <button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
+    ${UI().ss && (S.active.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
     <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => fmtSet(ex, s)).join(', ') : 'Pehli baar'}</div>
     <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="hd">Set</div><div class="hd">Pichhla</div>${T.k === 'wr' || T.k === 'wd' ? '<div class="hd">kg</div>' : ''}<div class="hd">${T.lab}</div><div class="hd">✓</div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
