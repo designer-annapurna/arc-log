@@ -14,7 +14,7 @@ const kg = v => (Math.round(v * 10) / 10).toLocaleString('en-IN');
 
 /* ---------- exercise library (own list) ---------- */
 const MUSCLES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Full body', 'Cardio'];
-const MH = { Chest: 'Chhati', Back: 'Peeth', Legs: 'Pair', Shoulders: 'Kandhe', Arms: 'Haath', Core: 'Pet / Core', 'Full body': 'Full body', Cardio: 'Cardio' };
+const MH = { Chest: 'Chest', Back: 'Back', Legs: 'Legs', Shoulders: 'Shoulders', Arms: 'Arms', Core: 'Core', 'Full body': 'Full body', Cardio: 'Cardio' };
 const LIB = [
   ['Bench Press (Barbell)', 'Chest', 'Barbell'], ['Incline Bench Press (Dumbbell)', 'Chest', 'Dumbbell'], ['Flat Dumbbell Press', 'Chest', 'Dumbbell'], ['Dumbbell Fly', 'Chest', 'Dumbbell'],
   ['Cable Crossover', 'Chest', 'Cable'], ['Machine Chest Press', 'Chest', 'Machine'], ['Push-up', 'Chest', 'Bodyweight'], ['Chest Dip', 'Chest', 'Bodyweight'], ['Pec Deck', 'Chest', 'Machine'],
