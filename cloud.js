@@ -111,7 +111,7 @@ onAuthStateChanged(auth, user => {
 });
 /* when coming back to the app, pick up changes made on another phone (if nothing is waiting to be saved here) */
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && auth.currentUser && loaded && !timer && !pending && navigator.onLine) load(auth.currentUser);
+  if (document.visibilityState === 'visible' && auth.currentUser && loaded && !timer && !pending && navigator.onLine && !(App.busy && App.busy())) load(auth.currentUser);
 });
 
 window.cloudLogout = async () => { clearTimeout(timer); if (timer) push(); timer = null; await signOut(auth); };

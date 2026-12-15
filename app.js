@@ -309,7 +309,8 @@ const App = {
   getS: () => S,
   setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { } },
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
-  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); setTimeout(openShared, 300); },
+  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); },
+  busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine'),
   loggedOut() { S = null; USER = null; showApp(false); },
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
 };
@@ -808,7 +809,7 @@ function vRoutineEdit() {
   view.onchange = e => { const t = e.target; if (t.dataset.sets == null) return; const v = num(t.value), it = r.items[+t.dataset.sets];
     if (v == null || v < 1 || v > 12 || !Number.isInteger(v)) toast('Sets 1 se 12 ke beech rakho'); it.sets = Math.max(1, Math.min(12, Math.round(v || it.sets || 3))); t.value = it.sets; t.classList.remove('bad'); save(); };
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
-    if (a === 'add') pickExercises(ids => { ids.forEach(id => r.items.push({ ex: id, sets: 3 })); save(); render(); });
+    if (a === 'add') pickExercises({ kind: 'routine', id: r.id });
     if (a === 'ss') ssMenu(r.items, i, () => { save(); render(); });
     if (a === 'del') ask(`"${r.name || 'Ye workout'}" delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); editSnap = null; keepSnap(); save(); go('workout'); }, true);
     if (a === 'done') { if (!nameOk()) return; editSnap = null; keepSnap(); toast('Workout save ho gaya ✓'); const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
@@ -910,8 +911,30 @@ function sortable(list, onMove, rowSel = '.ri-wrap') {
 }
 
 /* ---------- exercise picker ---------- */
-function pickExercises(cb) {
-  let q = '', mus = 'All', done = false; const sel = new Set(); let pinned = new Set();   /* chosen ones go on top when the list is re-filtered */
+/* add picked exercises to the right place, always looked up fresh (data can be reloaded from the cloud while the picker is open) */
+function addPicked(ctx, ids) {
+  ids = ids.filter(id => exById(id).name !== 'Unknown exercise'); if (!ids.length) return false;
+  if (ctx.kind === 'routine') { const r = S.routines.find(x => x.id === ctx.id); if (!r) return false;
+    ids.forEach(id => r.items.push({ ex: id, sets: 3 })); }
+  else { const A = S.active; if (!A || (ctx.id && A.id !== ctx.id)) return false;
+    ids.forEach(id => A.items.push({ ex: id, sets: [{ w: null, r: null, done: false }] })); }
+  save(); render(); toast(ids.length === 1 ? 'Exercise jud gayi ✓' : `${ids.length} exercises jud gayi ✓`); return true;
+}
+/* the open picker is kept in sessionStorage, so switching apps (even if the phone reloads the page) keeps your picks */
+const PICK_KEY = 'arc_pick';
+const pickSave = st => { try { st ? sessionStorage.setItem(PICK_KEY, JSON.stringify(st)) : sessionStorage.removeItem(PICK_KEY); } catch (e) { } };
+function pickResume() {
+  let st = null; try { st = JSON.parse(sessionStorage.getItem(PICK_KEY) || 'null'); } catch (e) { }
+  if (!st || !st.ctx || document.querySelector('.modal')) return;
+  const ok = st.ctx.kind === 'routine' ? tab === 'workout' && sub === 'routine' && editing === st.ctx.id && S.routines.some(r => r.id === st.ctx.id)
+    : tab === 'workout' && !!S.active && (!st.ctx.id || S.active.id === st.ctx.id);
+  if (!ok) return pickSave(null);
+  pickExercises(st.ctx, st);
+}
+function pickExercises(ctx, restore) {
+  const cb = typeof ctx === 'function' ? ctx : ids => { if (!addPicked(ctx, ids)) toast('Workout nahi mila, dobara try karo'); };
+  let q = restore && restore.q || '', mus = restore && restore.mus || 'All', done = false; const sel = new Set((restore && restore.sel || []).filter(id => exById(id).name !== 'Unknown exercise')); let pinned = new Set(sel);   /* chosen ones go on top when the list is re-filtered */
+  const keep = () => { if (typeof ctx !== 'function' && !done) pickSave({ ctx, sel: [...sel], q, mus }); };
   const words = () => q.toLowerCase().split(/\s+/).filter(Boolean);
   const listHtml = () => allEx().filter(e => !e.hidden).filter(e => { const hay = (e.name + ' ' + e.equip + ' ' + e.muscle + ' ' + (MH[e.muscle] || '')).toLowerCase();
       return (mus === 'All' || e.muscle === mus) && words().every(w => hay.includes(w)); }).sort((a, b) => (pinned.has(b.id) - pinned.has(a.id)) || a.name.localeCompare(b.name))
@@ -924,13 +947,17 @@ function pickExercises(cb) {
     <div class="pk-add" id="pkAdd" hidden><button class="btn wide" data-a="ok" type="button" id="pkOk">Jodo</button></div>`,
     (e, close) => { const inf = e.target.closest('[data-info]'), p = !inf && e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
       if (inf) { exInfo(exById(inf.dataset.info)); return; }
-      if (p) { sel.has(p.dataset.id) ? sel.delete(p.dataset.id) : sel.add(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); upd(); }
-      if (f) { pinned = new Set(sel); mus = f.dataset.m; for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
-      if (a && a.dataset.a === 'ok') { if (done) return; done = true; const ids = [...sel]; close(); try { cb(ids); } catch (x) { console.error(x); toast('Exercise jodne me dikkat aayi, dobara try karo'); } }
-      if (a && a.dataset.a === 'new') { close(); newExercise(q, id => cb([id])); } });
+      if (p) { sel.has(p.dataset.id) ? sel.delete(p.dataset.id) : sel.add(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); upd(); keep(); }
+      if (f) { pinned = new Set(sel); mus = f.dataset.m; setTimeout(keep, 0); for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
+      if (a && a.dataset.a === 'ok') { if (done) return; done = true; pickSave(null); const ids = [...sel]; close(); try { cb(ids); } catch (x) { console.error(x); toast('Exercise jodne me dikkat aayi, dobara try karo'); } }
+      if (a && a.dataset.a === 'new') { done = true; pickSave(null); close(); newExercise(q, id => cb([id])); } });
   const upd = () => { const n = sel.size; m.querySelector('#pkAdd').hidden = !n; m.querySelector('#pkOk').textContent = n === 1 ? '1 exercise jodo' : n + ' exercises jodo'; m.querySelector('#pkScroll').classList.toggle('has-add', !!n); };
   m.querySelector('#pkL').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pick, [data-info]')) { e.preventDefault(); e.target.click(); } });
   m.querySelector('.sheet').classList.add('pk-sheet');
+  /* picker closed without adding (back, tap outside, drag down): forget it */
+  new MutationObserver((_, ob) => { if (!m.isConnected) { ob.disconnect(); if (!done) { done = true; pickSave(null); } } }).observe(document.body, { childList: true });
+  if (restore) { const qi = m.querySelector('#pkQ'); qi.value = q; m.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mus)); m.querySelector('#pkL').innerHTML = listHtml(); upd(); }
+  keep();
   /* swipe the list left/right to move to the next/previous body part */
   const scr = m.querySelector('#pkScroll'), chips = () => [...m.querySelectorAll('[data-m]')];
   const flip = dir => { const c = chips(), k = c.findIndex(x => x.dataset.m === mus), n = c[k + dir]; if (!n) return;
@@ -944,7 +971,7 @@ function pickExercises(cb) {
   scr.addEventListener('touchend', e => { const t = e.changedTouches[0]; finish(t.clientX, t.clientY); }, { passive: true });
   scr.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') begin(e.clientX, e.clientY); });
   scr.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') finish(e.clientX, e.clientY); });
-  m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); q = e.target.value; m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
+  m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); q = e.target.value; setTimeout(keep, 0); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
 }
 /* how-to page: big picture, name, muscle and equipment, steps, and the user's own record */
 function exInfo(ex) {
@@ -1051,7 +1078,7 @@ function vActive() {
     if (!okVal(T, f, v)) { t.classList.add('bad'); toast(limMsg(T, f)); } else t.classList.remove('bad'); save(); };
   view.onclick = e => { const h = e.target.closest('[data-hd]'); if (h) return hdInfo(h.dataset.hd, A.items[+h.dataset.i]);
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, si = +b.dataset.s;
-    if (a === 'add') pickExercises(ids => { ids.forEach(id => A.items.push({ ex: id, sets: [{ w: null, r: null, done: false }] })); save(); render(); });
+    if (a === 'add') pickExercises({ kind: 'active', id: A.id });
     if (a === 'ss') ssMenu(A.items, i, () => { save(); render(); });
     if (a === 'more') exMenu(i);
     if (a === 'addSet') { const ss = A.items[i].sets, lastS = ss.at(-1); if (ss.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); ss.push({ w: null, r: null, done: false }); save(); render(); }
@@ -1384,7 +1411,7 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 /* fast start: show the last account's data from this phone while the cloud connects */
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
   const d = last && App.local(last.uid);
-  if (last && d) { USER = last; S = normalize(d); showApp(true); render(); } else showApp(false); })();
+  if (last && d) { USER = last; S = normalize(d); showApp(true); render(); setTimeout(pickResume, 400); } else showApp(false); })();
 addEventListener('cloud-ready', () => setTimeout(openShared, 500));
 /* sticky parts sit right under the top bar */
 (() => { const top = document.querySelector('.top'); if (!top) return; const tabs = $('tabs'), set = () => { document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px'); if (tabs && tabs.offsetHeight) document.documentElement.style.setProperty('--tabh', tabs.offsetHeight + 'px'); }; set(); try { const ro = new ResizeObserver(set); ro.observe(top); tabs && ro.observe(tabs); } catch (e) { addEventListener('resize', set); } })();

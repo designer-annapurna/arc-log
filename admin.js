@@ -15,7 +15,7 @@ const slug = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^
 function toast(t, bad) { document.querySelectorAll('.toast').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'toast ' + (bad ? 'bad' : 'ok'); d.setAttribute('role', bad ? 'alert' : 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=50', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=51', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('LIB.push(...EXTRA);');
 const { MUSCLES, LIB } = new Function(src.slice(a, b + 'LIB.push(...EXTRA);'.length) + '\nreturn { MUSCLES, LIB };')();
 const EQUIP = [...new Set(LIB.map(e => e.equip))].sort();
