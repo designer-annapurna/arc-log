@@ -435,18 +435,18 @@ function vStart() {
     <div class="start-sticky">
       <div class="start-row"><button class="btn alt start-empty" data-a="empty" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="sb-t"><b>Abhi shuru karo</b><small>Bina plan, exercise jodte jao</small></span></button>
         <button class="btn start-new" data-a="newR" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="sb-t"><b>Plan banao</b><small>Save karo, baar-baar use karo</small></span></button></div>
-      <div class="sec-h"><h2>Mere workouts</h2></div>
-      ${S.routines.length ? '<p class="small mute sticky-hint">Delete karne ke liye card ko left swipe karo.</p>' : ''}
     </div>
+    <div class="sec-h"><h2>Mere workouts</h2></div>
+    ${S.routines.length ? '<p class="small mute sticky-hint">Delete karne ke liye card ko left swipe karo.</p>' : ''}
     ${S.routines.length ? '' : '<div class="empty-r">Abhi koi saved workout nahi. "Plan banao" se apna pehla workout banao.</div>'}
     ${S.routines.map(r => { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
       const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
       return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard" data-a="viewR" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(r.name || 'Workout')} kholo">
-        <div class="rc-top"><div class="sp"><b class="rc-name">${esc(r.name || 'Bina naam ka workout')}</b><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span>${madeOn(r) ? `<span class="rc-date">Banaya: ${madeOn(r)}</span>` : ''}</div>
+        <div class="rc-top"><div class="sp"><b class="rc-name">${esc(r.name || 'Bina naam ka workout')}</b><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
           <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Workout')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
         ${ex.length ? (open ? `<ol class="rc-full">${r.items.map(it => `<li><span>${esc(exById(it.ex).name)}</span><b>${it.sets}×</b></li>`).join('')}</ol>`
           : `<p class="rc-list">${ex.map(e => esc(e.name)).join(' · ')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
-        ${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}
+        <div class="rc-foot">${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Banaya: ${madeOn(r)}</span>` : ''}</div>
         <button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button></div></div>`; }).join('')}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
