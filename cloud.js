@@ -211,7 +211,11 @@ $('authForm').onsubmit = async e => {
   e.preventDefault();
   const email = $('aEmail').value.trim(), pw = $('aPw').value, err = $('aErr'), btn = $('aGo');
   err.style.color = ''; err.textContent = '';
-  if (!email) { err.textContent = 'Email daalo.'; return; }
+  if (!email) { err.textContent = 'Email daalo.'; $('aEmail').focus(); return; }
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Email sahi nahi lag raha (jaise naam@gmail.com).'; $('aEmail').focus(); return; }
+  if (mode !== 'reset' && !pw) { err.textContent = 'Password daalo.'; $('aPw').focus(); return; }
+  if (mode === 'signup' && pw.length < 6) { err.textContent = 'Password kam se kam 6 akshar ka rakho.'; $('aPw').focus(); return; }
+  if (mode === 'signup' && pw.length > 128) { err.textContent = 'Password 128 akshar se chhota rakho.'; $('aPw').focus(); return; }
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Ruko…';
   try {
     if (mode === 'login') await signInWithEmailAndPassword(auth, email, pw);
