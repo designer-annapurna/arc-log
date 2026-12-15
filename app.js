@@ -384,12 +384,12 @@ function vStart() {
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
-    if (a === 'delR') { const r = S.routines.find(x => x.id === b.dataset.id); if (!r) return;
-      ask(`"${r.name}" routine delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); render(); toast('Routine delete ho gaya'); }, true); return; }
     if (a === 'newR') { const r = { id: uid(), name: 'Naya routine', items: [] }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
     if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); } };
   view.querySelectorAll('.swipe').forEach(swipeable);
 }
+function delRoutine(id) { const r = S.routines.find(x => x.id === id); if (!r || document.querySelector('.modal')) return;
+  ask(`"${r.name}" routine delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); render(); toast('Routine delete ho gaya'); }, true); }
 /* left swipe on a routine card shows a Delete button behind it */
 const OPEN = 96;
 function swipeable(el) {
@@ -403,6 +403,9 @@ function swipeable(el) {
     if (!horiz) return; dx = mx; let v = base + dx; if (v > 0) v = 0; if (v < -OPEN) v = -OPEN - (-OPEN - v) * 0.25; set(v, false); });
   const end = () => { if (!drag) return; drag = false; if (!horiz) return; const v = base + dx; set(v < -OPEN / 2 ? -OPEN : 0, true); };
   card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+  /* delete reacts on finger lift, without waiting for the browser's click */
+  del.addEventListener('pointerup', e => { if (!el.classList.contains('open')) return; e.preventDefault(); e.stopPropagation(); delRoutine(el.dataset.id); });
+  del.addEventListener('click', e => { e.stopPropagation(); if (e.detail === 0) delRoutine(el.dataset.id); });
   /* a swipe should not also count as a tap on the buttons */
   card.addEventListener('click', e => { if (horiz && Math.abs(dx) > 8) { e.stopPropagation(); e.preventDefault(); horiz = false; return; }
     if (el.classList.contains('open')) { e.stopPropagation(); set(0, true); } }, true);
@@ -416,9 +419,12 @@ function vRoutineEdit() {
   const r = S.routines.find(x => x.id === editing); if (!r) return go('workout');
   view.innerHTML = `<label class="l" for="rName">Routine ka naam</label><input class="in" id="rName" value="${esc(r.name)}" maxlength="40">
     <p class="h" style="margin-top:16px">Exercises</p>
-    ${r.items.map((it, i) => `<div class="card row"><b class="sp">${esc(exById(it.ex).name)}</b>
+    ${r.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">Order badalne ke liye ⠿ pakad kar upar-neeche khiskao.</p>' : ''}
+    <div id="exList">${r.items.map((it, i) => `<div class="card ri" data-i="${i}">
+      <button class="grip" type="button" aria-label="${esc(exById(it.ex).name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
+      <b class="sp">${esc(exById(it.ex).name)}</b>
       <label class="small mute">Sets <input class="in" style="width:64px;display:inline-block" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}" data-sets="${i}"></label>
-      <button class="btn alt sm" data-a="up" data-i="${i}" type="button" aria-label="Upar">↑</button><button class="btn red sm" data-a="rm" data-i="${i}" type="button" aria-label="Hatao">✕</button></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}
+      <button class="btn red sm" data-a="rm" data-i="${i}" type="button" aria-label="Hatao">✕</button></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Routine delete</button><button class="btn sp" data-a="done" type="button">Save</button></div>`;
   $('rName').oninput = e => { r.name = e.target.value || 'Routine'; save(); };
@@ -426,9 +432,42 @@ function vRoutineEdit() {
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises(ids => { ids.forEach(id => r.items.push({ ex: id, sets: 3 })); save(); render(); });
     if (a === 'rm') { r.items.splice(i, 1); save(); render(); }
-    if (a === 'up' && i > 0) { [r.items[i - 1], r.items[i]] = [r.items[i], r.items[i - 1]]; save(); render(); }
     if (a === 'del') ask(`"${r.name}" delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); go('workout'); }, true);
     if (a === 'done') go('workout'); };
+  sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); save(); render(); });
+}
+/* drag the ⠿ handle to reorder rows; arrow keys on the handle do the same */
+function sortable(list, onMove) {
+  const rows = () => [...list.querySelectorAll('.ri')];
+  list.addEventListener('keydown', e => { const g = e.target.closest('.grip'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault(); const i = +g.closest('.ri').dataset.i, j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= rows().length) return;
+    onMove(i, j); const ng = $('exList') && $('exList').querySelectorAll('.grip')[j]; if (ng) ng.focus(); });
+  list.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.grip'); if (!g || (e.pointerType === 'mouse' && e.button)) return;
+    e.preventDefault(); g.setPointerCapture(e.pointerId);
+    const row = g.closest('.ri'), all = rows(), from = all.indexOf(row), gap = 12;
+    const tops = all.map(el => el.getBoundingClientRect().top), h = row.getBoundingClientRect().height + gap;
+    const ghost = row.cloneNode(true); ghost.classList.add('ghost'); ghost.removeAttribute('data-i');
+    const rb = row.getBoundingClientRect(); Object.assign(ghost.style, { left: rb.left + 'px', top: rb.top + 'px', width: rb.width + 'px' });
+    document.body.appendChild(ghost); row.classList.add('slot'); all.forEach(el => { if (el !== row) el.style.transition = 'transform .18s ease'; });
+    let y0 = e.clientY, sy0 = scrollY, to = from, lastY = e.clientY, scrollT = null, moved = false;
+    const place = () => {
+      const dy = lastY - y0 + (scrollY - sy0), mid = rb.top - (scrollY - sy0) + dy + rb.height / 2;
+      ghost.style.transform = `translateY(${lastY - y0}px) scale(1.02)`;
+      to = from; for (let k = 0; k < all.length; k++) { if (k === from) continue; const c = tops[k] - (scrollY - sy0) + all[k].offsetHeight / 2; if (k > from && mid > c) to = k; if (k < from && mid < c && to === from) to = k; }
+      for (let k = 0; k < all.length; k++) { const el = all[k]; if (el === row) continue;
+        el.style.transform = k > from && k <= to ? `translateY(${-h}px)` : k < from && k >= to ? `translateY(${h}px)` : ''; }
+      row.style.transform = to !== from ? `translateY(${(tops[to] - tops[from]) + (to > from ? (all[to].offsetHeight - row.offsetHeight) : 0)}px)` : '';
+    };
+    const edge = () => { if (!moved) { scrollT = requestAnimationFrame(edge); return; } const z = 70, vh = innerHeight; const v = lastY < z ? -10 : lastY > vh - z - 70 ? 10 : 0; if (v) { scrollBy(0, v); place(); } scrollT = requestAnimationFrame(edge); };
+    scrollT = requestAnimationFrame(edge);
+    const move = ev => { lastY = ev.clientY; if (Math.abs(lastY - y0) > 6) moved = true; place(); };
+    const up = () => { cancelAnimationFrame(scrollT); g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+      ghost.remove(); row.classList.remove('slot'); all.forEach(el => { el.style.transition = ''; el.style.transform = ''; });
+      if (to !== from) { onMove(from, to); try { navigator.vibrate && navigator.vibrate(15); } catch (x) { } } };
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    try { navigator.vibrate && navigator.vibrate(10); } catch (x) { }
+  });
 }
 
 /* ---------- exercise picker ---------- */
