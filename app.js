@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const madeOn = r => { let t = r.created || parseInt(String(r.id).slice(0, 8), 36); if (!(t > 1.5e12 && t < 4e12)) return ''; return new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
 const fmtDate = ts => new Date(ts).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtDur = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
@@ -432,14 +433,14 @@ function vStart() {
       ${last ? `<p class="hero-last">Pichhla: <b>${esc(last.name)}</b> · ${fmtDate(last.start)}</p>` : '<p class="hero-last">Aaj se shuru karte hain.</p>'}
     </section>
     <div class="start-row"><button class="btn start-empty" data-a="empty" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Khaali workout</button>
-      <button class="btn alt start-new" data-a="newR" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h7M18 14v8M14 18h8"/></svg>Naya routine</button></div>
-    <div class="sec-h"><h2>Mere routines</h2></div>
-    ${S.routines.length ? '<p class="small mute" style="margin:-4px 0 10px">Delete karne ke liye card ko left swipe karo.</p>' : '<div class="empty-r">Abhi koi routine nahi. "Naya routine" se apna pehla routine banao.</div>'}
+      <button class="btn alt start-new" data-a="newR" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h7M18 14v8M14 18h8"/></svg>Naya workout</button></div>
+    <div class="sec-h"><h2>Mere workouts</h2></div>
+    ${S.routines.length ? '<p class="small mute" style="margin:-4px 0 10px">Delete karne ke liye card ko left swipe karo.</p>' : '<div class="empty-r">Abhi koi workout nahi. "Naya workout" se apna pehla workout banao.</div>'}
     ${S.routines.map(r => { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
       const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
-      return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard" data-a="viewR" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(r.name || 'Routine')} kholo">
-        <div class="rc-top"><div class="sp"><b class="rc-name">${esc(r.name || 'Bina naam ka routine')}</b><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
-          <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Routine')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
+      return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard" data-a="viewR" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(r.name || 'Workout')} kholo">
+        <div class="rc-top"><div class="sp"><b class="rc-name">${esc(r.name || 'Bina naam ka workout')}</b><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span>${madeOn(r) ? `<span class="rc-date">Banaya: ${madeOn(r)}</span>` : ''}</div>
+          <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Workout')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
         ${ex.length ? (open ? `<ol class="rc-full">${r.items.map(it => `<li><span>${esc(exById(it.ex).name)}</span><b>${it.sets}×</b></li>`).join('')}</ol>`
           : `<p class="rc-list">${ex.map(e => esc(e.name)).join(' · ')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
         ${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}
@@ -447,7 +448,7 @@ function vStart() {
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
-    if (a === 'newR') { const r = { id: uid(), name: '', items: [] }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
+    if (a === 'newR') { const r = { id: uid(), name: '', items: [], created: Date.now() }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
     if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); }
     if (a === 'shareR') shareRoutine(S.routines.find(r => r.id === b.dataset.id));
     if (a === 'moreR') { expanded.has(b.dataset.id) ? expanded.delete(b.dataset.id) : expanded.add(b.dataset.id); render(); }
@@ -456,7 +457,7 @@ function vStart() {
   view.querySelectorAll('.swipe').forEach(el => swipeable(el));
 }
 function delRoutine(id) { const r = S.routines.find(x => x.id === id); if (!r || document.querySelector('.modal')) return;
-  ask(`"${r.name}" routine delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); render(); toast('Routine delete ho gaya'); }, true); }
+  ask(`"${r.name}" workout delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); render(); toast('Workout delete ho gaya'); }, true); }
 /* a tap anywhere outside an open card's Delete button slides the card closed again */
 document.addEventListener('pointerdown', e => {
   document.querySelectorAll('.swipe.open').forEach(o => {
@@ -493,23 +494,23 @@ function weekStats() { const now = new Date(), mon = new Date(now); mon.setHours
 
 /* ---------- share a routine: short link (Firebase) or a story image ---------- */
 const APP_URL = 'https://designer-annapurna.github.io/arc-log/';
-const sharePayload = r => ({ v: 1, name: (r.name || 'Routine').slice(0, 60), items: r.items.slice(0, 40).map(it => { const e = exById(it.ex); return { ex: it.ex, name: e.name, muscle: e.muscle, equip: e.equip, sets: +it.sets || 3 }; }) });
+const sharePayload = r => ({ v: 1, name: (r.name || 'Workout').slice(0, 60), items: r.items.slice(0, 40).map(it => { const e = exById(it.ex); return { ex: it.ex, name: e.name, muscle: e.muscle, equip: e.equip, sets: +it.sets || 3 }; }) });
 function shareRoutine(r) {
   if (!r) return;
-  if (!r.items.length) { toast('Pehle routine me exercise jodo'); return; }
-  const { m, close } = modal(`<p class="h" style="margin-top:0">"${esc(r.name || 'Routine')}" share karo</p>
-    <button class="share-opt" data-a="link" type="button"><span class="so-ic">🔗</span><span class="sp"><b>Link bhejo</b><br><span class="small mute">WhatsApp, Instagram DM ya kahin bhi. Link kholne wala ye routine apne app me jod sakta hai.</span></span></button>
+  if (!r.items.length) { toast('Pehle workout me exercise jodo'); return; }
+  const { m, close } = modal(`<p class="h" style="margin-top:0">"${esc(r.name || 'Workout')}" share karo</p>
+    <button class="share-opt" data-a="link" type="button"><span class="so-ic">🔗</span><span class="sp"><b>Link bhejo</b><br><span class="small mute">WhatsApp, Instagram DM ya kahin bhi. Link kholne wala ye workout apne app me jod sakta hai.</span></span></button>
     <button class="share-opt" data-a="img" type="button"><span class="so-ic">🖼️</span><span class="sp"><b>Story image banao</b><br><span class="small mute">Instagram story ya WhatsApp status ke liye image.</span></span></button>
     <p class="small" id="shMsg" role="status" style="min-height:1.4em;margin:8px 2px 0;color:var(--mute)"></p>`,
     async (e) => { const a = e.target.closest('[data-a]'); if (!a) return; const msg = m.querySelector('#shMsg');
       if (a.dataset.a === 'link') { a.disabled = true; msg.textContent = 'Link ban raha hai…';
         try { const url = await shareLink(r); msg.textContent = '';
-          await shareOut({ title: r.name || 'Routine', text: `Mera "${r.name || 'Routine'}" routine dekho Arc Log par 💪`, url }, () => { msg.style.color = 'var(--ok)'; msg.textContent = 'Link copy ho gaya: ' + url; });
+          await shareOut({ title: r.name || 'Workout', text: `Mera "${r.name || 'Workout'}" workout dekho Arc Log par 💪`, url }, () => { msg.style.color = 'var(--ok)'; msg.textContent = 'Link copy ho gaya: ' + url; });
         } catch (x) { msg.style.color = 'var(--bad)'; msg.textContent = navigator.onLine ? 'Link nahi bana. Dobara try karo.' : 'Link banane ke liye internet chahiye.'; }
         a.disabled = false; }
       if (a.dataset.a === 'img') { a.disabled = true; msg.textContent = 'Image ban rahi hai…';
         try { const blob = await storyImage(r); msg.textContent = '';
-          const file = new File([blob], (r.name || 'routine').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-') + '-arc-log.png', { type: 'image/png' });
+          const file = new File([blob], (r.name || 'workout').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-') + '-arc-log.png', { type: 'image/png' });
           if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: r.name }).catch(() => { });
           else { const u = URL.createObjectURL(blob), aa = document.createElement('a'); aa.href = u; aa.download = file.name; aa.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); msg.style.color = 'var(--ok)'; msg.textContent = 'Image download ho gayi.'; }
         } catch (x) { msg.style.color = 'var(--bad)'; msg.textContent = 'Image nahi bani. Dobara try karo.'; }
@@ -537,8 +538,8 @@ async function storyImage(r) {
   const rr = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
   g.textBaseline = 'alphabetic';
   g.font = '64px Anton, Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText('ARC', 80, 170); const aw = g.measureText('ARC ').width; g.fillStyle = '#8ef14a'; g.fillText('LOG', 80 + aw, 170);
-  g.font = '600 34px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText('MERA ROUTINE', 80, 270);
-  const name = (r.name || 'Routine').toUpperCase(); let fs = 120; g.font = `${fs}px Anton, Impact, sans-serif`;
+  g.font = '600 34px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText('MERA WORKOUT', 80, 270);
+  const name = (r.name || 'Workout').toUpperCase(); let fs = 120; g.font = `${fs}px Anton, Impact, sans-serif`;
   while (g.measureText(name).width > W - 160 && fs > 64) { fs -= 6; g.font = `${fs}px Anton, Impact, sans-serif`; }
   g.fillStyle = '#fff'; g.fillText(name, 80, 270 + fs + 10);
   const ex = r.items.map(it => ({ e: exById(it.ex), sets: it.sets })), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
@@ -575,26 +576,26 @@ async function openShared() {
 async function openShared2() {
   const id = pendingShare;
   let loading = document.querySelector('.modal.sh-loading');
-  if (!loading) { loading = modal(`<div class="sh-load" role="status"><span class="spin" aria-hidden="true"></span><p>Routine load ho raha hai…</p></div>`).m; loading.classList.add('sh-loading'); }
+  if (!loading) { loading = modal(`<div class="sh-load" role="status"><span class="spin" aria-hidden="true"></span><p>Workout load ho raha hai…</p></div>`).m; loading.classList.add('sh-loading'); }
   if (!window.cloudGetShare) { addEventListener('cloud-ready', openShared, { once: true }); return; }
   let d = null; try { d = await window.cloudGetShare(id); } catch (x) { }
   loading.remove();
   pendingShare = null; try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
-  if (!d) { toast('Ye routine link kaam nahi kar raha'); return; }
+  if (!d) { toast('Ye workout link kaam nahi kar raha'); return; }
   const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && x.name === it.name) || allEx().find(x => x.name.toLowerCase() === String(it.name).toLowerCase()) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
-  const { m, close } = modal(`<p class="small mute" style="margin:0">Kisi ne aapke saath routine share kiya</p>
-    <h2 style="font-size:28px;margin:4px 0 4px">${esc(d.name || 'Routine')}</h2>
+  const { m, close } = modal(`<p class="small mute" style="margin:0">Kisi ne aapke saath workout share kiya</p>
+    <h2 style="font-size:28px;margin:4px 0 4px">${esc(d.name || 'Workout')}</h2>
     <p class="small mute" style="margin:0 0 12px">${items.length} exercises · ${items.reduce((a, it) => a + (+it.sets || 0), 0)} sets</p>
     <div class="sh-list">${items.map(it => `<div class="sh-row">${thumb(it.e.id ? it.e : { ...it.e, id: 'x' }, 'sm')}<span class="sp"><b>${esc(it.name)}</b><br><span class="small mute">${esc(MH[it.muscle] || it.muscle || '')}</span></span><b class="sh-sets">${+it.sets || 3}×</b></div>`).join('')}</div>
-    <button class="btn wide" data-a="add" type="button" style="margin-top:14px">+ Apne routines me jodo</button>
+    <button class="btn wide" data-a="add" type="button" style="margin-top:14px">+ Apne workouts me jodo</button>
     <button class="btn alt wide" data-a="no" type="button" style="margin-top:8px">Nahi chahiye</button>`,
     (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return;
       if (a.dataset.a === 'no') return close();
-      const r = { id: uid(), name: (d.name || 'Routine').slice(0, 40), items: items.map(it => {
+      const r = { id: uid(), created: Date.now(), name: (d.name || 'Workout').slice(0, 40), items: items.map(it => {
         let ex = it.e.id ? it.e : null;
         if (!ex) { ex = { id: 'c' + uid(), name: String(it.name).slice(0, 40), muscle: MUSCLES.includes(it.muscle) ? it.muscle : 'Full body', equip: it.equip || 'Other' }; S.custom.push(ex); }
         return { ex: ex.id, sets: Math.min(Math.max(+it.sets || 3, 1), 12) }; }) };
-      S.routines.unshift(r); save(); close(); tab = 'workout'; sub = null; render(); toast(`"${r.name}" aapke routines me jud gaya ✓`); });
+      S.routines.unshift(r); save(); close(); tab = 'workout'; sub = null; render(); toast(`"${r.name}" aapke workouts me jud gaya ✓`); });
   m.classList.add('shared');
 }
 addEventListener('hashchange', () => { const h = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1]; if (h) { pendingShare = h; openShared(); } });
@@ -603,13 +604,13 @@ addEventListener('hashchange', () => { const h = (location.hash.match(/^#r\/([a-
 function vRoutineView() {
   const r = S.routines.find(x => x.id === viewing); if (!r) return go('workout');
   const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
-  view.innerHTML = `<div class="rv-head"><h2 class="rv-name">${esc(r.name || 'Bina naam ka routine')}</h2>
-      <p class="rc-meta">${r.items.length} exercises · ${sets} sets</p>
+  view.innerHTML = `<div class="rv-head"><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>
+      <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Banaya: ${madeOn(r)}` : ''}</p>
       <div class="rv-actions"><button class="btn wide" data-a="start" type="button">▶ Workout shuru karo</button>
         <button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div></div>
     ${r.items.length ? `<ol class="rv-list">${r.items.map((it, k) => { const e = exById(it.ex), p = lastSets(it.ex);
       return `<li class="card rv-row"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b><br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span>${p ? `<br><span class="small mute">Pichhli baar: ${p.map(x => fmtSet(e, x)).join(', ')}</span>` : ''}</span><b class="rv-sets">${it.sets}<small> sets</small></b></li>`; }).join('')}</ol>`
-      : '<div class="empty-r">Is routine me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
+      : '<div class="empty-r">Is workout me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'start') startWorkout(r);
     if (b.dataset.a === 'edit') { editing = r.id; go('workout', 'routine'); }
@@ -620,7 +621,7 @@ function vRoutineView() {
 let editing = null;
 function vRoutineEdit() {
   const r = S.routines.find(x => x.id === editing); if (!r) return go('workout');
-  view.innerHTML = `<label class="l" for="rName">Routine ka naam</label><input class="in" id="rName" value="${esc(r.name)}" maxlength="40" placeholder="Jaise: Push day, Leg day" autocomplete="off" aria-describedby="rNameErr">
+  view.innerHTML = `<label class="l" for="rName">Workout ka naam</label><input class="in" id="rName" value="${esc(r.name)}" maxlength="40" placeholder="Jaise: Push day, Leg day" autocomplete="off" aria-describedby="rNameErr">
     <p class="small" id="rNameErr" role="alert" style="color:var(--bad);margin:6px 2px 0;min-height:0"></p>
     <p class="h" style="margin-top:16px">Exercises</p>
     ${r.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">Order badalne ke liye ⠿ pakad kar upar-neeche khiskao.</p>' : ''}
@@ -631,7 +632,7 @@ function vRoutineEdit() {
       <label class="setsL small mute">Sets<input class="setsIn" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"></label>
       </div></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
-    <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Routine delete</button><button class="btn sp" data-a="done" type="button">Save</button></div>`;
+    <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Workout delete</button><button class="btn sp" data-a="done" type="button">Save</button></div>`;
   $('rName').oninput = e => { r.name = e.target.value.trim() ? e.target.value : ''; $('rName').classList.remove('bad'); $('rNameErr').textContent = ''; save(); };
   if (!r.name) setTimeout(() => { const n = $('rName'); if (n && !n.value) n.focus(); }, 60);
   view.oninput = e => { if (e.target.dataset.sets != null) { r.items[+e.target.dataset.sets].sets = Math.max(1, Math.min(12, +e.target.value || 1)); save(); } };
@@ -640,14 +641,14 @@ function vRoutineEdit() {
     if (a === 'del') ask(`"${r.name}" delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); go('workout'); }, true);
     if (a === 'done') { if (!nameOk()) return; const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
   view.querySelectorAll('.ri-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = r.items[i]; if (!it || document.querySelector('.modal')) return;
-    ask(`"${exById(it.ex).name}" ko is routine se hatana hai?`, () => { r.items.splice(i, 1); save(); render(); toast('Exercise hata di'); }, true); }));
+    ask(`"${exById(it.ex).name}" ko is workout se hatana hai?`, () => { r.items.splice(i, 1); save(); render(); toast('Exercise hata di'); }, true); }));
   sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); save(); render(); });
 }
 /* a routine needs a name: show the error under the field instead of leaving */
 function nameOk() {
   const r = S.routines.find(x => x.id === editing), n = $('rName');
   if (!r || !n || (r.name || '').trim()) return true;
-  n.classList.add('bad'); $('rNameErr').textContent = 'Routine ka naam likho.'; n.focus(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); return false;
+  n.classList.add('bad'); $('rNameErr').textContent = 'Workout ka naam likho.'; n.focus(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); return false;
 }
 /* drag the ⠿ handle to reorder rows; arrow keys on the handle do the same */
 function sortable(list, onMove, rowSel = '.ri-wrap') {
@@ -969,7 +970,7 @@ function vMore() {
       a.href = URL.createObjectURL(blob); a.download = `arc-log-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
     if (b.dataset.a === 'logout') ask('Logout karna hai? Data account me safe rahega.', () => window.cloudLogout && window.cloudLogout());
     if (b.dataset.a === 'delAcc') window.cloudDelete && window.cloudDelete();
-    if (b.dataset.a === 'reset') ask('Saare workouts aur routines hamesha ke liye mit jayenge. Pakka?', () => { S = fresh(); save(); render(); toast('Data mita diya'); }, true); };
+    if (b.dataset.a === 'reset') ask('Saari history aur saved workouts hamesha ke liye mit jayenge. Pakka?', () => { S = fresh(); save(); render(); toast('Data mita diya'); }, true); };
   $('restOn').onchange = e => { S.settings.restOn = e.target.checked; if (!e.target.checked) stopRest(); save(); render(); };
   $('imp').onchange = async e => { const f = e.target.files[0]; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.routines)) throw 0;

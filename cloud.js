@@ -121,7 +121,7 @@ window.cloudDelete = () => {
   const u = auth.currentUser; if (!u) return;
   const viaPw = u.providerData.some(p => p.providerId === 'password');
   const { close } = App.modal(`<p class="h">Account delete karna hai?</p>
-    <p class="small mute">Aapke saare workouts, runs aur routines server se hamesha ke liye mit jayenge. ${viaPw ? 'Pakka karne ke liye password daalo.' : 'Pakka karne ke liye Google account dobara chunna hoga.'}</p>
+    <p class="small mute">Aapki saari history aur saved workouts server se hamesha ke liye mit jayenge. ${viaPw ? 'Pakka karne ke liye password daalo.' : 'Pakka karne ke liye Google account dobara chunna hoga.'}</p>
     ${viaPw ? '<label class="l" for="delPw">Password</label><input class="in" id="delPw" type="password" autocomplete="current-password">' : ''}
     <p class="small" id="delErr" style="color:var(--bad);min-height:1.4em;margin:6px 0"></p>
     <div class="row"><button class="btn alt sp" data-a="no" type="button">Nahi</button><button class="btn red sp" data-a="yes" type="button">Delete karo</button></div>`,
