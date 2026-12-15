@@ -460,7 +460,7 @@ function toast(msg, kind) { document.querySelectorAll('.toast').forEach(t => t.r
    so back returns to Workout (or closes an open sheet) instead of leaving the app. */
 const ROOT = { t: 'workout', s: null, d: 0 };
 let modalBackT = null, ignorePop = 0, ignoreT = null;
-function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 700); history.go(-n); }
+function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); history.go(-n); }
 /* an extra history entry always sits on top of the Workout page, so the phone's back button never closes the app */
 function guard() { try { const st = history.state || ROOT; if (!st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
 function go(t, s = null) {
@@ -481,11 +481,12 @@ addEventListener('popstate', e => {
   if (ignorePop > 0) { ignorePop--; return; }
   const open = document.querySelectorAll('.modal');
   if (open.length) { open[open.length - 1].remove(); if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
-  if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) {
+  if (tab === 'workout' && sub === 'routine' && (e.state || ROOT).s !== 'routine' && editDirty() && !dropEmptyOk()) {
     history.pushState({ t: 'workout', s: 'routine', d: ((e.state || ROOT).d || 0) + 1 }, ''); askLeave(() => history.back()); return; }
-  if (tab === 'workout' && sub === 'routine' && dropEmpty()) { editSnap = null; keepSnap(); history.replaceState(ROOT, ''); tab = 'workout'; sub = null; render(); window.scrollTo(0, 0); guard(); return; }
-  if (tab === 'workout' && sub === 'routine' && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
-  if (sub === 'routine') { editSnap = null; keepSnap(); }
+  const stayEd = (e.state || ROOT).s === 'routine';
+  if (tab === 'workout' && sub === 'routine' && !stayEd && dropEmpty()) { editSnap = null; keepSnap(); history.replaceState(ROOT, ''); tab = 'workout'; sub = null; render(); window.scrollTo(0, 0); guard(); return; }
+  if (tab === 'workout' && sub === 'routine' && !stayEd && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
+  if (sub === 'routine' && !stayEd) { editSnap = null; keepSnap(); }
   const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; render(); window.scrollTo(0, 0); guard();
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
@@ -514,7 +515,7 @@ function sheetIn(m, close) {
     const inScroll = t => { for (let el = t; el && el !== sh.parentNode; el = el.parentElement) { if (el.scrollTop > 0) return true; } return false; };
     let blockUntil = 0;
     sh.addEventListener('click', ev => { if (Date.now() < blockUntil) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-    const start = (x, y, t) => { if (t.closest('input, textarea, select') || sh.scrollTop > 0 || inScroll(t) || (m.querySelector('.pk-list, .pg-list') && t.closest('.pk-list, .pg-list, .filters'))) return; y0 = y; x0 = x; dy = 0; drag = false; };
+    const start = (x, y, t) => { if (t.closest('input, textarea, select, button, .pick, [role=button]') || sh.scrollTop > 0 || inScroll(t) || (m.querySelector('.pk-list, .pg-list') && t.closest('.pk-list, .pg-list, .filters'))) return; y0 = y; x0 = x; dy = 0; drag = false; };
     const move = (x, y, e) => { if (y0 == null) return; dy = y - y0;
       if (!drag) { if (dy > 10 && dy > Math.abs(x - x0)) { drag = true; sh.style.transition = 'none'; } else if (Math.abs(dy) > 10 || Math.abs(x - x0) > 10) { y0 = null; return; } else return; }
       if (e && e.cancelable) e.preventDefault(); sh.style.transform = `translateY(${Math.max(0, dy)}px)`; };
@@ -910,7 +911,7 @@ function sortable(list, onMove, rowSel = '.ri-wrap') {
 
 /* ---------- exercise picker ---------- */
 function pickExercises(cb) {
-  let q = '', mus = 'All'; const sel = new Set(); let pinned = new Set();   /* chosen ones go on top when the list is re-filtered */
+  let q = '', mus = 'All', done = false; const sel = new Set(); let pinned = new Set();   /* chosen ones go on top when the list is re-filtered */
   const words = () => q.toLowerCase().split(/\s+/).filter(Boolean);
   const listHtml = () => allEx().filter(e => !e.hidden).filter(e => { const hay = (e.name + ' ' + e.equip + ' ' + e.muscle + ' ' + (MH[e.muscle] || '')).toLowerCase();
       return (mus === 'All' || e.muscle === mus) && words().every(w => hay.includes(w)); }).sort((a, b) => (pinned.has(b.id) - pinned.has(a.id)) || a.name.localeCompare(b.name))
@@ -925,7 +926,7 @@ function pickExercises(cb) {
       if (inf) { exInfo(exById(inf.dataset.info)); return; }
       if (p) { sel.has(p.dataset.id) ? sel.delete(p.dataset.id) : sel.add(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); upd(); }
       if (f) { pinned = new Set(sel); mus = f.dataset.m; for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
-      if (a && a.dataset.a === 'ok') { close(); cb([...sel]); }
+      if (a && a.dataset.a === 'ok') { if (done) return; done = true; const ids = [...sel]; close(); try { cb(ids); } catch (x) { console.error(x); toast('Exercise jodne me dikkat aayi, dobara try karo'); } }
       if (a && a.dataset.a === 'new') { close(); newExercise(q, id => cb([id])); } });
   const upd = () => { const n = sel.size; m.querySelector('#pkAdd').hidden = !n; m.querySelector('#pkOk').textContent = n === 1 ? '1 exercise jodo' : n + ' exercises jodo'; m.querySelector('#pkScroll').classList.toggle('has-add', !!n); };
   m.querySelector('#pkL').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pick, [data-info]')) { e.preventDefault(); e.target.click(); } });
@@ -1355,7 +1356,7 @@ function vMore() {
     <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
       <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
     <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
-    <div class="card"><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
+    <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
       <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>`;
   view.onclick = e => { const sh = e.target.closest('[data-share]'); if (sh) return shareRoutine(S.routines.find(r => r.id === sh.dataset.share));
     const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
