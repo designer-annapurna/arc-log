@@ -159,8 +159,10 @@ function msg(e) {
     'auth/requires-recent-login': 'Dobara login karke try karo.',
     'auth/account-exists-with-different-credential': 'Is email se pehle password wala account bana hai. Email aur password se login karo.',
     'auth/unauthorized-domain': 'Google login is website par abhi chalu nahi hai.',
+    'auth/popup-blocked': 'Google ki window nahi khuli. Browser me popup allow karo, ya email se login karo.',
+    'auth/internal-error': 'Google login abhi nahi chala. Email aur password se try karo.',
     'auth/user-mismatch': 'Wahi Google account chuno jisse login kiya tha.'
-  })[c] || 'Kuch gadbad hui. Dobara try karo.';
+  })[c] || ('Kuch gadbad hui. Dobara try karo.' + (c ? ' (' + c.replace('auth/', '') + ')' : ''));
 }
 let mode = 'login';
 const google = new GoogleAuthProvider();
