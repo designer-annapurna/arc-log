@@ -910,6 +910,19 @@ function startWorkout(r) {
   save(); go('workout');
 }
 let rest = null, restTick = null, SIA = [];
+/* running workout name: plain heading, pencil opens a text box only when you want to rename */
+const awTitle = A => `<h2 class="aw-name">${esc(A.name || 'Workout')}</h2><button class="aw-edit" data-a="rename" type="button" aria-label="Workout ka naam badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`;
+function renameActive() {
+  const A = S.active, box = $('awTitle'); if (!A || !box) return;
+  box.innerHTML = `<input class="in aw-in" id="wName" value="${esc(A.name || 'Workout')}" maxlength="40" aria-label="Workout ka naam" autocomplete="off"><button class="btn sm aw-ok" data-a="nameOk" type="button">✓</button>`;
+  const inp = $('wName'); inp.focus(); inp.select();
+  let done = false;
+  const fin = () => { if (done) return; done = true; const v = inp.value.trim().replace(/\s+/g, ' ');
+    if (v && v !== A.name) { A.name = v.slice(0, 40); save(); toast('Naam badal diya ✓'); } box.innerHTML = awTitle(A); };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); fin(); } if (e.key === 'Escape') { done = true; box.innerHTML = awTitle(A); } };
+  inp.onblur = () => setTimeout(fin, 120);
+  box.querySelector('.aw-ok').onpointerdown = e => { e.preventDefault(); fin(); };
+}
 /* per running workout: show move handles / superset buttons only when switched on in the ⋮ panel */
 const UI = () => (S.active && (S.active.ui || (S.active.ui = { move: false, ss: false }))) || { move: false, ss: false };
 function exMenu(i) {
@@ -925,14 +938,13 @@ function exMenu(i) {
 function vActive() {
   const A = S.active;
   $('topRight').innerHTML = `<span class="mute small" id="elapsed">${fmtDur((Date.now() - A.start) / 1000)}</span>`;
-  view.innerHTML = `<input class="in" id="wName" value="${esc(A.name)}" maxlength="40" style="font-weight:800;font-size:18px;margin-bottom:12px" aria-label="Workout ka naam">
+  view.innerHTML = `<div class="aw-title" id="awTitle">${awTitle(A)}</div>
     ${A.items.length ? `<p class="small mute" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}Set hatane ke liye us set ko left swipe karo. ⋮ se aur options.</p>` : ''}
     <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
     <div style="height:70px"></div>`;
-  $('wName').oninput = e => { A.name = e.target.value.trim() || 'Workout'; save(); };
-  $('wName').onblur = e => { if (!e.target.value.trim()) e.target.value = 'Workout'; };
+  $('awTitle').onclick = e => { if (!e.target.closest('[data-a=rename]')) return; e.stopPropagation(); renameActive(); };
   view.oninput = e => { const t = e.target; if (t.dataset.f == null) return; const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, v = num(t.value);
     s[f] = v; const ok = v == null || okVal(exType(exById(it.ex)), f, f === 'w' ? v : v);
     t.classList.toggle('bad', !ok && t.value !== ''); if (s.done && !ok) { s.done = false; t.closest('.sets').querySelectorAll(`[data-s="${t.dataset.s}"]`).forEach(x => { x.classList.remove('on'); x.parentElement.classList.remove('done'); }); }
