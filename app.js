@@ -428,12 +428,13 @@ function vStart() {
     <section class="hero">
       <p class="hero-hi">${hello} 💪</p>
       <div class="hero-row"><div><b>${wk.n}</b><span>Is hafte workouts</span></div><div><b>${kg(wk.vol / 1000)}<small> t</small></b><span>Is hafte volume</span></div></div>
-      <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : ''}">${d}</span>`).join('')}</div>
+      <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k < todayI ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : k < todayI ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
       ${last ? `<p class="hero-last">Pichhla: <b>${esc(last.name)}</b> · ${fmtDate(last.start)}</p>` : '<p class="hero-last">Aaj se shuru karte hain.</p>'}
     </section>
-    <button class="btn wide start-empty" data-a="empty" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Khaali workout shuru karo</button>
-    <div class="sec-h"><h2>Mere routines</h2><button class="btn alt sm" data-a="newR" type="button">+ Naya</button></div>
-    ${S.routines.length ? '<p class="small mute" style="margin:-4px 0 10px">Delete karne ke liye card ko left swipe karo.</p>' : '<div class="empty-r">Abhi koi routine nahi. "+ Naya" se apna pehla routine banao.</div>'}
+    <div class="start-row"><button class="btn start-empty" data-a="empty" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Khaali workout</button>
+      <button class="btn alt start-new" data-a="newR" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h7M18 14v8M14 18h8"/></svg>Naya routine</button></div>
+    <div class="sec-h"><h2>Mere routines</h2></div>
+    ${S.routines.length ? '<p class="small mute" style="margin:-4px 0 10px">Delete karne ke liye card ko left swipe karo.</p>' : '<div class="empty-r">Abhi koi routine nahi. "Naya routine" se apna pehla routine banao.</div>'}
     ${S.routines.map(r => { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
       const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
       return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard" data-a="viewR" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(r.name || 'Routine')} kholo">
@@ -569,9 +570,15 @@ async function storyImage(r) {
 let pendingShare = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1] || null;
 async function openShared() {
   if (!pendingShare || !S || !USER || document.querySelector('.modal.shared')) return;
+  if (window.__shBusy) return; window.__shBusy = true; try { await openShared2(); } finally { window.__shBusy = false; }
+}
+async function openShared2() {
   const id = pendingShare;
+  let loading = document.querySelector('.modal.sh-loading');
+  if (!loading) { loading = modal(`<div class="sh-load" role="status"><span class="spin" aria-hidden="true"></span><p>Routine load ho raha hai…</p></div>`).m; loading.classList.add('sh-loading'); }
   if (!window.cloudGetShare) { addEventListener('cloud-ready', openShared, { once: true }); return; }
   let d = null; try { d = await window.cloudGetShare(id); } catch (x) { }
+  loading.remove();
   pendingShare = null; try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
   if (!d) { toast('Ye routine link kaam nahi kar raha'); return; }
   const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && x.name === it.name) || allEx().find(x => x.name.toLowerCase() === String(it.name).toLowerCase()) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
