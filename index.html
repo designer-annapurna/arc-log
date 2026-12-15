@@ -195,11 +195,19 @@ button,a,label{touch-action:manipulation}
 .pk-ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);color:var(--ink);background:var(--card2)}
 .pk-ic svg{width:24px;height:24px}
 .pick.sel .pk-ic{background:var(--ok);border-color:var(--ok);color:#10140c}
+.pk-sheet{display:flex;flex-direction:column;height:88vh;height:88dvh;overflow:hidden;padding-bottom:0}
+.pk-head{flex:none;padding-bottom:4px;border-bottom:1px solid var(--line);margin:0 -16px;padding-left:16px;padding-right:16px}
+.pk-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:4px 16px calc(16px + env(safe-area-inset-bottom))}
+.setsL{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:6px 8px;margin:-6px 0;border-radius:12px;cursor:text}
+.setsIn{width:40px;height:32px;padding:0;text-align:center;font-size:16px;font-weight:700;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;-moz-appearance:textfield}
+.setsIn::-webkit-outer-spin-button,.setsIn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.setsIn:focus{outline:none;border-color:var(--ok);box-shadow:0 0 0 3px rgba(142,241,74,.18)}
+input.in.bad{border-color:var(--bad);box-shadow:0 0 0 3px rgba(255,90,100,.18)}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=9"></script>
-<script src="app.js?v=9"></script>
-<script type="module" src="cloud.js?v=10"></script>
+<script src="imgs.js?v=11"></script>
+<script src="app.js?v=11"></script>
+<script type="module" src="cloud.js?v=11"></script>
 </body>
 </html>

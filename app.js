@@ -368,6 +368,7 @@ addEventListener('popstate', e => {
   if (ignorePop > 0) { ignorePop--; return; }
   const open = document.querySelectorAll('.modal');
   if (open.length) { open.forEach(x => x.remove()); return; }
+  if (tab === 'workout' && sub === 'routine' && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
   const st = e.state || ROOT; tab = st.t; sub = st.s; render(); window.scrollTo(0, 0);
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
@@ -404,15 +405,15 @@ function vStart() {
     <button class="btn wide" data-a="empty" type="button">+ Khaali workout shuru karo</button>
     <div class="row" style="margin:18px 0 8px"><p class="h sp" style="margin:0">Mere routines</p><button class="btn alt sm" data-a="newR" type="button">+ Naya routine</button></div>
     ${S.routines.length ? '<p class="small mute" style="margin:-2px 0 8px">Delete karne ke liye card ko left swipe karo.</p>' : ''}
-    ${S.routines.map(r => `<div class="swipe" data-id="${r.id}"><button class="swipe-del" data-a="delR" data-id="${r.id}" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card swipe-card"><div class="row"><b class="sp" style="font-size:17px">${esc(r.name)}</b><button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
+    ${S.routines.map(r => `<div class="swipe" data-id="${r.id}"><button class="swipe-del" data-a="delR" data-id="${r.id}" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card swipe-card"><div class="row"><b class="sp" style="font-size:17px">${esc(r.name || "Bina naam ka routine")}</b><button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
       <div class="routine-items">${r.items.map(it => esc(exById(it.ex).name) + ` ×${it.sets}`).join(' · ') || 'Koi exercise nahi'}</div>
-      <button class="btn wide" data-a="startR" data-id="${r.id}" type="button">▶ ${esc(r.name)} shuru karo</button></div></div>`).join('')}
+      <button class="btn wide" data-a="startR" data-id="${r.id}" type="button">▶ ${esc(r.name || "Routine")} shuru karo</button></div></div>`).join('')}
     <a class="card row" href="${FORM_CHECK}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;border-color:#2f4a1d">
       <span style="font-size:28px">🎥</span><span class="sp"><b>Form Check</b><br><span class="small mute">Set ki video daalo, form score aur coach video pao</span></span><span class="mute">↗</span></a>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
-    if (a === 'newR') { const r = { id: uid(), name: 'Naya routine', items: [] }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
+    if (a === 'newR') { const r = { id: uid(), name: '', items: [] }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
     if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); } };
   view.querySelectorAll('.swipe').forEach(swipeable);
 }
@@ -445,24 +446,32 @@ function weekStats() { const now = new Date(), mon = new Date(now); mon.setHours
 let editing = null;
 function vRoutineEdit() {
   const r = S.routines.find(x => x.id === editing); if (!r) return go('workout');
-  view.innerHTML = `<label class="l" for="rName">Routine ka naam</label><input class="in" id="rName" value="${esc(r.name)}" maxlength="40">
+  view.innerHTML = `<label class="l" for="rName">Routine ka naam</label><input class="in" id="rName" value="${esc(r.name)}" maxlength="40" placeholder="Jaise: Push day, Leg day" autocomplete="off" aria-describedby="rNameErr">
+    <p class="small" id="rNameErr" role="alert" style="color:var(--bad);margin:6px 2px 0;min-height:0"></p>
     <p class="h" style="margin-top:16px">Exercises</p>
     ${r.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">Order badalne ke liye ⠿ pakad kar upar-neeche khiskao.</p>' : ''}
     <div id="exList">${r.items.map((it, i) => `<div class="card ri" data-i="${i}">
       <button class="grip" type="button" aria-label="${esc(exById(it.ex).name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
       ${thumb(exById(it.ex), 'sm')}<b class="sp">${esc(exById(it.ex).name)}</b>
-      <label class="small mute">Sets <input class="in" style="width:64px;display:inline-block" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}" data-sets="${i}"></label>
+      <label class="setsL small mute">Sets<input class="setsIn" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"></label>
       <button class="btn red sm" data-a="rm" data-i="${i}" type="button" aria-label="Hatao">✕</button></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Routine delete</button><button class="btn sp" data-a="done" type="button">Save</button></div>`;
-  $('rName').oninput = e => { r.name = e.target.value || 'Routine'; save(); };
+  $('rName').oninput = e => { r.name = e.target.value.trim() ? e.target.value : ''; $('rName').classList.remove('bad'); $('rNameErr').textContent = ''; save(); };
+  if (!r.name) setTimeout(() => { const n = $('rName'); if (n && !n.value) n.focus(); }, 60);
   view.oninput = e => { if (e.target.dataset.sets != null) { r.items[+e.target.dataset.sets].sets = Math.max(1, Math.min(12, +e.target.value || 1)); save(); } };
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises(ids => { ids.forEach(id => r.items.push({ ex: id, sets: 3 })); save(); render(); });
     if (a === 'rm') { r.items.splice(i, 1); save(); render(); }
     if (a === 'del') ask(`"${r.name}" delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); go('workout'); }, true);
-    if (a === 'done') go('workout'); };
+    if (a === 'done') { if (!nameOk()) return; go('workout'); } };
   sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); save(); render(); });
+}
+/* a routine needs a name: show the error under the field instead of leaving */
+function nameOk() {
+  const r = S.routines.find(x => x.id === editing), n = $('rName');
+  if (!r || !n || (r.name || '').trim()) return true;
+  n.classList.add('bad'); $('rNameErr').textContent = 'Routine ka naam likho.'; n.focus(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); return false;
 }
 /* drag the ⠿ handle to reorder rows; arrow keys on the handle do the same */
 function sortable(list, onMove) {
@@ -508,16 +517,17 @@ function pickExercises(cb) {
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}</span></button>`).join('')
     || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
-  const { m, close } = modal(`<div class="row"><p class="h sp" style="margin:0">Exercise chuno</p><button class="btn sm" data-a="ok" type="button">Jodo (<span id="pkN">0</span>)</button></div>
-    <input class="in" id="pkQ" placeholder="Search…" style="margin-top:10px">
-    <div class="filters" id="pkF">${['All', ...MUSCLES].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div>
-    <div id="pkL">${listHtml()}</div><button class="btn alt wide" data-a="new" type="button" style="margin-top:10px">+ Nayi exercise banao</button>`,
+  const { m, close } = modal(`<div class="pk-head"><div class="row"><p class="h sp" style="margin:0">Exercise chuno</p><button class="btn sm" data-a="ok" type="button">Jodo (<span id="pkN">0</span>)</button></div>
+    <input class="in" id="pkQ" placeholder="Search…" style="margin-top:10px" type="search" autocomplete="off">
+    <div class="filters" id="pkF">${['All', ...MUSCLES].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div></div>
+    <div class="pk-list" id="pkScroll"><div id="pkL">${listHtml()}</div><button class="btn alt wide" data-a="new" type="button" style="margin-top:10px">+ Nayi exercise banao</button></div>`,
     (e, close) => { const p = e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
       if (p) { sel.has(p.dataset.id) ? sel.delete(p.dataset.id) : sel.add(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkN').textContent = sel.size; }
-      if (f) { mus = f.dataset.m; for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); }
+      if (f) { mus = f.dataset.m; for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
       if (a && a.dataset.a === 'ok') { close(); cb([...sel]); }
       if (a && a.dataset.a === 'new') { close(); newExercise(q, id => cb([id])); } });
-  m.querySelector('#pkQ').oninput = e => { q = e.target.value; m.querySelector('#pkL').innerHTML = listHtml(); };
+  m.querySelector('.sheet').classList.add('pk-sheet');
+  m.querySelector('#pkQ').oninput = e => { q = e.target.value; m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
 }
 function newExercise(name, cb) {
   modal(`<p class="h">Nayi exercise</p><label class="l" for="neN">Naam</label><input class="in" id="neN" value="${esc(name)}" maxlength="40">
@@ -531,7 +541,7 @@ function newExercise(name, cb) {
 /* ---------- active workout ---------- */
 function startWorkout(r) {
   if (S.active) return go('workout');
-  S.active = { id: uid(), name: r ? r.name : 'Workout', start: Date.now(), items: (r ? r.items : []).map(it => ({ ex: it.ex, sets: Array.from({ length: it.sets }, () => ({ w: null, r: null, done: false })) })) };
+  S.active = { id: uid(), name: r ? (r.name || 'Workout') : 'Workout', start: Date.now(), items: (r ? r.items : []).map(it => ({ ex: it.ex, sets: Array.from({ length: it.sets }, () => ({ w: null, r: null, done: false })) })) };
   save(); go('workout');
 }
 let rest = null, restTick = null;
