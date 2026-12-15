@@ -284,8 +284,20 @@ Cardio|Jump Rope (minutes)|Other
 Cardio|Swimming (minutes)|Other
 Cardio|Sprint (meters)|Bodyweight
 Cardio|Jumping Jacks|Bodyweight
-Cardio|High Knees (seconds)|Bodyweight`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Cardio|High Knees (seconds)|Bodyweight
+Back|Cable Pullover (V-bar)|Cable
+Back|Seated Cable Row (Zig-zag)|Cable
+Back|Seated Cable Row (Mid Grip)|Cable
+Back|Seated Cable Row (Close Grip)|Cable
+Back|Seated Cable Row (Wide Grip)|Cable`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
+/* library changes asked by Abhinav: ids stay the same so old workouts keep working */
+{ const by = n => LIB.find(e => e.name === n);
+  const lh = by('Cable Fly (Low to High)'); if (lh) lh.hidden = true;
+  const hl = by('Cable Fly (High to Low)'); if (hl) { hl.imgName = hl.name; hl.name = 'Decline Cable Fly'; }
+  const ST = {"Cable Pullover (V-bar)": ["Cable ko sabse upar set karo aur V-bar lagao.", "Do kadam peeche lo, kamar se thoda aage jhuko, haath lagbhag seedhe.", "Haath seedhe rakhte hue V-bar ko jaangh tak arc me neeche khincho.", "Neeche lats ko squeeze karo.", "Dheere wapas upar le jao."], "Seated Cable Row (Zig-zag)": ["Seat par baitho, pair platform par jamao, ghutne halke mude.", "Zig-zag bar ko kandhe jitni chaudi grip se pakdo.", "Seena upar, kandhe neeche aur peeche, pet tight.", "Handle ko pet ki taraf khincho, kohniyan body ke paas.", "Shoulder blades daba kar 1 second ruko, phir dheere haath seedhe karo."], "Seated Cable Row (Mid Grip)": ["Seat par baitho, pair platform par jamao, ghutne halke mude.", "Seedhi bar ko kandhe jitna chauda pakdo.", "Seena upar, kandhe neeche aur peeche, pet tight.", "Handle ko pet ki taraf khincho, kohniyan body ke paas.", "Shoulder blades daba kar 1 second ruko, phir dheere haath seedhe karo."], "Seated Cable Row (Close Grip)": ["Seat par baitho, pair platform par jamao, ghutne halke mude.", "V handle ko dono haath se pakdo, hatheliyan aamne-saamne.", "Seena upar, kandhe neeche aur peeche, pet tight.", "Handle ko pet ki taraf khincho, kohniyan body se chipki hui.", "Shoulder blades daba kar 1 second ruko, phir dheere haath seedhe karo."], "Seated Cable Row (Wide Grip)": ["Seat par baitho, pair platform par jamao, ghutne halke mude.", "Lambi bar ko kandhe se kaafi chauda pakdo.", "Seena upar, kandhe neeche aur peeche, pet tight.", "Handle ko chest ke neeche wale hisse ki taraf khincho, kohniyan bahar ki taraf khuli.", "Shoulder blades daba kar 1 second ruko, phir dheere haath seedhe karo."]};
+  for (const k in ST) { const e = by(k); if (e) e.steps = ST[k]; } }
+/* end of library */
 
 /* ---------- data ---------- */
 function fresh() {

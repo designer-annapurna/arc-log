@@ -15,9 +15,10 @@ const slug = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^
 function toast(t, bad) { document.querySelectorAll('.toast').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'toast ' + (bad ? 'bad' : 'ok'); d.setAttribute('role', bad ? 'alert' : 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=51', { cache: 'no-cache' })).text();
-const a = src.indexOf('const MUSCLES'), b = src.indexOf('LIB.push(...EXTRA);');
-const { MUSCLES, LIB } = new Function(src.slice(a, b + 'LIB.push(...EXTRA);'.length) + '\nreturn { MUSCLES, LIB };')();
+const src = await (await fetch('app.js?v=52', { cache: 'no-cache' })).text();
+const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
+const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
+const LIB = LIB0.filter(e => !e.hidden);
 const EQUIP = [...new Set(LIB.map(e => e.equip))].sort();
 const TYPES = [['wr', 'Weight × Reps (kg aur reps)'], ['r', 'Sirf Reps (bodyweight)'], ['sec', 'Time (seconds)'], ['min', 'Time (minutes)'], ['d', 'Distance (meter)'], ['wd', 'Weight × Distance (kg aur meter)']];
 const TLAB = Object.fromEntries(TYPES.map(([k, t]) => [k, t.split(' (')[0]]));
@@ -31,7 +32,7 @@ let CAT = [], LOG = [], tab = 'ex', q = '', mus = 'All', USER = null;
 function rows() {
   const byBase = new Map(CAT.filter(d => d.base).map(d => [d.base, d]));
   const out = LIB.map(e => { const d = byBase.get(e.id); const cur = d ? { ...e, name: d.name, muscle: d.muscle, equip: d.equip, k: d.k || autoType(e), steps: d.steps } : { ...e, k: autoType(e) };
-    return { ...cur, orig: e, doc: d, status: d ? d.status : null, imgName: e.name }; });
+    return { ...cur, orig: e, doc: d, status: d ? d.status : null, imgName: e.imgName || e.name }; });
   for (const d of CAT.filter(d => !d.base)) out.push({ id: 'a_' + d.id, name: d.name, muscle: d.muscle, equip: d.equip, k: d.k || 'wr', steps: d.steps, doc: d, status: d.status === 'deleted' ? 'deleted' : 'added', imgName: d.name });
   return out;
 }

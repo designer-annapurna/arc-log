@@ -164,5 +164,33 @@
     }
     return null;
   }
-  window.exSteps = ex0 => { if (ex0 && Array.isArray(ex0.steps) && ex0.steps.length) return ex0.steps.map(String); const ex = ex0 && ex0.imgName ? { ...ex0, name: ex0.imgName } : ex0; try { const r = ex.muscle === 'Chest' ? chest(ex) : ex.muscle === 'Back' ? back(ex) : ex.muscle === 'Legs' ? legs(ex) : null; return r && r.map(cap); } catch (e) { return null; } };
+
+  /* ---------- Shoulders ---------- */
+  function shoulders(ex) {
+    const n = ex.name.toLowerCase(), one = n.includes('single-arm');
+    const tool = n.includes('kettlebell') ? 'kettlebell' : n.includes('smith') ? 'Smith machine ki bar' : n.includes('machine') ? 'machine ke handle' : n.includes('cable') ? 'cable ka handle' : n.includes('barbell') || /overhead press|push press|z press|behind-the-neck|landmine/.test(n) ? 'barbell' : n.includes('plate') ? 'plate' : n.includes('band') ? 'band' : 'dumbbell';
+    if (n.includes('shrug')) return S(n.includes('machine') ? 'Machine ke pad kandhon ke neeche set karo aur handle pakdo.' : n.includes('cable') ? 'Cable ko neeche set karo, dono haath me handle pakad kar seedhe khade ho.' : `Seedhe khade ho kar ${n.includes('barbell') ? 'barbell ko jaangh ke saamne' : n.includes('smith') ? 'Smith bar ko jaangh ke saamne' : 'dono haath me dumbbell bagal me'} pakdo.`,
+      'Haath seedhe rakho, kohni mat modo.', 'Kandhon ko seedha kaan ki taraf upar uthao.', 'Upar 1 second traps ko squeeze karo.', 'Dheere neeche lao. Kandhe ghumao mat.');
+    if (n.includes('handstand')) return S('Deewar ki taraf munh karke haath zameen par rakho aur pair deewar par chadha kar ulte khade ho jao.', 'Haath kandhe se thode chaude, pet tight.', 'Kohni mod kar sir ko dheere zameen ki taraf lao.', 'Haathon se zameen dhakel kar wapas upar seedhe ho jao.');
+    if (n.includes('pike')) return S('Push-up position se hips upar utha kar body ko ulta V banao.', 'Haath kandhe jitne khule, sir haathon ke beech neeche.', 'Kohni mod kar sir ko zameen ki taraf le jao.', 'Haathon se dhakel kar wapas upar aao.');
+    if (n.includes('pull-apart')) return S('Band ko dono haath se kandhe jitna chauda pakdo, haath seedhe saamne.', 'Kandhe neeche aur peeche rakho.', 'Band ko dono side kheench kar chest tak laao.', 'Upar ki peeth squeeze karo aur dheere wapas lao.');
+    if (n.includes('external rotation') || n.includes('internal rotation')) { const ext = n.includes('external');
+      return S('Cable ko kohni ki oonchai par set karo aur machine ke bagal me khade ho.', 'Kohni body se chipka kar 90 degree modo, chaho to kohni aur body ke beech towel rakho.', ext ? 'Haath ko body se door bahar ki taraf ghumao, kohni apni jagah rahe.' : 'Haath ko pet ki taraf andar ghumao, kohni apni jagah rahe.', 'Halka weight lo aur dheere wapas lao. Ek side poori karke doosri.'); }
+    if (n.includes('cuban')) return S('Dono haath me halke dumbbell lekar seedhe khade ho.', 'Kohni kandhe ki oonchai tak upar uthao, jaise upright row.', 'Kohni wahin rakh kar haath upar ki taraf ghumao.', 'Wahan se dumbbell sir ke upar press karo, phir ulta karte hue neeche lao.');
+    if (n.includes('upright row')) return S(`${tool === 'cable ka handle' ? 'Cable ko neeche set karke bar' : tool === 'dumbbell' ? 'Dono haath me dumbbell' : 'Barbell'} ko jaangh ke saamne pakdo.`, 'Kohni aage rakhte hue wazan ko body ke paas se upar khincho.', 'Kohni kandhe ki oonchai tak lao, isse upar nahi.', 'Dheere neeche lao. Kandhe me dard ho to grip thodi chaudi karo.');
+    if (/rear delt|reverse pec/.test(n)) return S(n.includes('pec deck') ? 'Machine par chest pad ki taraf munh karke baitho, handle kandhe ki oonchai par.' : n.includes('cable') ? 'Do cable kandhe ki oonchai par set karo, cross karke handle pakdo.' : 'Dumbbell lekar kamar se aage jhuko, peeth seedhi.',
+      'Kohni halki mudi rakho.', 'Haathon ko side me bahar khol kar peeche le jao.', 'Kandhe ke peeche wali muscle ko squeeze karo aur dheere wapas lao.');
+    if (/lateral raise|y-raise|lu raise/.test(n)) return S(n.includes('machine') ? 'Machine par baitho, pad kohni ke bahar ki taraf set karo.' : n.includes('seated') ? 'Bench ke kinare baitho, dono haath me dumbbell bagal me.' : n.includes('lean-away') ? 'Ek haath se khambha pakad kar body ko thoda bahar jhuka lo, doosre haath me dumbbell.' : n.includes('cable') ? `Cable ko neeche set karke${one ? ' machine ke bagal me khade ho, door wale haath se' : ''} handle pakdo.` : 'Seedhe khade ho kar dono haath me dumbbell bagal me pakdo.',
+      'Kohni halki mudi, seena upar.', n.includes('y-raise') ? 'Haath aage-upar Y shape me sir ke upar tak uthao.' : n.includes('lu raise') ? 'Haath side se seedhe sir ke upar tak uthao.' : 'Haath side me kandhe ki oonchai tak uthao.',
+      'Upar ek pal ruko, kandhe ko upar mat uchkao.', 'Dheere neeche lao.');
+    if (n.includes('front raise')) return S(`${tool === 'plate' ? 'Plate ko dono haath se saamne' : tool === 'barbell' ? 'Barbell ko jaangh ke saamne' : tool === 'cable ka handle' ? 'Cable ko neeche set karke handle' : 'Dono haath me dumbbell jaangh ke saamne'} pakdo.`, 'Haath lagbhag seedhe rakho.', 'Wazan ko saamne aankh ki oonchai tak uthao.', 'Dheere neeche lao, body ko jhula kar mat uthao.');
+    /* presses */
+    const seated = n.includes('seated') || n.includes('machine') || n.includes('z press');
+    return S(
+      n.includes('z press') ? 'Zameen par pair seedhe aage karke baitho, barbell kandhon ke saamne.' : n.includes('landmine') ? 'Landmine bar ka sira kandhe ke paas dono ya ek haath se pakdo, pair kandhe jitne khule.' : n.includes('behind-the-neck') ? 'Barbell ko gardan ke peeche upper back par rakho, grip thodi chaudi.' : seated ? `Bench ya seat par peeth sata kar baitho, ${tool} kandhe ki oonchai par.` : `Khade ho kar ${one ? 'ek haath me ' : ''}${tool} kandhe ki oonchai par rakho.`,
+      n.includes('arnold') ? 'Hatheli apni taraf ho, kohni saamne.' : 'Kohni wazan ke theek neeche, pet tight.',
+      n.includes('push press') ? 'Ghutne halke mod kar jhatke se pairon ki madad lo aur bar ko sir ke upar dhakel do.' : n.includes('arnold') ? 'Upar dhakelte hue hatheli ghuma kar saamne ki taraf karo.' : 'Wazan ko seedha sir ke upar dhakelo jab tak haath seedhe na ho jaayein.',
+      'Upar kamar ko peeche mat mode.', 'Dheere kandhe ki oonchai tak wapas lao.');
+  }
+  window.exSteps = ex0 => { if (ex0 && Array.isArray(ex0.steps) && ex0.steps.length) return ex0.steps.map(String); const ex = ex0 && ex0.imgName ? { ...ex0, name: ex0.imgName } : ex0; try { const r = ex.muscle === 'Chest' ? chest(ex) : ex.muscle === 'Back' ? back(ex) : ex.muscle === 'Legs' ? legs(ex) : ex.muscle === 'Shoulders' ? shoulders(ex) : null; return r && r.map(cap); } catch (e) { return null; } };
 })();
