@@ -353,8 +353,8 @@ function toast(msg) { const d = document.createElement('div'); d.textContent = m
 const ROOT = { t: 'workout', s: null, d: 0 };
 let modalBackT = null, ignorePop = 0, ignoreT = null;
 function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 700); history.go(-n); }
-/* while a workout is running, an extra history entry sits on top of the Workout page so back does nothing */
-function guard() { try { const st = history.state || ROOT; if (S && S.active && tab === 'workout' && !sub && !st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
+/* an extra history entry always sits on top of the Workout page, so the phone's back button never closes the app */
+function guard() { try { const st = history.state || ROOT; if (!st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
 function go(t, s = null) {
   tab = t; sub = s; render(); window.scrollTo(0, 0); setTimeout(guard, 0);
   clearTimeout(modalBackT);
@@ -371,11 +371,12 @@ addEventListener('popstate', e => {
   const open = document.querySelectorAll('.modal');
   if (open.length) { open[open.length - 1].remove(); if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
   if (tab === 'workout' && sub === 'routine' && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
-  const st = e.state || ROOT; tab = st.t; sub = st.s; render(); window.scrollTo(0, 0); guard();
+  const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; render(); window.scrollTo(0, 0); guard();
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 $('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb]'); if (t && !t.closest('.srow.ghost')) { e.stopPropagation(); exInfo(exById(t.dataset.thumb)); } }, true);
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); });
+setTimeout(guard, 0);
 
 function modal(html, onClick) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
@@ -396,7 +397,7 @@ function render() {
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
   ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : vStart), history: sub ? vDetail : vHistory, progress: vProgress, run: vRun, more: vMore })[tab]();
-  if (tab === 'workout' && !sub && S.active) setTimeout(guard, 0);
+  if (tab === 'workout' && !sub) setTimeout(guard, 0);
 }
 
 /* ---------- start screen ---------- */
@@ -577,13 +578,18 @@ function pickExercises(cb) {
 /* how-to page: big picture, name, muscle and equipment, steps, and the user's own record */
 function exInfo(ex) {
   const ph = window.exPhoto && exPhoto(ex), steps = window.exSteps && exSteps(ex), b = bests(ex.id), last = lastSets(ex.id);
-  const { m } = modal(`<div class="info-top"><button class="btn alt sm" data-a="x" type="button" aria-label="Wapas">←</button><p class="h sp" style="margin:0;text-align:center">${esc(ex.name)}</p><span style="width:44px"></span></div>
-    <div class="info-img ${ph ? 'photo' : ''}">${ph ? `<img src="${ph}" alt="${esc(ex.name)}">` : (window.exImg ? exImg(ex) : '')}</div>
-    <h2 style="font-size:26px;margin:14px 0 4px">${esc(ex.name)}</h2>
-    <p class="mute" style="margin:0 0 12px">${esc(MH[ex.muscle] || ex.muscle)} · ${esc(ex.equip)}</p>
-    ${b.w ? `<div class="stat" style="margin-bottom:14px"><div><b>${kg(b.w)}</b><span>Sabse bhaari (kg)</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></div><div><b>${last ? last.length : 0}</b><span>Pichhli baar sets</span></div></div>` : ''}
-    <p class="h">Kaise karein</p>
-    ${steps ? `<ol class="steps">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '<p class="mute">Is exercise ke steps jald jodenge.</p>'}`,
+  const sessions = S.workouts.filter(w => w.items.some(it => it.ex === ex.id)).length;
+  const { m } = modal(`<div class="info">
+    <div class="info-bar"><button class="info-back" data-a="x" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="info-bt">Kaise karein</span><span style="width:44px"></span></div>
+    <div class="info-hero ${ph ? 'photo' : ''}">${ph ? `<img src="${ph}" alt="${esc(ex.name)} karte hue">` : (window.exImg ? exImg(ex) : '')}</div>
+    <div class="info-body">
+      <h2 class="info-title">${esc(ex.name)}</h2>
+      <div class="info-tags"><span class="tag mus">${esc(MH[ex.muscle] || ex.muscle)}</span><span class="tag">${esc(ex.equip)}</span></div>
+      ${sessions ? `<div class="info-stats"><div><b>${kg(b.w)}</b><span>Sabse bhaari kg</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM kg</span></div><div><b>${sessions}</b><span>Baar kiya</span></div></div>
+        ${last ? `<p class="info-last">Pichhli baar: ${last.map(x => `${kg(x.w || 0)}×${x.r || 0}`).join(', ')}</p>` : ''}` : ''}
+      <p class="info-h">Steps</p>
+      ${steps ? `<ol class="steps">${steps.map((x, k) => `<li><span class="num">${k + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol>` : '<div class="info-empty">Is exercise ke steps jald jodenge.</div>'}
+    </div></div>`,
     (e, close) => { if (e.target.closest('[data-a=x]')) close(); });
   m.classList.add('full');
 }
