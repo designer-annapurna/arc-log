@@ -357,6 +357,8 @@ function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(
 function guard() { try { const st = history.state || ROOT; if (!st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
 function go(t, s = null) {
   tab = t; sub = s; render(); window.scrollTo(0, 0); setTimeout(guard, 0);
+/* browsers may skip a history entry added before the first tap, so add a fresh one after the first tap */
+addEventListener('pointerdown', () => { try { const st = history.state || ROOT; if (st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 2 }, ''); } catch (e) { } }, { once: true, capture: true });
   clearTimeout(modalBackT);
   const st = history.state || ROOT, m = st.m ? 1 : 0, d = st.d || 0;
   const want = { t, s, d: 0 };
