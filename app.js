@@ -419,9 +419,17 @@ const setsOf = w => w.items.reduce((a, it) => a + it.sets.filter(s => s.done).le
 /* ---------- UI shell ---------- */
 let tab = 'workout', sub = null;
 const view = $('view');
-function toast(msg) { const d = document.createElement('div'); d.textContent = msg; d.setAttribute('role', 'status');
-  Object.assign(d.style, { position: 'fixed', left: '50%', top: '72px', transform: 'translateX(-50%)', background: '#22252c', border: '1px solid #3a3e48', borderRadius: '12px', padding: '10px 14px', zIndex: 30, maxWidth: '90vw', fontWeight: 600 });
-  document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+/* message strip above the bottom bar: red = problem, green = done, blue = info */
+function toastKind(m) {
+  if (/✓|ho gaya|ho gayi|jud gaya|ban gaya|hata di|hata diye|bhej diya|copy|restore ho|save ho|mita diya|badhiya/i.test(m)) return 'ok';
+  if (/daalo|likho|nahi|pehle|beech|kam se kam|zyada|galat|sahi nahi|chahiye|kaam nahi|error|fail|bhari|badi hai/i.test(m)) return 'bad';
+  return 'info';
+}
+function toast(msg, kind) { document.querySelectorAll('.toast').forEach(t => t.remove());
+  const d = document.createElement('div'), k = kind || toastKind(msg); d.className = 'toast t-' + k; d.setAttribute('role', k === 'bad' ? 'alert' : 'status');
+  d.innerHTML = `<span class="t-ic" aria-hidden="true">${k === 'ok' ? '✓' : k === 'bad' ? '!' : 'i'}</span><span>${esc(k === 'ok' ? String(msg).replace(/\s*✓\s*$/, '') : msg)}</span>`;
+  document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
+  setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 250); }, k === 'bad' ? 3200 : 2600); }
 /* Phone back button: every inner page sits on top of the Workout page in browser history,
    so back returns to Workout (or closes an open sheet) instead of leaving the app. */
 const ROOT = { t: 'workout', s: null, d: 0 };
@@ -904,8 +912,8 @@ function exMenu(i) {
   const A = S.active, it = A.items[i]; if (!it) return; const u = UI();
   const sw = (k, t, d) => `<label class="tgl"><span class="sp"><b>${t}</b><br><span class="small mute">${d}</span></span><input type="checkbox" data-t="${k}" role="switch" ${u[k] ? 'checked' : ''}><span class="sw" aria-hidden="true"></span></label>`;
   const { m } = modal(`<p class="h" style="margin-bottom:2px">${esc(exById(it.ex).name)}</p><p class="small mute" style="margin:0 0 8px">Ye settings sirf is chal rahe workout ke liye hain.</p>
-    ${sw('move', 'Exercise move karo', '⠿ pakad kar exercises ka order badlo')}
-    ${sw('ss', 'Superset banao', 'Har exercise par ⛓ Superset button dikhao')}
+    ${sw('move', 'Exercise sequence badlo', '⠿ pakad kar exercises ka order upar-neeche karo')}
+    ${sw('ss', 'Superset edit karo', 'Har exercise par ⛓ Superset button dikhao')}
     <button class="btn red wide" data-a="rmEx" type="button" style="margin-top:12px">Ye exercise hatao</button>`,
     (e, close) => { if (e.target.closest('[data-a=rmEx]')) { close(); ask(`"${exById(it.ex).name}" ko is workout se hatana hai? Iske sets bhi hat jayenge.`, () => { const k = A.items.indexOf(it); if (k >= 0) A.items.splice(k, 1); normGroups(A.items); save(); render(); toast('Exercise hata di'); }, true); } });
   m.addEventListener('change', e => { const t = e.target.dataset.t; if (!t) return; UI()[t] = e.target.checked; save(); render(); });
@@ -914,7 +922,7 @@ function vActive() {
   const A = S.active;
   $('topRight').innerHTML = `<span class="mute small" id="elapsed">${fmtDur((Date.now() - A.start) / 1000)}</span>`;
   view.innerHTML = `<input class="in" id="wName" value="${esc(A.name)}" maxlength="40" style="font-weight:800;font-size:18px;margin-bottom:12px" aria-label="Workout ka naam">
-    ${A.items.length ? `<p class="small mute" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}Hatane ke liye card left swipe karo. ⋮ se aur options.</p>` : ''}
+    ${A.items.length ? `<p class="small mute" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}Set hatane ke liye us set ko left swipe karo. ⋮ se aur options.</p>` : ''}
     <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
@@ -939,24 +947,26 @@ function vActive() {
     if (a === 'ck') toggleSet(i, si);
     if (a === 'cancel') ask('Ye workout cancel karna hai? Iska data save nahi hoga.', () => { S.active = null; stopRest(); save(); go('workout'); }, true);
     if (a === 'finish') finish(); };
-  view.querySelectorAll('.ex-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = A.items[i]; if (!it || document.querySelector('.modal')) return;
-    ask(`"${exById(it.ex).name}" ko is workout se hatana hai? Iske sets bhi hat jayenge.`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); toast('Exercise hata di'); }, true); }));
+  view.querySelectorAll('.set-sw').forEach(w => swipeable(w, () => { const it = A.items[+w.dataset.i], j = +w.dataset.s; if (!it || document.querySelector('.modal')) return;
+    if (it.sets.length < 2) { toast('Aakhri set nahi hata sakte. Exercise hatane ke liye ⋮ use karo.'); w.querySelector('.swipe-card').style.transform = ''; w.classList.remove('open', 'mv'); return; }
+    w.classList.add('gone'); setTimeout(() => { it.sets.splice(j, 1); save(); render(); toast(`Set ${j + 1} hata diya ✓`); }, 180); }));
   sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); normGroups(A.items); save(); render(); }, '.ex-wrap');
   drawRest();
 }
 function exCard(it, i) {
   const ex = exById(it.ex), prev = lastSets(it.ex), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
   const inf = SIA[i];
-  return `<div class="swipe srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
+  return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
     <button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${UI().ss && (S.active.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
     <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => fmtSet(ex, s)).join(', ') : 'Pehli baar'}</div>
-    <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="hd">Set</div><div class="hd">Pichhla</div>${T.k === 'wr' || T.k === 'wd' ? '<div class="hd">kg</div>' : ''}<div class="hd">${T.lab}</div><div class="hd">✓</div>
+    <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="set-h"><div class="hd">Set</div><div class="hd">Pichhla</div>${T.k === 'wr' || T.k === 'wd' ? '<div class="hd">kg</div>' : ''}<div class="hd">${T.lab}</div><div class="hd">✓</div></div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
-      return `<div class="n" data-a="rmSet" data-i="${i}" data-s="${j}" title="Set hatane ke liye dabao">${j + 1}</div><div class="pv">${p ? fmtSet(ex, p) : '–'}</div>
+      return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
+      <div class="n">${j + 1}</div><div class="pv">${p ? fmtSet(ex, p) : '–'}</div>
       ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.25" min="0.5" max="500" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
       <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}"></div>
-      <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button>`; }).join('')}
+      <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div></div>`; }).join('')}
     </div><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button" style="margin-top:8px">+ Set</button></div></div>`;
 }
 function toggleSet(i, si) {
@@ -1083,7 +1093,7 @@ function vDetail() {
 }
 
 /* ---------- charts ---------- */
-function lineChart(svgHost, pts, unit, color = '#8ef14a') {
+function lineChart(svgHost, pts, unit, color = '#8ef14a', labels = false) {
   const draw = () => { const W = svgHost.clientWidth, H = svgHost.clientHeight, svg = svgHost.querySelector('svg'); if (!W || !pts.length) { svg.innerHTML = ''; return; }
     const pad = { l: 40, r: 12, t: 12, b: 24 }, xs = pts.map(p => p.x), ys = pts.map(p => p.y);
     let y0 = Math.min(...ys), y1 = Math.max(...ys); if (y0 === y1) { y0 -= 1; y1 += 1; } const span = y1 - y0; y0 -= span * .1; y1 += span * .1;
@@ -1093,6 +1103,7 @@ function lineChart(svgHost, pts, unit, color = '#8ef14a') {
     for (let k = 0; k <= 3; k++) { const v = y0 + (y1 - y0) * k / 3, yy = Y(v); g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#262931"/><text x="${pad.l - 6}" y="${yy + 4}" fill="#9aa0ab" font-size="11" text-anchor="end">${Math.round(v)}</text>`; }
     const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
     g += `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>` + pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${color}"/>`).join('');
+    if (labels && pts.length <= 14) g += pts.map((p, i) => (i === 0 || i === pts.length - 1 || p.y !== pts[i - 1].y) ? `<text x="${X(p.x)}" y="${Y(p.y) - 9}" fill="#f3f4f6" font-size="11" font-weight="700" text-anchor="middle">${kg(p.y)}</text>` : '').join('');
     g += `<text x="${pad.l}" y="${H - 6}" fill="#9aa0ab" font-size="11">${esc(fmtDate(x0))}</text><text x="${W - pad.r}" y="${H - 6}" fill="#9aa0ab" font-size="11" text-anchor="end">${esc(fmtDate(x1))}</text>`;
     svg.innerHTML = g; };
   const ro = new ResizeObserver(draw); ro.observe(svgHost); draw();
@@ -1105,6 +1116,22 @@ function barChart(svgHost, bars, color = '#38d6ff') {
         <text x="${x + bw / 2}" y="${H - 6}" fill="#9aa0ab" font-size="11" text-anchor="middle">${esc(b.l)}</text>
         ${b.v ? `<text x="${x + bw / 2}" y="${H - 28 - h}" fill="#f3f4f6" font-size="11" text-anchor="middle">${esc(b.t ?? Math.round(b.v))}</text>` : ''}`; }).join(''); };
   const ro = new ResizeObserver(draw); ro.observe(svgHost); draw();
+}
+/* weekly streak: weeks in a row (Mon–Sun) with at least one workout */
+function streakCard() {
+  const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const wk = t => Math.round((mon.getTime() - (() => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); })()) / 604800000);
+  const cnt = {}; S.workouts.forEach(w => { const k = wk(w.start); cnt[k] = (cnt[k] || 0) + 1; });
+  let cur = 0, k = cnt[0] ? 0 : 1; while (cnt[k]) { cur++; k++; }
+  const keys = Object.keys(cnt).map(Number).sort((a, b) => a - b); let best = 0, run = 0, prev = null;
+  keys.forEach(x => { run = prev !== null && x === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = x; });
+  const thisWeek = cnt[0] || 0, N = 10;
+  const dots = Array.from({ length: N }, (_, j) => { const w = N - 1 - j, n = cnt[w] || 0, d = new Date(mon); d.setDate(d.getDate() - 7 * w);
+    return `<div class="sk-w ${n ? 'on' : w === 0 ? 'now' : ''}" title="${d.getDate()}/${d.getMonth() + 1} wala hafta: ${n} workouts"><i>${n || ''}</i><span>${w === 0 ? 'Ye' : d.getDate() + '/' + (d.getMonth() + 1)}</span></div>`; }).join('');
+  return `<section class="streak-card"><div class="sk-top"><div class="sk-fire" aria-hidden="true">🔥</div><div class="sp"><b class="sk-num">${cur}</b><span class="sk-lab"> ${cur === 1 ? 'hafte' : 'hafton'} ki streak</span>
+      <p class="small mute" style="margin:2px 0 0">${thisWeek ? `Is hafte ${thisWeek} workout ho gaye ✓` : cur ? 'Is hafte ek workout karo, streak bachao!' : 'Is hafte workout karke streak shuru karo'}</p></div>
+      <div class="sk-best"><b>${best}</b><span>Best</span></div></div>
+    <div class="sk-row">${dots}</div></section>`;
 }
 function weeks(n, items, getTs, getV) {
   const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
@@ -1119,17 +1146,20 @@ function vProgress() {
   const used = [...new Set(S.workouts.flatMap(w => w.items.map(it => it.ex)))].map(exById).sort((a, b) => a.name.localeCompare(b.name));
   if (!S.workouts.length) { view.innerHTML = `<div class="empty"><p>Progress yahan dikhega jab aap kuch workouts log kar loge.</p></div>`; return; }
   if (!progEx || !used.find(e => e.id === progEx)) progEx = used[0].id;
-  const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).map(w => { const it = w.items.find(x => x.ex === progEx);
-    return { t: w.start, mw: Math.max(...it.sets.map(s => s.w || 0)), e: Math.max(...it.sets.map(s => e1rm(s.w || 0, s.r || 0))), best: it.sets.reduce((a, s) => e1rm(s.w || 0, s.r || 0) > e1rm(a.w || 0, a.r || 0) ? s : a) }; });
+  const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === progEx);
+    return { t: w.start, mw: Math.max(...it.sets.map(s => s.w || 0)), mr: Math.max(...it.sets.map(s => s.r || 0)), e: Math.max(...it.sets.map(s => e1rm(s.w || 0, s.r || 0))), best: it.sets.reduce((a, s) => e1rm(s.w || 0, s.r || 0) > e1rm(a.w || 0, a.r || 0) ? s : a) }; });
   const b = bests(progEx), bestSet = sess.reduce((a, s) => s.e > a.e ? s : a, sess[0]);
-  view.innerHTML = `<p class="h">Weekly volume (kg)</p><div class="card"><div class="fig" id="volFig"><svg></svg></div></div>
+  const PT = exType(exById(progEx)), hasW = PT.k === 'wr' || PT.k === 'wd', top = sess.map(x => ({ x: x.t, y: hasW ? x.mw : x.mr }));
+  const unit = hasW ? 'kg' : PT.k === 't' ? PT.u : PT.k === 'd' ? 'm' : 'reps', bestTop = Math.max(...top.map(p => p.y)), lastTop = top.at(-1).y;
+  view.innerHTML = `${streakCard()}
     <p class="h">Exercise progress</p>
     <select class="in" id="progSel">${used.map(e => `<option value="${e.id}" ${e.id === progEx ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
     <div class="stat" style="margin-top:10px"><div><b>${kg(b.w)}</b><span>PR (kg)</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></div><div><b>${sess.length}</b><span>Sessions</span></div></div>
-    <div class="card" style="margin-top:10px"><p class="small mute" style="margin:0 0 6px">Est. 1RM har session me (kg)</p><div class="fig" id="e1Fig"><svg></svg></div>
-    <p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} reps · ${fmtDate(bestSet.t)}. Est. 1RM ek andaza hai ki aap ek rep me kitna utha sakte ho.</p></div>`;
-  barChart($('volFig'), weeks(8, S.workouts, w => w.start, volOf).map(x => ({ ...x, t: x.v >= 1000 ? (x.v / 1000).toFixed(1) + 't' : Math.round(x.v) })));
-  lineChart($('e1Fig'), sess.map(s => ({ x: s.t, y: s.e })));
+    <div class="card" style="margin-top:10px"><p class="h" style="margin:0 0 2px;font-size:15px">${hasW ? 'Har baar ka sabse bhaari weight' : 'Har baar ka best'} (${unit})</p>
+      <p class="small mute" style="margin:0 0 6px">Jab bhi ye exercise ki, us din ka sabse zyada ${hasW ? 'weight' : unit}. Abhi: <b style="color:var(--ink)">${kg(lastTop)} ${unit}</b> · Best: <b style="color:var(--ok)">${kg(bestTop)} ${unit}</b></p>
+      <div class="fig" id="e1Fig"><svg></svg></div>
+    ${hasW ? `<p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} reps · ${fmtDate(bestSet.t)}.</p>` : ''}</div>`;
+  lineChart($('e1Fig'), top, unit, '#8ef14a', true);
   $('progSel').onchange = e => { progEx = e.target.value; render(); };
 }
 
