@@ -555,9 +555,9 @@ function swipeable(el, onDel = () => delRoutine(el.dataset.id)) {
   let x0 = 0, y0 = 0, dx = 0, base = 0, drag = false, decided = false, horiz = false;
   const set = (v, anim) => { card.style.transition = anim ? 'transform .22s ease' : 'none'; card.style.transform = v ? `translateX(${v}px)` : ''; el.classList.toggle('open', v <= -OPEN / 2); if (v < 0) el.classList.add('mv'); else if (anim) setTimeout(() => { if (!card.style.transform) el.classList.remove('mv'); }, 240); else el.classList.remove('mv'); del.tabIndex = v <= -OPEN / 2 ? 0 : -1; del.setAttribute('aria-hidden', v <= -OPEN / 2 ? 'false' : 'true'); };
   const closeOthers = () => view.querySelectorAll('.swipe.open').forEach(o => { if (o !== el) { o.querySelector('.swipe-card').style.transition = 'transform .22s ease'; o.querySelector('.swipe-card').style.transform = ''; o.classList.remove('open'); setTimeout(() => o.classList.remove('mv'), 240); } });
-  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip, input')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
+  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
   card.addEventListener('pointermove', e => { if (!drag) return; const mx = e.clientX - x0, my = e.clientY - y0;
-    if (!decided && Math.hypot(mx, my) > 8) { decided = true; horiz = Math.abs(mx) > Math.abs(my); if (horiz) { closeOthers(); card.setPointerCapture(e.pointerId); } }
+    if (!decided && Math.hypot(mx, my) > 8) { decided = true; horiz = Math.abs(mx) > Math.abs(my); if (horiz) { closeOthers(); card.setPointerCapture(e.pointerId); const f = document.activeElement; if (f && card.contains(f)) f.blur(); } }
     if (!horiz) return; dx = mx; let v = base + dx; if (v > 0) v = 0; if (v < -OPEN) v = -OPEN - (-OPEN - v) * 0.25; set(v, false); });
   const end = () => { if (!drag) return; drag = false; if (!horiz) return; const v = base + dx; set(v < -OPEN / 2 ? -OPEN : 0, true); };
   card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
@@ -941,7 +941,7 @@ function vActive() {
     if (a === 'add') pickExercises(ids => { ids.forEach(id => A.items.push({ ex: id, sets: [{ w: null, r: null, done: false }] })); save(); render(); });
     if (a === 'ss') ssMenu(A.items, i, () => { save(); render(); });
     if (a === 'more') exMenu(i);
-    if (a === 'addSet') { const ss = A.items[i].sets, lastS = ss.at(-1); if (ss.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); ss.push({ w: lastS ? lastS.w : null, r: lastS ? lastS.r : null, done: false }); save(); render(); }
+    if (a === 'addSet') { const ss = A.items[i].sets, lastS = ss.at(-1); if (ss.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); ss.push({ w: null, r: null, done: false }); save(); render(); }
     if (a === 'rmSet') { A.items[i].sets.splice(si, 1); if (!A.items[i].sets.length) A.items.splice(i, 1); normGroups(A.items); save(); render(); }
     if (a === 'rmEx') ask(`${exById(A.items[i].ex).name} hatana hai?`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); }, true);
     if (a === 'ck') toggleSet(i, si);
