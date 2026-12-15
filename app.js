@@ -871,6 +871,19 @@ function pickExercises(cb) {
   const upd = () => { const n = sel.size; m.querySelector('#pkAdd').hidden = !n; m.querySelector('#pkOk').textContent = n === 1 ? '1 exercise jodo' : n + ' exercises jodo'; m.querySelector('#pkScroll').classList.toggle('has-add', !!n); };
   m.querySelector('#pkL').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pick, [data-info]')) { e.preventDefault(); e.target.click(); } });
   m.querySelector('.sheet').classList.add('pk-sheet');
+  /* swipe the list left/right to move to the next/previous body part */
+  const scr = m.querySelector('#pkScroll'), chips = () => [...m.querySelectorAll('[data-m]')];
+  const flip = dir => { const c = chips(), k = c.findIndex(x => x.dataset.m === mus), n = c[k + dir]; if (!n) return;
+    n.click(); n.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    const L = m.querySelector('#pkL'); L.classList.remove('slide-l', 'slide-r'); void L.offsetWidth; L.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); };
+  let sx = null, sy = 0, st = 0;
+  const begin = (x, y) => { sx = x; sy = y; st = Date.now(); };
+  const finish = (x, y) => { if (sx == null) return; const dx = x - sx, dy = y - sy; sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && Date.now() - st < 800) flip(dx < 0 ? 1 : -1); };
+  scr.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length === 1) begin(t.clientX, t.clientY); }, { passive: true });
+  scr.addEventListener('touchend', e => { const t = e.changedTouches[0]; finish(t.clientX, t.clientY); }, { passive: true });
+  scr.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') begin(e.clientX, e.clientY); });
+  scr.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') finish(e.clientX, e.clientY); });
   m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); q = e.target.value; m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
 }
 /* how-to page: big picture, name, muscle and equipment, steps, and the user's own record */
@@ -1169,6 +1182,25 @@ function weeks(n, items, getTs, getV) {
 
 /* ---------- progress ---------- */
 let progEx = null;
+/* exercise chooser for Progress: search, body-part chips, each row with times done and PR */
+function progPicker(used) {
+  let q = '', mus = 'All';
+  const info = used.map(e => { const ws = S.workouts.filter(w => w.items.some(it => it.ex === e.id)), T = exType(e), hasW = T.k === 'wr' || T.k === 'wd';
+    const top = Math.max(0, ...ws.flatMap(w => w.items.filter(it => it.ex === e.id).flatMap(it => it.sets.map(s => hasW ? s.w || 0 : s.r || 0))));
+    return { e, n: ws.length, last: Math.max(...ws.map(w => w.start)), top: hasW ? kg(top) + ' kg' : kg(top) + (T.k === 't' ? ' ' + T.u : T.k === 'd' ? ' m' : ' reps') }; });
+  const muscles = MUSCLES.filter(x => used.some(e => e.muscle === x));
+  const rows = () => { const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const list = info.filter(o => (mus === 'All' || o.e.muscle === mus) && ws.every(w => o.e.name.toLowerCase().includes(w))).sort((a, b) => b.last - a.last);
+    return list.map(o => `<button class="pg-row ${o.e.id === progEx ? 'on' : ''}" data-id="${o.e.id}" type="button">${thumb(o.e, 'sm')}<span class="sp"><b>${esc(o.e.name)}</b><span class="small mute">${esc(MH[o.e.muscle] || o.e.muscle)} · ${o.n} baar · ${fmtDate(o.last)}</span></span><span class="pg-pr"><b>${o.top}</b><span>PR</span></span></button>`).join('') || '<p class="mute" style="padding:12px 4px">Kuch nahi mila.</p>'; };
+  const { m, close } = modal(`<p class="h" style="margin:0">Exercise chuno</p>
+    <input class="in" id="pgQ" placeholder="Search…" type="search" autocomplete="off" style="margin-top:10px">
+    ${muscles.length > 1 ? `<div class="filters" id="pgF">${['All', ...muscles].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div>` : ''}
+    <div class="pg-list" id="pgL">${rows()}</div>`, (e, close) => { const r = e.target.closest('[data-id]'), f = e.target.closest('[data-m]');
+      if (r) { progEx = r.dataset.id; close(); render(); }
+      if (f) { mus = f.dataset.m; m.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === f)); m.querySelector('#pgL').innerHTML = rows(); } });
+  m.querySelector('.sheet').classList.add('pg-sheet');
+  m.querySelector('#pgQ').oninput = e => { q = e.target.value; m.querySelector('#pgL').innerHTML = rows(); };
+}
 function vProgress() {
   const used = [...new Set(S.workouts.flatMap(w => w.items.map(it => it.ex)))].map(exById).sort((a, b) => a.name.localeCompare(b.name));
   if (!S.workouts.length) { view.innerHTML = `<div class="empty"><p>Progress yahan dikhega jab aap kuch workouts log kar loge.</p></div>`; return; }
@@ -1180,14 +1212,14 @@ function vProgress() {
   const unit = hasW ? 'kg' : PT.k === 't' ? PT.u : PT.k === 'd' ? 'm' : 'reps', bestTop = Math.max(...top.map(p => p.y)), lastTop = top.at(-1).y;
   view.innerHTML = `${streakCard()}
     <p class="h">Exercise progress</p>
-    <select class="in" id="progSel">${used.map(e => `<option value="${e.id}" ${e.id === progEx ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
+    <button class="card pg-pick" id="progSel" type="button" aria-haspopup="dialog">${thumb(exById(progEx))}<span class="sp"><b>${esc(exById(progEx).name)}</b><span class="small mute">${esc(MH[exById(progEx).muscle] || exById(progEx).muscle)} · ${sess.length} baar · aakhri ${fmtDate(sess.at(-1).t)}</span></span><span class="pg-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
     <div class="stat" style="margin-top:10px"><div><b>${kg(b.w)}</b><span>PR (kg)</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></div><div><b>${sess.length}</b><span>Sessions</span></div></div>
     <div class="card" style="margin-top:10px"><p class="h" style="margin:0 0 2px;font-size:15px">${hasW ? 'Har baar ka sabse bhaari weight' : 'Har baar ka best'} (${unit})</p>
       <p class="small mute" style="margin:0 0 6px">Jab bhi ye exercise ki, us din ka sabse zyada ${hasW ? 'weight' : unit}. Abhi: <b style="color:var(--ink)">${kg(lastTop)} ${unit}</b> · Best: <b style="color:var(--ok)">${kg(bestTop)} ${unit}</b></p>
       <div class="fig" id="e1Fig"><svg></svg></div>
     ${hasW ? `<p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} reps · ${fmtDate(bestSet.t)}.</p>` : ''}</div>`;
   lineChart($('e1Fig'), top, unit, '#8ef14a', true);
-  $('progSel').onchange = e => { progEx = e.target.value; render(); };
+  $('progSel').onclick = () => progPicker(used);
 }
 
 /* ---------- running ---------- */

@@ -462,7 +462,7 @@ body:has(.modal){overflow:hidden}
 .rc-title .rc-name{min-width:0;flex:0 1 auto}
 .ss-badge{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;color:#06222c;background:linear-gradient(90deg,#38d6ff,#a98bff);border-radius:999px;padding:3px 9px;white-space:nowrap}
 .rv-head .ss-badge{margin:2px 0 6px}
-.rc-full li.ss-li{position:relative;padding-left:12px;padding-right:12px;background:color-mix(in srgb,var(--ss) 7%,transparent);border-bottom-color:transparent;border-radius:8px}
+.rc-full li.ss-li{position:relative;background:color-mix(in srgb,var(--ss) 7%,transparent);border-bottom-color:transparent;border-radius:8px}
 .rc-full li.ss-li::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:3px;background:var(--ss)}
 .rc-full li.ss-li.ss-nb{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .rc-full li.ss-li.ss-nt{border-top-left-radius:0;border-top-right-radius:0;margin-top:-6px}
@@ -475,11 +475,31 @@ body:has(.modal){overflow:hidden}
 .aw-edit svg{width:18px;height:18px}
 .aw-in{flex:1;font-weight:800;font-size:18px;margin:0}
 .aw-ok{flex:none;min-width:48px;min-height:46px}
+.rc-full li{padding:6px 12px!important;align-items:center}
+.rc-full li>span{min-width:0}
+.rc-full li b{flex:none;min-width:30px;text-align:right}
+@keyframes slideL{from{opacity:.2;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes slideR{from{opacity:.2;transform:translateX(-40px)}to{opacity:1;transform:none}}
+#pkL.slide-l{animation:slideL .22s ease}#pkL.slide-r{animation:slideR .22s ease}
+.pk-list{touch-action:pan-y}
+.pg-pick{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;padding:10px 12px;border:1px solid #2f3a2a;background:linear-gradient(135deg,#18201a,#15171c 70%)}
+.pg-pick .sp{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pg-pick b{font-size:17px;line-height:1.2}
+.pg-chev{flex:none;width:34px;height:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;color:var(--ok)}
+.pg-chev svg{width:18px;height:18px}
+.pg-sheet{max-height:86vh;display:flex;flex-direction:column}
+.pg-list{overflow:auto;margin-top:6px;display:flex;flex-direction:column;gap:6px;padding-bottom:6px}
+.pg-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:inherit;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.pg-row .sp{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pg-row b{font-size:15px}
+.pg-row.on{border-color:var(--ok);background:#1b2117}
+.pg-pr{flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.pg-pr b{color:var(--ok);font-size:14px;white-space:nowrap}.pg-pr span{font-size:10.5px;color:var(--mute)}
 </style>
 
-<script src="imgs.js?v=42"></script>
-<script src="howto.js?v=42"></script>
-<script src="app.js?v=42"></script>
-<script type="module" src="cloud.js?v=42"></script>
+<script src="imgs.js?v=43"></script>
+<script src="howto.js?v=43"></script>
+<script src="app.js?v=43"></script>
+<script type="module" src="cloud.js?v=43"></script>
 </body>
 </html>
