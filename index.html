@@ -136,7 +136,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
       <div id="aProfile" hidden>
         <div class="fld"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
           <input id="aName" type="text" autocomplete="name" maxlength="40" placeholder="Aapka naam" aria-label="Naam"></div>
-        <div class="a-two"><div class="fld"><input id="aAge" type="number" inputmode="numeric" min="10" max="100" step="1" placeholder="Umar (saal)" aria-label="Umar"></div>
+        <div class="a-two"><div class="fld"><input id="aAge" type="number" inputmode="numeric" min="10" max="100" step="1" placeholder="Age (years)" aria-label="Age"></div>
           <div class="fld"><select id="aGender" aria-label="Gender"><option value="">Gender</option><option>Male</option><option>Female</option><option>Other</option><option>Batana nahi</option></select></div></div>
       </div>
       <div class="fld" id="aPwWrap">
@@ -551,8 +551,10 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 #aProfile select{width:100%;min-height:52px;border-radius:14px;background:#0f1115;border:1px solid var(--line);color:inherit;font:inherit;font-size:16px;padding:0 12px;outline:none}#aProfile select:focus{border-color:var(--ok);box-shadow:0 0 0 3px rgba(142,241,74,.18)}#aProfile select option{color:#000}
 .a-two .fld input{padding-left:14px}
 .hc-time{margin-left:auto;flex:none;font-size:12.5px;font-weight:700;color:var(--mute);background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
-.set-row.need{box-shadow:inset 0 0 0 2px var(--bad);border-radius:10px;animation:needP 1.2s ease 2}
-@keyframes needP{50%{box-shadow:inset 0 0 0 2px var(--bad),0 0 14px rgba(255,90,100,.5)}}
+.set-sw:has(.set-row.need){outline:2px solid var(--bad);outline-offset:2px;border-radius:12px;animation:needP 1.2s ease 2}
+.set-row.need{background:color-mix(in srgb,var(--bad) 12%,var(--card))!important}.set-row.need .n{color:var(--bad)}
+@keyframes needP{50%{outline-color:rgba(255,90,100,.35)}}
+.acc-del{border-color:#5a2228}
 .fin-list{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
 .fin-row{display:flex;justify-content:space-between;gap:10px;background:#3a1519;border:1px solid #a33a44;border-radius:12px;padding:10px 12px}.fin-row span{color:#ffd6d9;font-weight:700;flex:none}
 .tr-info{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;color:#cfd3da;line-height:1.45;margin-bottom:14px}
@@ -569,9 +571,9 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .tr-banner{background:#3a1519;border:1px solid #a33a44;color:#ffd6d9;border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;margin:6px 0 12px}
 </style>
 
-<script src="imgs.js?v=57"></script>
-<script src="howto.js?v=57"></script>
-<script src="app.js?v=57"></script>
-<script type="module" src="cloud.js?v=57"></script>
+<script src="imgs.js?v=58"></script>
+<script src="howto.js?v=58"></script>
+<script src="app.js?v=58"></script>
+<script type="module" src="cloud.js?v=58"></script>
 </body>
 </html>

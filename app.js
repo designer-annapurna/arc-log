@@ -348,7 +348,7 @@ function profileErr(name, age, gender) {
   if (n.length < 2) return 'Naam kam se kam 2 akshar ka likho.';
   if (n.length > 40) return 'Naam 40 akshar se chhota rakho.';
   if (/[^\p{L}\p{M} .'-]/u.test(n)) return 'Naam me sirf akshar likho (number ya symbol nahi).';
-  const a = String(age).trim(); if (!/^\d{1,3}$/.test(a) || +a < 10 || +a > 100) return 'Umar 10 se 100 saal ke beech likho.';
+  const a = String(age).trim(); if (!/^\d{1,3}$/.test(a) || +a < 10 || +a > 100) return 'Age 10 se 100 years ke beech likho.';
   if (!GENDERS.includes(gender)) return 'Gender chuno.';
   return '';
 }
@@ -361,7 +361,7 @@ function profileSheet(first) {
   const { m, close } = modal(`<p class="h" style="margin:0">${first ? 'Apni profile banao' : 'Profile edit karo'}</p>
     <p class="small mute" style="margin:4px 0 6px">${first ? 'Bas 3 cheezein, phir shuru karte hain.' : ''}</p>
     <label class="l" for="pfN">Naam</label><input class="in" id="pfN" maxlength="40" autocomplete="name" value="${esc(p.name || gName)}">
-    <div class="he-two"><div><label class="l" for="pfA">Umar (saal)</label><input class="in" id="pfA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${p.age || ''}"></div>
+    <div class="he-two"><div><label class="l" for="pfA">Age (years)</label><input class="in" id="pfA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${p.age || ''}"></div>
     <div><label class="l" for="pfG">Gender</label><select class="in" id="pfG"><option value="">Chuno</option>${GENDERS.map(g => `<option ${g === p.gender ? 'selected' : ''}>${g}</option>`).join('')}</select></div></div>
     <p class="small" id="pfErr" role="alert" style="color:var(--bad);min-height:1.2em;margin:8px 2px 0"></p>
     <button class="btn wide" data-a="pfSave" type="button" style="margin-top:6px">Save karo</button>${first ? '<button class="btn alt wide" data-a="pfLater" type="button" style="margin-top:8px">Baad me</button>' : ''}`,
@@ -596,6 +596,10 @@ addEventListener('popstate', e => {
     /* the leave-warning has no history entry of its own: back only hides it and steps forward again to the editor */
     if (top.classList.contains('nohist')) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { } return; }
     if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
+  if (tab === 'history' && String(sub).startsWith('e:') && (e.state || ROOT).s !== sub && hDirty()) {
+    ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
+    askLeaveH(() => history.back(), true); return; }
+  if (tab === 'history' && String(sub).startsWith('e:') && (e.state || ROOT).s !== sub) hDraft = null;
   if (tab === 'workout' && sub === 'routine' && (e.state || ROOT).s !== 'routine' && editDirty() && !dropEmptyOk()) {
     /* step forward again to the editor's own entry (made by a tap, so the phone's back button respects it) and ask there */
     ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
@@ -608,9 +612,12 @@ addEventListener('popstate', e => {
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 $('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb]'); if (t && !t.closest('.srow.ghost')) { e.stopPropagation(); exInfo(exById(t.dataset.thumb)); } }, true);
-$('profBtn').addEventListener('click', () => { if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go('more', 'profile')); go('more', 'profile'); });
+$('profBtn').addEventListener('click', () => { if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go('more', 'profile'));
+  if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go('more', 'profile')); go('more', 'profile'); });
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go(b.dataset.tab));
+  if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go(b.dataset.tab));
+  if (tab === 'history' && String(sub).startsWith('e:')) hDraft = null;
   if (tab === 'workout' && sub === 'routine') { dropEmpty(); editSnap = null; keepSnap(); }
   go(b.dataset.tab); });
 setTimeout(guard, 0);
@@ -1180,9 +1187,11 @@ function renameActive() {
   ok.onclick = e => { e.stopPropagation(); fin(); };
 }
 /* per running workout: show move handles / superset buttons only when switched on in the ⋮ panel */
-const UI = () => (S.active && (S.active.ui || (S.active.ui = { move: false, ss: false }))) || { move: false, ss: false };
+/* the workout whose exercise cards are on screen: the running one, or a History workout being edited */
+let CUR = null, CURMODE = 'active';
+const UI = () => (CUR && (CUR.ui || (CUR.ui = { move: false, ss: false }))) || { move: false, ss: false };
 function exMenu(i) {
-  const A = S.active, it = A.items[i]; if (!it) return; const u = UI();
+  const A = CUR, it = A && A.items[i]; if (!it) return; const u = UI();
   const sw = (k, t, d) => `<label class="tgl"><span class="sp"><b>${t}</b><br><span class="small mute">${d}</span></span><input type="checkbox" data-t="${k}" role="switch" ${u[k] ? 'checked' : ''}><span class="sw" aria-hidden="true"></span></label>`;
   const { m } = modal(`<p class="h" style="margin-bottom:2px">${esc(exById(it.ex).name)}</p><p class="small mute" style="margin:0 0 8px">Ye settings sirf is chal rahe workout ke liye hain.</p>
     ${sw('move', 'Exercise sequence badlo', '⠿ pakad kar exercises ka order upar-neeche karo')}
@@ -1191,36 +1200,27 @@ function exMenu(i) {
     (e, close) => { if (e.target.closest('[data-a=rmEx]')) { close(); ask(`"${exById(it.ex).name}" ko is workout se hatana hai? Iske sets bhi hat jayenge.`, () => { const k = A.items.indexOf(it); if (k >= 0) A.items.splice(k, 1); normGroups(A.items); save(); render(); toast('Exercise hata di'); }, true); } });
   m.addEventListener('change', e => { const t = e.target.dataset.t; if (!t) return; UI()[t] = e.target.checked; save(); render(); });
 }
-function vActive() {
-  const A = S.active;
-  $('topRight').innerHTML = `<span class="mute small" id="elapsed">${fmtDur((Date.now() - A.start) / 1000)}</span>`;
-  view.innerHTML = `<div class="aw-title" id="awTitle">${awTitle(A)}</div>
-    ${A.items.length ? `<p class="small mute" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}Set hatane ke liye us set ko left swipe karo. ⋮ se aur options.</p>` : ''}
-    <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>
-    <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
-    <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
-    <div style="height:70px"></div>`;
-  $('awTitle').onclick = e => { if (e.target.closest('[data-a=shareA]')) { e.stopPropagation(); return shareRoutine(activeAsPlan()); }
-    if (!e.target.closest('[data-a=rename]')) return; e.stopPropagation(); renameActive(); };
-  view.oninput = e => { const t = e.target; if (t.dataset.f == null) return; const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, v = num(t.value);
-    s[f] = v; const ok = v == null || okVal(exType(exById(it.ex)), f, f === 'w' ? v : v);
+/* exercise cards shared by the running workout and History edit: same look, same actions */
+function wkCardsHtml(A) { return `${A.items.length ? `<p class="small mute" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}Set hatane ke liye us set ko left swipe karo. ⋮ se aur options.</p>` : ''}
+    <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>`; }
+function wkBind(A, extraClick) {
+  view.oninput = e => { const t = e.target; if (t.dataset.f == null) { extraClick && extraClick.input && extraClick.input(e); return; } const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, v = num(t.value);
+    s[f] = v; const ok = v == null || okVal(exType(exById(it.ex)), f, v);
     t.classList.toggle('bad', !ok && t.value !== ''); if (s.done && !ok) { s.done = false; t.closest('.sets').querySelectorAll(`[data-s="${t.dataset.s}"]`).forEach(x => { x.classList.remove('on'); x.parentElement.classList.remove('done'); }); }
-    save(); };
+    t.closest('.set-row') && t.closest('.set-row').classList.remove('need'); save(); };
   view.onchange = e => { const t = e.target; if (t.dataset.f == null) return; const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, T = exType(exById(it.ex));
     if (t.value === '') { s[f] = null; t.classList.remove('bad'); save(); return; }
     const v = tidy(f, num(t.value)); s[f] = v; if (v != null && String(v) !== t.value) t.value = v;
     if (!okVal(T, f, v)) { t.classList.add('bad'); toast(limMsg(T, f)); } else t.classList.remove('bad'); save(); };
   view.onclick = e => { const h = e.target.closest('[data-hd]'); if (h) return hdInfo(h.dataset.hd, A.items[+h.dataset.i]);
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, si = +b.dataset.s;
-    if (a === 'add') pickExercises({ kind: 'active', id: A.id });
-    if (a === 'ss') ssMenu(A.items, i, () => { save(); render(); });
-    if (a === 'more') exMenu(i);
-    if (a === 'addSet') { const ss = A.items[i].sets, lastS = ss.at(-1); if (ss.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); ss.push({ w: null, r: null, done: false }); save(); render(); }
-    if (a === 'rmSet') { A.items[i].sets.splice(si, 1); if (!A.items[i].sets.length) A.items.splice(i, 1); normGroups(A.items); save(); render(); }
-    if (a === 'rmEx') ask(`${exById(A.items[i].ex).name} hatana hai?`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); }, true);
-    if (a === 'ck') toggleSet(i, si);
-    if (a === 'cancel') ask('Ye workout cancel karna hai? Iska data save nahi hoga.', () => { S.active = null; stopRest(); save(); go('workout'); }, true);
-    if (a === 'finish') finish(); };
+    if (a === 'ss') return ssMenu(A.items, i, () => { save(); render(); });
+    if (a === 'more') return exMenu(i);
+    if (a === 'addSet') { const ss = A.items[i].sets; if (ss.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); ss.push({ w: null, r: null, done: false }); save(); return render(); }
+    if (a === 'rmSet') { A.items[i].sets.splice(si, 1); if (!A.items[i].sets.length) A.items.splice(i, 1); normGroups(A.items); save(); return render(); }
+    if (a === 'rmEx') return ask(`${exById(A.items[i].ex).name} hatana hai?`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); }, true);
+    if (a === 'ck') return toggleSet(i, si);
+    extraClick && extraClick.click && extraClick.click(a, b, e); };
   view.querySelectorAll('.set-sw').forEach(w => swipeable(w, () => { const it = A.items[+w.dataset.i], j = +w.dataset.s; if (!it || document.querySelector('.modal')) return;
     const shut = () => { w.querySelector('.swipe-card').style.transform = ''; w.classList.remove('open', 'mv'); };
     if (it.sets.length < 2) { toast('Aakhri set nahi hata sakte. Exercise hatane ke liye ⋮ use karo.'); shut(); return; }
@@ -1232,6 +1232,33 @@ function vActive() {
       shut(); return; }
     w.classList.add('gone'); setTimeout(() => { it.sets.splice(j, 1); save(); render(); toast(`Set ${j + 1} hata diya ✓`); }, 180); }));
   sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); normGroups(A.items); save(); render(); }, '.ex-wrap');
+}
+/* every set must be filled and ticked: list the open ones and point at them */
+function openSetsBlock(A, verb) {
+  const open = []; A.items.forEach((it, i) => { const js = it.sets.map((x, j) => x.done ? -1 : j).filter(j => j >= 0); if (js.length) open.push({ i, js }); });
+  if (!open.length) return false;
+  view.querySelectorAll('.set-row.need').forEach(x => x.classList.remove('need'));
+  open.forEach(o => o.js.forEach(j => { const r = view.querySelector(`.set-sw[data-i="${o.i}"][data-s="${j}"] .set-row`); if (r) r.classList.add('need'); }));
+  modal(`<p class="h" style="margin:0 0 6px">Kuch sets adhoore hain</p><p class="small mute" style="margin:0 0 10px">${verb} se pehle har set ko bharke ✓ karo, ya jo set nahi kiya use left swipe karke hatao.</p>
+    <div class="fin-list">${open.map(o => `<div class="fin-row"><b>${esc(exById(A.items[o.i].ex).name)}</b><span>Set ${o.js.map(j => j + 1).join(', ')}</span></div>`).join('')}</div>
+    <button class="btn wide" data-a="show" type="button" style="margin-top:12px">Theek hai, dikhao</button>`, (e, close) => { if (!e.target.closest('[data-a=show]')) return; close();
+      setTimeout(() => { const r = view.querySelector('.set-row.need'); if (r) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); });
+  return true;
+}
+function vActive() {
+  const A = S.active; CUR = A; CURMODE = 'active';
+  $('topRight').innerHTML = `<span class="mute small" id="elapsed">${fmtDur((Date.now() - A.start) / 1000)}</span>`;
+  view.innerHTML = `<div class="aw-title" id="awTitle">${awTitle(A)}</div>
+    ${wkCardsHtml(A)}
+    <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
+    <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
+    <div style="height:70px"></div>`;
+  $('awTitle').onclick = e => { if (e.target.closest('[data-a=shareA]')) { e.stopPropagation(); return shareRoutine(activeAsPlan()); }
+    if (!e.target.closest('[data-a=rename]')) return; e.stopPropagation(); renameActive(); };
+  wkBind(A, { click: a => {
+    if (a === 'add') pickExercises({ kind: 'active', id: A.id });
+    if (a === 'cancel') ask('Ye workout cancel karna hai? Iska data save nahi hoga.', () => { S.active = null; stopRest(); save(); go('workout'); }, true);
+    if (a === 'finish') finish(); } });
   drawRest();
 }
 /* heaviest set ever logged for an exercise (weight first, then reps; time/distance/reps types by value) */
@@ -1244,11 +1271,11 @@ function prSet(ex) {
   return best && (hasW ? best.w > 0 : best.r > 0) ? best : null;
 }
 function exCard(it, i) {
-  const ex = exById(it.ex), prev = lastSets(it.ex), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
+  const ex = exById(it.ex), prev = lastSets(it.ex, CUR && CUR._before || Infinity), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
   const inf = SIA[i];
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
     <button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
-    ${UI().ss && (S.active.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
+    ${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
     <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="set-h">${[['set', 'Set'], ['prev', 'Pichhla'], ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
@@ -1259,7 +1286,7 @@ function exCard(it, i) {
     </div><div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button><span class="ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</span></div></div></div>`;
 }
 function toggleSet(i, si) {
-  const it = S.active.items[i], s = it.sets[si], p = prevAt(lastSets(it.ex), it.sets.length, si);
+  const it = CUR.items[i], s = it.sets[si], p = prevAt(lastSets(it.ex, CUR._before || Infinity), it.sets.length, si);
   const T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
   const mark = f => { const el = view.querySelector(`input[data-f="${f}"][data-i="${i}"][data-s="${si}"]`); if (el) { el.classList.add('bad'); el.focus(); } };
   if (!s.done) { if (s.w == null && p && hasW) s.w = p.w; if (s.r == null && p) s.r = p.r; if (!hasW) s.w = null;
@@ -1269,13 +1296,13 @@ function toggleSet(i, si) {
     if (!okVal(T, 'r', s.r)) { toast(limMsg(T, 'r')); mark('r'); return; }
     s.done = true;
     /* superset: go straight to the same set of the next exercise; rest only after the round */
-    const A = S.active, mem = it.g ? A.items.map((x, k) => x.g === it.g ? k : -1).filter(k => k >= 0) : [], pos = mem.indexOf(i);
+    const A = CUR, mem = it.g ? A.items.map((x, k) => x.g === it.g ? k : -1).filter(k => k >= 0) : [], pos = mem.indexOf(i);
     const nxt = pos >= 0 && pos < mem.length - 1 ? mem[pos + 1] : -1;
     if (nxt >= 0 && A.items[nxt].sets[si] && !A.items[nxt].sets[si].done) {
       save(); render(); toast(`Superset: ab ${exById(A.items[nxt].ex).name}`);
       const el = view.querySelector(`input[data-i="${nxt}"][data-s="${si}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.closest('.ex').classList.add('ss-flash'); setTimeout(() => el.closest('.ex') && el.closest('.ex').classList.remove('ss-flash'), 1200); }
       return; }
-    startRest(); }
+    if (CURMODE === 'active') startRest(); }
   else s.done = false;
   save(); render();
 }
@@ -1299,15 +1326,7 @@ setInterval(() => { if (S && S.active && tab === 'workout') { const el = $('elap
 function finish() {
   const A = S.active, done = setsOf(A);
   if (!done) { ask('Koi set ✓ nahi hua. Phir bhi khatam karna hai? (Save nahi hoga)', () => { S.active = null; stopRest(); save(); go('workout'); }, true); return; }
-  const open = []; A.items.forEach((it, i) => { const js = it.sets.map((x, j) => x.done ? -1 : j).filter(j => j >= 0); if (js.length) open.push({ i, js }); });
-  if (open.length) {
-    view.querySelectorAll('.set-row.need').forEach(x => x.classList.remove('need'));
-    open.forEach(o => o.js.forEach(j => { const r = view.querySelector(`.set-sw[data-i="${o.i}"][data-s="${j}"] .set-row`); if (r) r.classList.add('need'); }));
-    modal(`<p class="h" style="margin:0 0 6px">Kuch sets adhoore hain</p><p class="small mute" style="margin:0 0 10px">Workout khatam karne se pehle har set ko bharke ✓ karo, ya jo set nahi kiya use left swipe karke hatao.</p>
-      <div class="fin-list">${open.map(o => `<div class="fin-row"><b>${esc(exById(A.items[o.i].ex).name)}</b><span>Set ${o.js.map(j => j + 1).join(', ')}</span></div>`).join('')}</div>
-      <button class="btn wide" data-a="show" type="button" style="margin-top:12px">Theek hai, dikhao</button>`, (e, close) => { if (!e.target.closest('[data-a=show]')) return; close();
-        setTimeout(() => { const r = view.querySelector('.set-row.need'); if (r) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); });
-    return; }
+  if (openSetsBlock(A, 'Workout khatam karne')) return;
   for (let i = 0; i < A.items.length; i++) { const it = A.items[i], T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
     for (let j = 0; j < it.sets.length; j++) { const s = it.sets[j]; if (!s.done) continue;
       const f = hasW && !okVal(T, 'w', s.w) ? 'w' : !okVal(T, 'r', s.r) ? 'r' : null;
@@ -1590,59 +1609,73 @@ function vTrashItem() {
     if (b.dataset.a === 'back') return history.back();
     if (b.dataset.a === 'restore') { trashRestore(t); history.back(); } };
 }
-/* History → Edit: name, date, start time, duration and every set */
-let hDraft = null;
+/* History → Edit: name, date, start time, duration, and the same exercise cards as the running workout */
+let hDraft = null, hDraft0 = '';
+const pad2 = n => String(n).padStart(2, '0');
+const hSig = D => JSON.stringify({ n: D.name, d: D._d, t: D._t, h: String(D._h), m: String(D._m), items: D.items });
+function hDirty() { return !!(hDraft && hSig(hDraft) !== hDraft0); }
+function hStart(w) {
+  const st = new Date(w.start), mins = Math.max(1, Math.round((w.end - w.start) / 60000));
+  hDraft = JSON.parse(JSON.stringify(w)); delete hDraft.ui;
+  Object.assign(hDraft, { _before: w.start, _d: `${st.getFullYear()}-${pad2(st.getMonth() + 1)}-${pad2(st.getDate())}`, _t: `${pad2(st.getHours())}:${pad2(st.getMinutes())}`, _h: String(Math.floor(mins / 60)), _m: String(mins % 60) });
+  hDraft.items.forEach(it => it.sets.forEach(x => { if (x.done == null) x.done = true; }));
+  hDraft0 = hSig(hDraft);
+}
+/* check everything and write it into the History workout; returns false (with a message) if something is wrong */
+function hSave(w) {
+  const D = hDraft, err = t => { const e = $('heErr'); if (e) { e.textContent = t; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } else toast(t); return false; };
+  const name = String(D.name || '').trim().replace(/\s+/g, ' ').slice(0, 40) || 'Workout';
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(D._d || ''), tm = /^(\d{2}):(\d{2})$/.exec(D._t || '');
+  if (!dm) return err('Sahi date chuno.'); if (!tm) return err('Shuru ka sahi time chuno.');
+  const start = new Date(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]).getTime();
+  if (!isFinite(start) || +dm[1] < 2000) return err('Sahi date chuno.');
+  if (start > Date.now()) return err('Aane wala time nahi chun sakte.');
+  const h = num(D._h), m = num(D._m);
+  if (h == null && m == null) return err('Workout kitni der chala, likho.');
+  if (h != null && (!Number.isInteger(h) || h < 0 || h > 12)) return err('Ghante 0 se 12 ke beech likho.');
+  if (m != null && (!Number.isInteger(m) || m < 0 || m > 59)) return err('Minute 0 se 59 ke beech likho.');
+  const dur = (h || 0) * 60 + (m || 0); if (dur < 1) return err('Workout kam se kam 1 minute ka hona chahiye.'); if (dur > 720) return err('Workout 12 ghante se lamba nahi ho sakta.');
+  if (!D.items.length) return err('Kam se kam ek exercise chahiye. Poora hatana ho to Delete use karo.');
+  if (openSetsBlock(D, 'Save karne')) return false;
+  for (let a = 0; a < D.items.length; a++) { const it = D.items[a], T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
+    for (let b = 0; b < it.sets.length; b++) { const x = it.sets[b], f = hasW && !okVal(T, 'w', x.w) ? 'w' : !okVal(T, 'r', x.r) ? 'r' : null;
+      if (f) { const el = view.querySelector(`input[data-f="${f}"][data-i="${a}"][data-s="${b}"]`); if (el) { el.classList.add('bad'); el.scrollIntoView({ block: 'center' }); } toast(`${exById(it.ex).name}, set ${b + 1}: ${limMsg(T, f)}`); return false; } } }
+  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, done: true })) }; if (it.g) o.g = it.g; return o; })) });
+  S.workouts.sort((x, y) => x.start - y.start); hDraft = null; save(); toast('Workout update ho gaya ✓'); return true;
+}
+/* leaving the edit page with changes: save / throw away / keep editing */
+function askLeaveH(then, noHist) {
+  if (document.querySelector('.modal.leave')) return;
+  const w = hDraft && S.workouts.find(x => x.id === hDraft.id);
+  const { m: lm } = modal(`<p class="h">Changes save karne hain?</p><p class="small mute" style="margin-top:-4px">Is workout me aapne kuch badla hai.</p>
+    <button class="btn wide" data-a="save" type="button" style="margin-top:10px">Haan, save karo</button>
+    <button class="btn red wide" data-a="drop" type="button" style="margin-top:8px">Nahi, changes hatao</button>
+    <button class="btn alt wide" data-a="stay" type="button" style="margin-top:8px">Edit karte raho</button>`, (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close();
+      if (a.dataset.a === 'save') { if (w && hSave(w)) setTimeout(then, 80); }
+      if (a.dataset.a === 'drop') { hDraft = null; setTimeout(then, 80); toast('Changes hata diye'); } }, noHist);
+  lm.classList.add('leave'); if (noHist) lm.classList.add('nohist');
+}
 function vHEdit() {
   const id = String(sub).slice(2), w = S.workouts.find(x => x.id === id); if (!w) return go('history');
-  if (!hDraft || hDraft.id !== id) hDraft = JSON.parse(JSON.stringify(w));
-  const D = hDraft, st = new Date(D.start), mins = Math.max(1, Math.round((D.end - D.start) / 60000));
-  const pad = n => String(n).padStart(2, '0'), today = new Date();
-  const dateV = `${st.getFullYear()}-${pad(st.getMonth() + 1)}-${pad(st.getDate())}`, timeV = `${pad(st.getHours())}:${pad(st.getMinutes())}`;
+  if (!hDraft || hDraft.id !== id) hStart(w);
+  const D = hDraft, today = new Date(); CUR = D; CURMODE = 'hedit';
   view.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="cancel" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Workout edit karo</p></div>
     <div class="card he-card"><label class="l" for="heN">Naam</label><input class="in" id="heN" maxlength="40" value="${esc(D.name || '')}" autocomplete="off">
-      <div class="he-two"><div><label class="l" for="heD">Date</label><input class="in" id="heD" type="date" min="2000-01-01" max="${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}" value="${dateV}"></div>
-      <div><label class="l" for="heT">Shuru ka time</label><input class="in" id="heT" type="time" value="${timeV}"></div></div>
-      <label class="l">Kitni der chala</label><div class="he-two"><label class="he-dur"><input class="in" id="heH" type="number" inputmode="numeric" min="0" max="12" step="1" value="${Math.floor(mins / 60)}"><span>ghante</span></label>
-      <label class="he-dur"><input class="in" id="heM" type="number" inputmode="numeric" min="0" max="59" step="1" value="${mins % 60}"><span>minute</span></label></div>
+      <div class="he-two"><div><label class="l" for="heD">Date</label><input class="in" id="heD" type="date" min="2000-01-01" max="${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}" value="${D._d}"></div>
+      <div><label class="l" for="heT">Shuru ka time</label><input class="in" id="heT" type="time" value="${D._t}"></div></div>
+      <label class="l">Kitni der chala</label><div class="he-two"><label class="he-dur"><input class="in" id="heH" type="number" inputmode="numeric" min="0" max="12" step="1" value="${esc(D._h)}"><span>ghante</span></label>
+      <label class="he-dur"><input class="in" id="heM" type="number" inputmode="numeric" min="0" max="59" step="1" value="${esc(D._m)}"><span>minute</span></label></div>
       <p class="small" id="heErr" role="alert" style="color:var(--bad);margin:8px 2px 0;min-height:1.2em"></p></div>
-    ${D.items.map((it, i) => { const ex = exById(it.ex), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
-      return `<div class="card he-ex"><div class="ex-h">${thumb(ex)}<b>${esc(ex.name)}</b><button class="icon-btn danger sm-ic" data-a="rmEx" data-i="${i}" type="button" aria-label="${esc(ex.name)} hatao">✕</button></div>
-        <div class="he-sets">${it.sets.map((s, j) => `<div class="he-set"><span class="ds-n">${j + 1}</span>
-          ${hasW ? `<input class="in" type="number" inputmode="decimal" step="0.25" min="0.5" max="500" data-f="w" data-i="${i}" data-s="${j}" value="${s.w ?? ''}" placeholder="kg" aria-label="Set ${j + 1} kg">` : ''}
-          <input class="in" type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" data-f="r" data-i="${i}" data-s="${j}" value="${s.r ?? ''}" placeholder="${T.lab.toLowerCase()}" aria-label="Set ${j + 1} ${T.lab}">
-          <button class="icon-btn sm-ic" data-a="rmSet" data-i="${i}" data-s="${j}" type="button" aria-label="Set ${j + 1} hatao">✕</button></div>`).join('')}</div>
-        <button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button></div>`; }).join('')}
+    ${wkCardsHtml(D)}
     <button class="btn alt wide" data-a="addEx" type="button" style="margin:4px 0 12px">+ Exercise jodo</button><div style="height:90px" aria-hidden="true"></div>
     <div class="rv-actions rv-dock"><button class="btn alt" data-a="cancel" type="button">Cancel</button><button class="btn wide" data-a="saveH" type="button">Save karo</button></div>`;
-  const err = t => { $('heErr').textContent = t; if (t) $('heErr').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
-  const keepTop = () => { D.name = $('heN').value; const d = $('heD').value, t = $('heT').value; D._d = d; D._t = t; D._h = $('heH').value; D._m = $('heM').value; };
-  view.oninput = e => { const t = e.target; if (t.dataset.f) { const it = D.items[+t.dataset.i], s = it && it.sets[+t.dataset.s]; if (s) s[t.dataset.f] = num(t.value); t.classList.remove('bad'); } err(''); };
-  view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, j = +b.dataset.s;
-    if (a === 'cancel') { hDraft = null; return history.back(); }
-    if (a === 'rmSet') { keepTop(); D.items[i].sets.splice(j, 1); if (!D.items[i].sets.length) D.items.splice(i, 1); normGroups(D.items); return render(); }
-    if (a === 'rmEx') { keepTop(); D.items.splice(i, 1); normGroups(D.items); return render(); }
-    if (a === 'addSet') { keepTop(); if (D.items[i].sets.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); D.items[i].sets.push({ w: null, r: null, done: true }); return render(); }
-    if (a === 'addEx') { keepTop(); return pickExercises(ids => { ids.forEach(x => D.items.push({ ex: x, sets: [{ w: null, r: null, done: true }] })); render(); }); }
-    if (a === 'saveH') {
-      const name = $('heN').value.trim().replace(/\s+/g, ' ').slice(0, 40) || 'Workout';
-      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('heD').value), tm = /^(\d{2}):(\d{2})$/.exec($('heT').value);
-      if (!dm) return err('Sahi date chuno.'); if (!tm) return err('Shuru ka sahi time chuno.');
-      const start = new Date(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]).getTime();
-      if (!isFinite(start) || +dm[1] < 2000) return err('Sahi date chuno.');
-      if (start > Date.now()) return err('Aane wala time nahi chun sakte.');
-      const h = num($('heH').value), m = num($('heM').value);
-      if (h == null && m == null) return err('Workout kitni der chala, likho.');
-      if (h != null && (!Number.isInteger(h) || h < 0 || h > 12)) return err('Ghante 0 se 12 ke beech likho.');
-      if (m != null && (!Number.isInteger(m) || m < 0 || m > 59)) return err('Minute 0 se 59 ke beech likho.');
-      const dur = ((h || 0) * 60 + (m || 0)); if (dur < 1) return err('Workout kam se kam 1 minute ka hona chahiye.'); if (dur > 720) return err('Workout 12 ghante se lamba nahi ho sakta.');
-      if (!D.items.length) return err('Kam se kam ek exercise chahiye. Poora hatana ho to Delete use karo.');
-      for (let a2 = 0; a2 < D.items.length; a2++) { const it = D.items[a2], T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
-        for (let b2 = 0; b2 < it.sets.length; b2++) { const s2 = it.sets[b2], f = hasW && !okVal(T, 'w', s2.w) ? 'w' : !okVal(T, 'r', s2.r) ? 'r' : null;
-          if (f) { const el = view.querySelector(`input[data-f="${f}"][data-i="${a2}"][data-s="${b2}"]`); if (el) el.classList.add('bad'); return err(`${exById(it.ex).name}, set ${b2 + 1}: ${limMsg(T, f)}`); } } }
-      Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => ({ ...it, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, done: true })) }))) });
-      S.workouts.sort((x, y) => x.start - y.start); hDraft = null; save(); toast('Workout update ho gaya ✓'); history.back();
-    } };
-  if (D._d) { $('heD').value = D._d; $('heT').value = D._t; $('heH').value = D._h; $('heM').value = D._m; }
+  const top = { heN: 'name', heD: '_d', heT: '_t', heH: '_h', heM: '_m' };
+  wkBind(D, {
+    input: e => { const k = top[e.target.id]; if (k) { D[k] = e.target.value; $('heErr').textContent = ''; } },
+    click: a => {
+      if (a === 'cancel') return history.back();
+      if (a === 'addEx') return pickExercises(ids => { ids.forEach(x => D.items.push({ ex: x, sets: [{ w: null, r: null, done: false }] })); render(); });
+      if (a === 'saveH' && hSave(w)) history.back(); } });
 }
 /* More → Workouts share karo: saved workouts listed like the Workout page, tap one to share it */
 function vShareList() {
@@ -1659,24 +1692,26 @@ function vMore() {
   const isProf = sub === 'profile', P = S.profile;
   view.innerHTML = isProf ? `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Profile</p></div>
     <section class="prof-hero"><span class="ph-av">${esc(P ? initials(P.name) : '🙂')}</span><div class="sp"><b>${esc(P ? P.name : 'Naam nahi diya')}</b>
-      <span class="small mute">${P ? [P.age ? P.age + ' saal' : '', P.gender || ''].filter(Boolean).join(' · ') || '' : 'Profile adhoori hai'}</span><span class="small mute ph-mail">${esc(USER ? USER.email : '')}</span></div>
+      <span class="small mute">${P ? [P.age ? P.age + ' years' : '', P.gender || ''].filter(Boolean).join(' · ') || '' : 'Profile adhoori hai'}</span><span class="small mute ph-mail">${esc(USER ? USER.email : '')}</span></div>
       <button class="btn alt sm" data-a="pfEdit" type="button">${P ? 'Edit' : 'Bharo'}</button></section>
     <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
       <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
-      <div class="row"><button class="btn alt sp" data-a="logout" type="button">Logout</button><button class="btn red sp" data-a="delAcc" type="button">Account delete karo</button></div></div>
+      <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>
     <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
       <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
     <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
     <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
-      <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
+      <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>
+    <div class="card acc-del"><p class="h" style="margin-top:0">Account delete karo</p><p class="small mute" style="margin:0 0 10px">Aapka account aur saara online data hamesha ke liye mit jayega.</p>
+      <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
         <input type="checkbox" id="restOn" role="switch" ${S.settings.restOn === false ? '' : 'checked'}><span class="sw" aria-hidden="true"></span></label>
       <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
       <p class="small mute" style="margin:8px 0 0">Har set ✓ karne par itna rest timer chalega.</p></div>
-    <div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
-      <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>
     <div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 10px">Workout chal raha ho tab bhi apne saved workouts yahan se share kar sakte ho.</p>
       <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>
+    <div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
+      <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>
 `;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
     if (b.dataset.a === 'shareList') return go('more', 'share');

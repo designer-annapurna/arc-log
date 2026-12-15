@@ -218,7 +218,7 @@ $('authForm').onsubmit = async e => {
   if (mode === 'signup' && pw.length < 6) { err.textContent = 'Password kam se kam 6 akshar ka rakho.'; $('aPw').focus(); return; }
   if (mode === 'signup' && pw.length > 128) { err.textContent = 'Password 128 akshar se chhota rakho.'; $('aPw').focus(); return; }
   if (mode === 'signup') { const pe = App.profileErr($('aName').value, $('aAge').value, $('aGender').value);
-    if (pe) { err.textContent = pe; ($('aName').value.trim().length < 2 || /naam/i.test(pe) ? $('aName') : /umar/i.test(pe) ? $('aAge') : $('aGender')).focus(); return; }
+    if (pe) { err.textContent = pe; ($('aName').value.trim().length < 2 || /naam/i.test(pe) ? $('aName') : /age/i.test(pe) ? $('aAge') : $('aGender')).focus(); return; }
     try { localStorage.setItem('arclog_pending_profile', JSON.stringify({ email, name: $('aName').value, age: $('aAge').value, gender: $('aGender').value })); } catch (x) { } }
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Ruko…';
   try {
