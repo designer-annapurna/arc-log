@@ -583,7 +583,7 @@ function go(t, s = null) {
    so every tap on the Workout page leaves one fresh guard entry in place */
 addEventListener('pointerdown', () => { try { const st = history.state || ROOT; if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });
   clearTimeout(modalBackT);
-  const st = history.state || ROOT, m = st.m ? 1 : 0, d = st.d || 0;
+  const st = history.state || ROOT, m = st.m || 0, d = st.d || 0;
   const want = { t, s, d: 0 };
   if (t === 'workout' && !s) { if (d + m > 0) histBack(d + m); else history.replaceState(st.g ? { ...ROOT, g: 1 } : ROOT, ''); return; }
   if (!s && st.t === t && st.s && d > 0) { histBack(Math.max(1, d - 1) + m); return; }
@@ -597,7 +597,9 @@ addEventListener('popstate', e => {
   if (open.length) { const top = open[open.length - 1]; top.remove();
     /* the leave-warning has no history entry of its own: back only hides it and steps forward again to the editor */
     if (top.classList.contains('nohist')) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { } return; }
-    if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
+    /* every sheet has its own history entry (state.m = how many are open), so back closes them one by one */
+    const want = (e.state && e.state.m) || 0; let rest = histModals(); while (rest.length > want) { rest.pop().remove(); rest = histModals(); }
+    return; }
   if (tab === 'history' && String(sub).startsWith('e:') && (e.state || ROOT).s !== sub && hDirty()) {
     ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
     askLeaveH(() => history.back(), true); return; }
@@ -624,13 +626,15 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
   go(b.dataset.tab); });
 setTimeout(guard, 0);
 
+const histModals = () => [...document.querySelectorAll('.modal:not(.nohist)')];
 function modal(html, onClick, noHist) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
   m.addEventListener('click', e => { if (e.target === m) close(); else onClick && onClick(e, close, m); });
+  if (noHist) m.classList.add('nohist');
   const close = () => { if (!m.isConnected) return; sheetOut(m); m.remove(); clearTimeout(modalBackT);
-    modalBackT = setTimeout(() => { if (!document.querySelector('.modal') && history.state && history.state.m) { histBack(1); } }, 0); };
+    modalBackT = setTimeout(() => { const cur = (history.state && history.state.m) || 0, n = histModals().length; if (cur > n) histBack(cur - n); }, 0); };
   clearTimeout(modalBackT);
-  if (!noHist && !(history.state && history.state.m)) history.pushState({ ...(history.state || ROOT), m: 1 }, '');
+  if (!noHist) { const cur = (history.state && history.state.m) || 0, n = histModals().length + 1; if (cur < n) history.pushState({ ...(history.state || ROOT), m: n }, ''); }
   document.body.appendChild(m); sheetIn(m, close); return { m, close };
 }
 /* bottom sheets slide up, can be dragged down to close, and slide away when closed */
@@ -909,8 +913,7 @@ function vRoutineView() {
   const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
   view.innerHTML = `<div class="rv-head"><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>${ssBadge(new Set(r.items.filter(x => x.g).map(x => x.g)).size)}
       <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Date created: ${madeOn(r)}` : ''}</p>
-      <div class="rv-actions rv-dock"><button class="btn wide" data-a="start" type="button">▶ Shuru karo</button>
-        <button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn danger" data-a="delV" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div></div>
+      <div class="rv-actions rv-dock"><button class="icon-btn danger" data-a="delV" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="btn wide" data-a="start" type="button">▶ Shuru karo</button></div></div>
     ${r.items.length ? `<ol class="rv-list">${(SIV = ssInfo(normGroups(r.items))) && r.items.map((it, k) => { const e = exById(it.ex), p = lastSets(it.ex);
       return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span>${p ? `<br><span class="small mute">Pichhli baar: ${p.map(x => fmtSet(e, x)).join(', ')}</span>` : ''}</span><b class="rv-sets">${it.sets}<small> sets</small></b></li>`; }).join('')}</ol>`
       : '<div class="empty-r">Is workout me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
@@ -939,19 +942,22 @@ function vRoutineEdit() {
     <div id="exList">${r.items.map((it, i) => `<div class="swipe srow ri-wrap${SI[i] && !SI[i].last ? ' ss-join' : ''}" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card ri swipe-card${ssCls(SI[i])}">
       <button class="grip" type="button" aria-label="${esc(exById(it.ex).name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
       ${thumb(exById(it.ex), 'sm')}<b class="sp">${esc(exById(it.ex).name)}</b>
-      <label class="setsL small mute">Sets<input class="setsIn" type="number" inputmode="numeric" min="1" max="12" step="1" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"></label>
-      ${r.items.length > 1 || it.g ? `<div class="ss-line">${ssChip(SI[i], i)}</div>` : ''}
+      
+      <div class="ss-line ri-bot">${r.items.length > 1 || it.g ? ssChip(SI[i], i) : '<span></span>'}<div class="setsL small mute"><span>Sets</span><button class="stp" data-a="setsDn" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set kam karo" ${+it.sets <= 1 ? 'disabled' : ''}>−</button><input class="setsIn" type="number" inputmode="numeric" min="1" max="12" step="1" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"><button class="stp" data-a="setsUp" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set badhao" ${+it.sets >= 12 ? 'disabled' : ''}>+</button></div></div>
       </div></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Workout delete</button><button class="btn sp" data-a="done" type="button">Save</button></div>`;
   $('rName').oninput = e => { r.name = e.target.value.trim() ? e.target.value : ''; $('rName').classList.remove('bad'); $('rNameErr').textContent = ''; save(); };
   if (!r.name) setTimeout(() => { const n = $('rName'); if (n && !n.value) n.focus(); }, 60);
   view.oninput = e => { const t = e.target; if (t.dataset.sets == null) return; const v = num(t.value), ok = v != null && Number.isInteger(v) && v >= 1 && v <= 12;
-    t.classList.toggle('bad', !ok); if (ok) { r.items[+t.dataset.sets].sets = v; save(); } };
+    t.classList.toggle('bad', !ok); if (ok) { r.items[+t.dataset.sets].sets = v; save(); const bx = t.parentNode; bx.querySelector('[data-a=setsDn]').disabled = v <= 1; bx.querySelector('[data-a=setsUp]').disabled = v >= 12; } };
   view.onchange = e => { const t = e.target; if (t.dataset.sets == null) return; const v = num(t.value), it = r.items[+t.dataset.sets];
-    if (v == null || v < 1 || v > 12 || !Number.isInteger(v)) toast('Sets 1 se 12 ke beech rakho'); it.sets = Math.max(1, Math.min(12, Math.round(v || it.sets || 3))); t.value = it.sets; t.classList.remove('bad'); save(); };
+    if (v == null || v < 1 || v > 12 || !Number.isInteger(v)) toast('Sets 1 se 12 ke beech rakho'); it.sets = Math.max(1, Math.min(12, Math.round(v || it.sets || 3))); t.value = it.sets; t.classList.remove('bad'); save(); const bx = t.parentNode; bx.querySelector('[data-a=setsDn]').disabled = it.sets <= 1; bx.querySelector('[data-a=setsUp]').disabled = it.sets >= 12; };
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises({ kind: 'routine', id: r.id });
+    if (a === 'setsUp' || a === 'setsDn') { const it = r.items[i]; if (!it) return; const v = Math.max(1, Math.min(12, (Math.round(+it.sets) || 3) + (a === 'setsUp' ? 1 : -1)));
+      it.sets = v; save(); const box = b.parentNode, inp = box.querySelector('.setsIn'); inp.value = v; inp.classList.remove('bad');
+      box.querySelector('[data-a=setsDn]').disabled = v <= 1; box.querySelector('[data-a=setsUp]').disabled = v >= 12; return; }
     if (a === 'ss') ssMenu(r.items, i, () => { save(); render(); });
     if (a === 'del') ask(`"${r.name || 'Ye workout'}" delete karna hai?`, () => { const keep = editSnap && editSnap.id === r.id && !editSnap.isNew ? JSON.parse(editSnap.json) : r; if (keep.items.length || (keep.name || '').trim()) trashPut('routine', keep); S.routines = S.routines.filter(x => x !== r); editSnap = null; keepSnap(); save(); go('workout'); trashToast(); }, true);
     if (a === 'done') { if (!nameOk()) return; editSnap = null; keepSnap(); toast('Workout save ho gaya ✓'); const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
