@@ -328,12 +328,57 @@ const App = {
   getS: () => S,
   setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { } },
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
-  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); },
+  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); },
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine'),
-  loggedOut() { S = null; USER = null; showApp(false); },
+  loggedOut() { S = null; USER = null; showApp(false); profBtn(); },
+  profileErr: (n, a, g) => profileErr(n, a, g),
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
 };
 window.App = App;
+/* ---------- profile: name, age, gender ---------- */
+const GENDERS = ['Male', 'Female', 'Other', 'Batana nahi'];
+function cleanProfile(p) {
+  if (!p || typeof p !== 'object') return null;
+  const name = String(p.name || '').normalize('NFC').replace(/[^\p{L}\p{M} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const age = Math.round(+p.age), gender = GENDERS.includes(p.gender) ? p.gender : '';
+  return name.length >= 2 ? { name, age: age >= 10 && age <= 100 ? age : null, gender } : null;
+}
+function profileErr(name, age, gender) {
+  const n = String(name || '').trim();
+  if (n.length < 2) return 'Naam kam se kam 2 akshar ka likho.';
+  if (n.length > 40) return 'Naam 40 akshar se chhota rakho.';
+  if (/[^\p{L}\p{M} .'-]/u.test(n)) return 'Naam me sirf akshar likho (number ya symbol nahi).';
+  const a = String(age).trim(); if (!/^\d{1,3}$/.test(a) || +a < 10 || +a > 100) return 'Umar 10 se 100 saal ke beech likho.';
+  if (!GENDERS.includes(gender)) return 'Gender chuno.';
+  return '';
+}
+const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '🙂';
+function profBtn() { const b = $('profBtn'); if (!b) return; if (!S || !USER) { b.hidden = true; return; }
+  const p = S.profile; b.hidden = false; b.innerHTML = `<span class="pb-av">${esc(p ? initials(p.name) : '🙂')}</span><span class="pb-nm">${esc(p ? p.name.split(' ')[0] : 'Profile')}</span>`;
+  b.setAttribute('aria-label', 'Profile kholo'); }
+function profileSheet(first) {
+  const p = S.profile || {}, gName = (window.cloudUser && window.cloudUser() && window.cloudUser().displayName) || '';
+  const { m, close } = modal(`<p class="h" style="margin:0">${first ? 'Apni profile banao' : 'Profile edit karo'}</p>
+    <p class="small mute" style="margin:4px 0 6px">${first ? 'Bas 3 cheezein, phir shuru karte hain.' : ''}</p>
+    <label class="l" for="pfN">Naam</label><input class="in" id="pfN" maxlength="40" autocomplete="name" value="${esc(p.name || gName)}">
+    <div class="he-two"><div><label class="l" for="pfA">Umar (saal)</label><input class="in" id="pfA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${p.age || ''}"></div>
+    <div><label class="l" for="pfG">Gender</label><select class="in" id="pfG"><option value="">Chuno</option>${GENDERS.map(g => `<option ${g === p.gender ? 'selected' : ''}>${g}</option>`).join('')}</select></div></div>
+    <p class="small" id="pfErr" role="alert" style="color:var(--bad);min-height:1.2em;margin:8px 2px 0"></p>
+    <button class="btn wide" data-a="pfSave" type="button" style="margin-top:6px">Save karo</button>${first ? '<button class="btn alt wide" data-a="pfLater" type="button" style="margin-top:8px">Baad me</button>' : ''}`,
+    (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'pfLater') { try { sessionStorage.setItem('arc_pf_later', '1'); } catch (x) { } return close(); }
+      const n = m.querySelector('#pfN').value, ag = m.querySelector('#pfA').value, g = m.querySelector('#pfG').value, er = profileErr(n, ag, g);
+      if (er) { m.querySelector('#pfErr').textContent = er; return; }
+      S.profile = cleanProfile({ name: n, age: ag, gender: g }); save(); close(); render(); toast('Profile save ho gayi ✓'); });
+  m.oninput = () => { m.querySelector('#pfErr').textContent = ''; };
+}
+/* new email accounts bring their profile from the sign-up form; others get asked once */
+function profileCheck() {
+  if (!S || !USER) return;
+  if (!S.profile) { try { const pend = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); if (pend && pend.email === USER.email) { S.profile = cleanProfile(pend); localStorage.removeItem('arclog_pending_profile'); if (S.profile) { save(); render(); return; } } } catch (e) { } }
+  let later = false; try { later = !!sessionStorage.getItem('arc_pf_later'); } catch (e) { }
+  if (!S.profile && !later && !document.querySelector('.modal')) profileSheet(true);
+}
 const TRASH_DAYS = 30;
 /* deleted saved workouts and history workouts wait here for 30 days, then go for good */
 function trashPut(kind, item) { if (!item) return; S.trash = [{ id: uid(), kind, at: Date.now(), item: JSON.parse(JSON.stringify(item)) }, ...(S.trash || [])].slice(0, 60); }
@@ -341,7 +386,7 @@ const trashLive = list => (Array.isArray(list) ? list : []).filter(t => t && t.i
 const trashToast = () => toast(`Delete ho gaya. More → Delete kiye hue me ${TRASH_DAYS} din tak rahega.`, 'ok');
 function normalize(d) {
   const f = fresh();
-  return { ...f, ...d, settings: { ...f.settings, ...((d && d.settings) || {}) }, workouts: (d && d.workouts) || [], runs: (d && d.runs) || [], custom: (d && d.custom) || [], routines: (d && d.routines) || f.routines, active: (d && d.active) || null, trash: trashLive(d && d.trash) };
+  return { ...f, ...d, settings: { ...f.settings, ...((d && d.settings) || {}) }, workouts: (d && d.workouts) || [], runs: (d && d.runs) || [], custom: (d && d.custom) || [], routines: (d && d.routines) || f.routines, active: (d && d.active) || null, trash: trashLive(d && d.trash), profile: cleanProfile(d && d.profile) };
 }
 function showApp(on) {
   $('auth').hidden = on; $('view').hidden = !on; $('tabs').hidden = !on; $('topRight').hidden = !on;
@@ -518,6 +563,9 @@ function toastKind(m) {
 function toast(msg, kind) { document.querySelectorAll('.toast').forEach(t => t.remove());
   const d = document.createElement('div'), k = kind || toastKind(msg); d.className = 'toast t-' + k; d.setAttribute('role', k === 'bad' ? 'alert' : 'status');
   d.innerHTML = `<span class="t-ic" aria-hidden="true">${k === 'ok' ? '✓' : k === 'bad' ? '!' : 'i'}</span><span>${esc(k === 'ok' ? String(msg).replace(/\s*✓\s*$/, '') : msg)}</span>`;
+  const sheet = [...document.querySelectorAll('.modal .sheet')].pop(), dock = [...document.querySelectorAll('.rv-dock, .start-row')].find(x => x.offsetParent);
+  if (sheet) { d.style.bottom = 'auto'; d.style.top = 'calc(12px + env(safe-area-inset-top))'; }
+  else if (dock) { const r = dock.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > innerHeight * .55) d.style.bottom = Math.round(innerHeight - r.top + 10) + 'px'; }
   document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
   setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 250); }, k === 'bad' ? 3200 : 2600); }
 /* Phone back button: every inner page sits on top of the Workout page in browser history,
@@ -560,6 +608,7 @@ addEventListener('popstate', e => {
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 $('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb]'); if (t && !t.closest('.srow.ghost')) { e.stopPropagation(); exInfo(exById(t.dataset.thumb)); } }, true);
+$('profBtn').addEventListener('click', () => { if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go('more', 'profile')); go('more', 'profile'); });
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go(b.dataset.tab));
   if (tab === 'workout' && sub === 'routine') { dropEmpty(); editSnap = null; keepSnap(); }
@@ -614,7 +663,8 @@ function render() {
   if (!S) return;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
-  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : vMore })[tab]();
+  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
+  profBtn();
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
 }
 
@@ -1249,6 +1299,15 @@ setInterval(() => { if (S && S.active && tab === 'workout') { const el = $('elap
 function finish() {
   const A = S.active, done = setsOf(A);
   if (!done) { ask('Koi set ✓ nahi hua. Phir bhi khatam karna hai? (Save nahi hoga)', () => { S.active = null; stopRest(); save(); go('workout'); }, true); return; }
+  const open = []; A.items.forEach((it, i) => { const js = it.sets.map((x, j) => x.done ? -1 : j).filter(j => j >= 0); if (js.length) open.push({ i, js }); });
+  if (open.length) {
+    view.querySelectorAll('.set-row.need').forEach(x => x.classList.remove('need'));
+    open.forEach(o => o.js.forEach(j => { const r = view.querySelector(`.set-sw[data-i="${o.i}"][data-s="${j}"] .set-row`); if (r) r.classList.add('need'); }));
+    modal(`<p class="h" style="margin:0 0 6px">Kuch sets adhoore hain</p><p class="small mute" style="margin:0 0 10px">Workout khatam karne se pehle har set ko bharke ✓ karo, ya jo set nahi kiya use left swipe karke hatao.</p>
+      <div class="fin-list">${open.map(o => `<div class="fin-row"><b>${esc(exById(A.items[o.i].ex).name)}</b><span>Set ${o.js.map(j => j + 1).join(', ')}</span></div>`).join('')}</div>
+      <button class="btn wide" data-a="show" type="button" style="margin-top:12px">Theek hai, dikhao</button>`, (e, close) => { if (!e.target.closest('[data-a=show]')) return; close();
+        setTimeout(() => { const r = view.querySelector('.set-row.need'); if (r) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); });
+    return; }
   for (let i = 0; i < A.items.length; i++) { const it = A.items[i], T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
     for (let j = 0; j < it.sets.length; j++) { const s = it.sets[j]; if (!s.done) continue;
       const f = hasW && !okVal(T, 'w', s.w) ? 'w' : !okVal(T, 'r', s.r) ? 'r' : null;
@@ -1323,7 +1382,7 @@ function vHistory() {
   html += ws.length ? ws.map(w => { const d = new Date(w.start), names = w.items.map(it => exById(it.ex).name), prs = (w.prs || []).length;
     return `<button class="hist-card" data-id="${w.id}" type="button">
       <span class="hc-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></span>
-      <span class="hc-main"><span class="hc-top"><b class="hc-name">${esc(w.name)}</b>${prs ? `<span class="chip pr">🏆 ${prs}</span>` : ''}</span>
+      <span class="hc-main"><span class="hc-top"><b class="hc-name">${esc(w.name)}</b>${prs ? `<span class="chip pr">🏆 ${prs}</span>` : ''}<span class="hc-time">${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span></span>
         <span class="hc-chips"><span>⏱ ${fmtDur((w.end - w.start) / 1000)}</span><span>${setsOf(w)} sets</span>${volOf(w) ? `<span>${kg(volOf(w))} kg</span>` : ''}</span>
         <span class="hc-ex">${names.map(esc).join(' · ') || 'Koi exercise nahi'}</span></span>
       <span class="hc-go" aria-hidden="true">›</span></button>`; }).join('')
@@ -1479,27 +1538,57 @@ function vRun() {
 }
 
 /* ---------- more ---------- */
-/* More → Delete kiye hue: restore or remove for good */
+/* More → Delete kiye hue: saved workouts and history in separate sections; tap for details, swipe left to remove for good */
+const trashLeft = t => Math.max(1, Math.ceil((t.at + TRASH_DAYS * 864e5 - Date.now()) / 864e5));
+function trashRestore(t) {
+  const it = JSON.parse(JSON.stringify(t.item));
+  if (t.kind === 'routine') { if (S.routines.some(r => r.id === it.id)) it.id = uid(); S.routines.unshift(it); }
+  else { if (S.workouts.some(w => w.id === it.id)) it.id = uid(); S.workouts.push(it); S.workouts.sort((a, b) => a.start - b.start); }
+  S.trash = S.trash.filter(x => x !== t); save(); toast(`"${it.name || 'Workout'}" wapas aa gaya ✓`);
+}
 function vTrash() {
   S.trash = trashLive(S.trash);
-  const left = t => Math.max(1, Math.ceil((t.at + TRASH_DAYS * 864e5 - Date.now()) / 864e5));
-  const row = t => { const it = t.item, isW = t.kind === 'workout';
-    const info = isW ? `${new Date(it.start).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ${setsOf(it)} sets` : `${(it.items || []).length} exercises`;
-    return `<div class="card tr-row"><div class="sp"><span class="tr-kind ${isW ? 'w' : 'r'}">${isW ? 'History' : 'Saved workout'}</span><b>${esc(it.name || 'Workout')}</b>
-      <span class="small mute">${info} · delete hua ${new Date(t.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${left(t)} din baaki</span></div>
-      <div class="tr-acts"><button class="btn sm" data-res="${t.id}" type="button">↺ Wapas lao</button><button class="icon-btn danger" data-kill="${t.id}" type="button" aria-label="${esc(it.name || 'Workout')} hamesha ke liye hatao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></div>`; };
-  view.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Delete kiye hue</p></div>
-    <p class="small mute" style="margin:-4px 0 12px">Yahan ${TRASH_DAYS} din tak rehte hain, phir apne aap hat jaate hain.</p>
-    ${S.trash.length ? S.trash.map(row).join('') + `<button class="btn red wide" data-a="killAll" type="button" style="margin-top:6px">Sab hamesha ke liye hatao</button>` : '<div class="empty-r">Abhi kuch delete nahi hua.</div>'}`;
-  view.onclick = e => { const b = e.target.closest('[data-a],[data-res],[data-kill]'); if (!b) return;
+  const R = S.trash.filter(t => t.kind === 'routine'), W = S.trash.filter(t => t.kind === 'workout');
+  const card = t => { const it = t.item, isW = t.kind === 'workout', d = isW ? new Date(it.start) : null, left = trashLeft(t);
+    const info = isW ? `${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · ${fmtDur((it.end - it.start) / 1000)} · ${setsOf(it)} sets` : `${(it.items || []).length} exercises · ${(it.items || []).reduce((a, x) => a + (+x.sets || 0), 0)} sets`;
+    const exs = (it.items || []).map(x => exById(x.ex).name).join(' · ');
+    return `<div class="swipe tr-sw" data-t="${t.id}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button>
+      <div class="card swipe-card tr-card" data-open="${t.id}" role="button" tabindex="0" aria-label="${esc(it.name || 'Workout')} dekho">
+        ${isW ? `<span class="hc-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-IN', { month: 'short' })}</span></span>` : `<span class="tr-ic" aria-hidden="true">📋</span>`}
+        <span class="sp tr-main"><b>${esc(it.name || 'Workout')}</b><span class="small mute">${info}</span><span class="tr-ex">${esc(exs) || 'Koi exercise nahi'}</span></span>
+        <span class="tr-side"><span class="tr-left ${left <= 3 ? 'warn' : ''}">${left} din</span><button class="tr-res" data-res="${t.id}" type="button" aria-label="${esc(it.name || 'Workout')} wapas lao">↺</button></span></div></div>`; };
+  const sec = (title, sub2, list, empty) => `<section class="tr-sec"><div class="tr-h"><h3>${title}</h3><span>${list.length}</span></div><p class="small mute" style="margin:-2px 0 8px">${sub2}</p>${list.length ? list.map(card).join('') : `<div class="tr-empty">${empty}</div>`}</section>`;
+  view.innerHTML = `<div class="row" style="align-items:center;margin-bottom:8px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Delete kiye hue</p></div>
+    <div class="tr-info">🗑 Yahan ${TRASH_DAYS} din tak rehte hain, phir apne aap hat jaate hain. Card par tap karke dekho, ↺ se wapas lao, left swipe karke hamesha ke liye hatao.</div>
+    ${sec('📋 Saved workouts', 'Workout page se delete kiye hue plans', R, 'Koi saved workout delete nahi hua.')}
+    ${sec('📅 History workouts', 'History se delete kiye hue workouts', W, 'History ka koi workout delete nahi hua.')}
+    ${S.trash.length ? `<button class="btn red wide" data-a="killAll" type="button" style="margin-top:8px">Sab hamesha ke liye hatao</button>` : ''}`;
+  const kill = t => ask(`"${t.item.name || 'Workout'}" hamesha ke liye hatana hai? Ye wapas nahi aayega.`, () => { S.trash = S.trash.filter(x => x !== t); save(); render(); toast('Hamesha ke liye hata diya ✓'); }, true);
+  view.querySelectorAll('.tr-sw').forEach(el => swipeable(el, () => { const t = S.trash.find(x => x.id === el.dataset.t); if (t && !document.querySelector('.modal')) kill(t); el.classList.remove('open'); el.querySelector('.swipe-card').style.transform = ''; }));
+  view.onclick = e => { const b = e.target.closest('[data-a],[data-res],[data-open]'); if (!b) return;
     if (b.dataset.a === 'back') return history.back();
     if (b.dataset.a === 'killAll') return ask(`Saare ${S.trash.length} hamesha ke liye hata dein? Ye wapas nahi aayenge.`, () => { S.trash = []; save(); render(); toast('Sab hata diya ✓'); }, true);
-    const t = S.trash.find(x => x.id === (b.dataset.res || b.dataset.kill)); if (!t) return;
-    if (b.dataset.kill) return ask(`"${t.item.name || 'Workout'}" hamesha ke liye hatana hai? Ye wapas nahi aayega.`, () => { S.trash = S.trash.filter(x => x !== t); save(); render(); toast('Hamesha ke liye hata diya ✓'); }, true);
-    const it = JSON.parse(JSON.stringify(t.item));
-    if (t.kind === 'routine') { if (S.routines.some(r => r.id === it.id)) it.id = uid(); S.routines.unshift(it); }
-    else { if (S.workouts.some(w => w.id === it.id)) it.id = uid(); S.workouts.push(it); S.workouts.sort((a, b) => a.start - b.start); }
-    S.trash = S.trash.filter(x => x !== t); save(); render(); toast(`"${it.name || 'Workout'}" wapas aa gaya ✓`); };
+    if (b.dataset.res) { const t = S.trash.find(x => x.id === b.dataset.res); if (t) { trashRestore(t); render(); } return; }
+    if (b.dataset.open) go('more', 't:' + b.dataset.open); };
+  view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tr-card')) { e.preventDefault(); go('more', 't:' + e.target.dataset.open); } };
+}
+/* one deleted item, shown like the Workout / History detail pages, with Wapas lao */
+function vTrashItem() {
+  const t = (S.trash || []).find(x => x.id === String(sub).slice(2)); if (!t) return go('more', 'trash');
+  const it = t.item, isW = t.kind === 'workout', d = isW ? new Date(it.start) : null;
+  view.innerHTML = `<button class="back-link" data-a="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Wapas</button>
+    <div class="tr-banner">🗑 Ye ${isW ? 'history workout' : 'saved workout'} delete hua hai · ${trashLeft(t)} din me hamesha ke liye hat jayega</div>
+    ${isW ? `<section class="det-hero"><p class="det-date">${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
+      <h2 class="det-name">${esc(it.name || 'Workout')}</h2><div class="det-stats"><div><b>${fmtDur((it.end - it.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(it)}</b><span>💪 Sets</span></div><div><b>${kg(volOf(it))}</b><span>🏋️ Volume kg</span></div></div></section>
+      <div class="det-list">${it.items.map(x => { const ex = exById(x.ex); return `<div class="card det-ex"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b>${esc(ex.name)}</b><br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)}</span></span></div>
+        <div class="det-sets">${x.sets.map((st, j) => `<div class="det-set"><span class="ds-n">${j + 1}</span><b>${fmtSet(ex, st)}</b></div>`).join('')}</div></div>`; }).join('')}</div>`
+    : `<div class="rv-head"><h2 class="rv-name">${esc(it.name || 'Bina naam ka workout')}</h2><p class="rc-meta">${it.items.length} exercises · ${it.items.reduce((a, x) => a + (+x.sets || 0), 0)} sets</p></div>
+      <ol class="rv-list">${it.items.map((x, k) => { const ex = exById(x.ex); return `<li class="card rv-row"><span class="rv-n">${k + 1}</span>${thumb(ex)}<span class="sp"><b>${esc(ex.name)}</b><br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${esc(ex.equip)}</span></span><b class="rv-sets">${x.sets}<small> sets</small></b></li>`; }).join('')}</ol>`}
+    <div style="height:90px" aria-hidden="true"></div>
+    <div class="rv-actions rv-dock"><button class="btn wide" data-a="restore" type="button">↺ Wapas lao</button></div>`;
+  view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'back') return history.back();
+    if (b.dataset.a === 'restore') { trashRestore(t); history.back(); } };
 }
 /* History → Edit: name, date, start time, duration and every set */
 let hDraft = null;
@@ -1567,7 +1656,19 @@ function vShareList() {
   view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); shareRoutine(S.routines.find(x => x.id === e.target.dataset.id)); } };
 }
 function vMore() {
-  view.innerHTML = `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
+  const isProf = sub === 'profile', P = S.profile;
+  view.innerHTML = isProf ? `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Profile</p></div>
+    <section class="prof-hero"><span class="ph-av">${esc(P ? initials(P.name) : '🙂')}</span><div class="sp"><b>${esc(P ? P.name : 'Naam nahi diya')}</b>
+      <span class="small mute">${P ? [P.age ? P.age + ' saal' : '', P.gender || ''].filter(Boolean).join(' · ') || '' : 'Profile adhoori hai'}</span><span class="small mute ph-mail">${esc(USER ? USER.email : '')}</span></div>
+      <button class="btn alt sm" data-a="pfEdit" type="button">${P ? 'Edit' : 'Bharo'}</button></section>
+    <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
+      <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
+      <div class="row"><button class="btn alt sp" data-a="logout" type="button">Logout</button><button class="btn red sp" data-a="delAcc" type="button">Account delete karo</button></div></div>
+    <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
+      <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
+    <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
+    <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
+      <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
         <input type="checkbox" id="restOn" role="switch" ${S.settings.restOn === false ? '' : 'checked'}><span class="sw" aria-hidden="true"></span></label>
       <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
@@ -1576,25 +1677,20 @@ function vMore() {
       <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>
     <div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 10px">Workout chal raha ho tab bhi apne saved workouts yahan se share kar sakte ho.</p>
       <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>
-    <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
-      <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
-      <div class="row"><button class="btn alt sp" data-a="logout" type="button">Logout</button><button class="btn red sp" data-a="delAcc" type="button">Account delete karo</button></div></div>
-    <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
-      <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
-    <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
-    <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
-      <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>`;
+`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
     if (b.dataset.a === 'shareList') return go('more', 'share');
     if (b.dataset.a === 'trash') return go('more', 'trash');
+    if (b.dataset.a === 'back') return history.back();
+    if (b.dataset.a === 'pfEdit') return profileSheet(false);
     if (b.dataset.rest) { S.settings.rest = +b.dataset.rest; save(); render(); }
     if (b.dataset.a === 'exp') { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `arc-log-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
     if (b.dataset.a === 'logout') ask('Logout karna hai? Data account me safe rahega.', () => window.cloudLogout && window.cloudLogout());
     if (b.dataset.a === 'delAcc') window.cloudDelete && window.cloudDelete();
     if (b.dataset.a === 'reset') ask('Saari history aur saved workouts hamesha ke liye mit jayenge. Pakka?', () => { S = fresh(); save(); render(); toast('Data mita diya'); }, true); };
-  $('restOn').onchange = e => { S.settings.restOn = e.target.checked; if (!e.target.checked) stopRest(); save(); render(); };
-  $('imp').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+  if ($('restOn')) $('restOn').onchange = e => { S.settings.restOn = e.target.checked; if (!e.target.checked) stopRest(); save(); render(); };
+  if ($('imp')) $('imp').onchange = async e => { const f = e.target.files[0]; if (!f) return;
     if (f.size > 20 * 1024 * 1024) { e.target.value = ''; return toast('File bahut badi hai, ye backup nahi lagta'); }
     try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.routines)) throw 0;
       d.workouts = d.workouts.filter(w => w && typeof w === 'object' && isFinite(w.start) && Array.isArray(w.items));
@@ -1611,7 +1707,7 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 /* fast start: show the last account's data from this phone while the cloud connects */
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
   const d = last && App.local(last.uid);
-  if (last && d) { USER = last; S = normalize(d); showApp(true); render(); setTimeout(pickResume, 400); } else showApp(false); })();
+  if (last && d) { USER = last; S = normalize(d); showApp(true); render(); setTimeout(pickResume, 400); setTimeout(profileCheck, 1200); } else showApp(false); })();
 addEventListener('cloud-ready', () => setTimeout(openShared, 500));
 /* sticky parts sit right under the top bar */
 (() => { const top = document.querySelector('.top'); if (!top) return; const tabs = $('tabs'), set = () => { document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px'); if (tabs && tabs.offsetHeight) document.documentElement.style.setProperty('--tabh', tabs.offsetHeight + 'px'); }; set(); try { const ro = new ResizeObserver(set); ro.observe(top); tabs && ro.observe(tabs); } catch (e) { addEventListener('resize', set); } })();

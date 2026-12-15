@@ -30,7 +30,7 @@ const App = window.App;
 /* ---------- sync ---------- */
 let uidNow = null, loaded = false, dirtyWhileLoading = false, timer = null, pending = 0, lastErr = '';
 let synced = { meta: null, w: new Map(), r: new Map() };
-const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null, trash: S.trash || [] });
+const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null, trash: S.trash || [], profile: S.profile || null });
 const clean = o => JSON.parse(JSON.stringify(o));
 
 window.cloudStatus = () => !navigator.onLine ? 'Offline ho: data phone me save hai, net aate hi account me chala jayega.'
@@ -93,7 +93,7 @@ async function load(user) {
     loaded = true; push(); return;
   }
   const m = meta.data(), workouts = ws.docs.map(d => d.data()).sort((a, b) => (a.start || 0) - (b.start || 0)), runs = rs.docs.map(d => d.data()).sort((a, b) => String(a.id).localeCompare(String(b.id)));
-  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, trash: m.trash || [], workouts, runs };
+  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, trash: m.trash || [], profile: m.profile || null, workouts, runs };
   synced.meta = metaOf({ ...App.fresh(), ...cloud, settings: { ...App.fresh().settings, ...(m.settings || {}) } });
   for (const w of workouts) synced.w.set(String(w.id), JSON.stringify(w));
   for (const r of runs) synced.r.set(String(r.id), JSON.stringify(r));
@@ -182,6 +182,7 @@ function setMode(m) {
   $('aGoogle').hidden = $('aOr').hidden = m === 'reset';
   $('aGoogle').querySelector('span').textContent = m === 'signup' ? 'Google se sign up karo' : 'Google se continue karo';
   $('aPwWrap').hidden = m === 'reset';
+  $('aProfile').hidden = m !== 'signup';
   $('aPw').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
   $('aPw').placeholder = m === 'signup' ? 'Password (6+ akshar)' : 'Password';
   $('aForgot').hidden = m !== 'login'; $('aBack').hidden = m !== 'reset';
@@ -216,6 +217,9 @@ $('authForm').onsubmit = async e => {
   if (mode !== 'reset' && !pw) { err.textContent = 'Password daalo.'; $('aPw').focus(); return; }
   if (mode === 'signup' && pw.length < 6) { err.textContent = 'Password kam se kam 6 akshar ka rakho.'; $('aPw').focus(); return; }
   if (mode === 'signup' && pw.length > 128) { err.textContent = 'Password 128 akshar se chhota rakho.'; $('aPw').focus(); return; }
+  if (mode === 'signup') { const pe = App.profileErr($('aName').value, $('aAge').value, $('aGender').value);
+    if (pe) { err.textContent = pe; ($('aName').value.trim().length < 2 || /naam/i.test(pe) ? $('aName') : /umar/i.test(pe) ? $('aAge') : $('aGender')).focus(); return; }
+    try { localStorage.setItem('arclog_pending_profile', JSON.stringify({ email, name: $('aName').value, age: $('aAge').value, gender: $('aGender').value })); } catch (x) { } }
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Ruko…';
   try {
     if (mode === 'login') await signInWithEmailAndPassword(auth, email, pw);

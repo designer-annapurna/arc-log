@@ -109,7 +109,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 </style>
 </head>
 <body>
-<header class="top"><h1>ARC <b>LOG</b></h1><span id="topRight"></span></header>
+<header class="top"><h1>ARC <b>LOG</b></h1><span id="topRight"></span><button id="profBtn" class="prof-btn" type="button" hidden></button></header>
 <main id="view" hidden></main>
 <section id="auth" class="auth" hidden aria-labelledby="aTitle">
   <div class="auth-glow" aria-hidden="true"></div>
@@ -132,6 +132,12 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
       <div class="fld">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg>
         <input id="aEmail" type="email" autocomplete="email" inputmode="email" placeholder="Email" aria-label="Email" required>
+      </div>
+      <div id="aProfile" hidden>
+        <div class="fld"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+          <input id="aName" type="text" autocomplete="name" maxlength="40" placeholder="Aapka naam" aria-label="Naam"></div>
+        <div class="a-two"><div class="fld"><input id="aAge" type="number" inputmode="numeric" min="10" max="100" step="1" placeholder="Umar (saal)" aria-label="Umar"></div>
+          <div class="fld"><select id="aGender" aria-label="Gender"><option value="">Gender</option><option>Male</option><option>Female</option><option>Other</option><option>Batana nahi</option></select></div></div>
       </div>
       <div class="fld" id="aPwWrap">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
@@ -535,11 +541,37 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .he-set{display:flex;align-items:center;gap:8px}.he-set .ds-n{flex:none;width:26px;text-align:center;font-weight:800;color:var(--mute)}.he-set .in{flex:1;min-width:0;text-align:center}
 .sm-ic{width:36px;height:36px;flex:none}
 .he-set input.bad{border-color:var(--bad)!important}
+.prof-btn{margin-left:auto;display:flex;align-items:center;gap:7px;background:var(--card2);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:4px 12px 4px 4px;max-width:46vw;font-weight:700;font-size:14px}
+.top #topRight:not(:empty)+.prof-btn{margin-left:10px}
+.pb-av,.ph-av{flex:none;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,var(--ok),#3fbf6a);color:#10140c;font-weight:900}
+.pb-av{width:30px;height:30px;font-size:13px}.pb-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof-hero{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#18201a,#15171c 70%);border:1px solid #2f3a2a;border-radius:20px;padding:16px;margin-bottom:12px}
+.ph-av{width:58px;height:58px;font-size:22px}.prof-hero .sp{display:flex;flex-direction:column;gap:3px;min-width:0}.prof-hero b{font-size:20px}.ph-mail{word-break:break-all}
+#aProfile .fld{margin-bottom:10px}.a-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#aProfile select{width:100%;min-height:52px;border-radius:14px;background:#0f1115;border:1px solid var(--line);color:inherit;font:inherit;font-size:16px;padding:0 12px;outline:none}#aProfile select:focus{border-color:var(--ok);box-shadow:0 0 0 3px rgba(142,241,74,.18)}#aProfile select option{color:#000}
+.a-two .fld input{padding-left:14px}
+.hc-time{margin-left:auto;flex:none;font-size:12.5px;font-weight:700;color:var(--mute);background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.set-row.need{box-shadow:inset 0 0 0 2px var(--bad);border-radius:10px;animation:needP 1.2s ease 2}
+@keyframes needP{50%{box-shadow:inset 0 0 0 2px var(--bad),0 0 14px rgba(255,90,100,.5)}}
+.fin-list{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.fin-row{display:flex;justify-content:space-between;gap:10px;background:#3a1519;border:1px solid #a33a44;border-radius:12px;padding:10px 12px}.fin-row span{color:#ffd6d9;font-weight:700;flex:none}
+.tr-info{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;color:#cfd3da;line-height:1.45;margin-bottom:14px}
+.tr-sec{margin-bottom:16px}.tr-h{display:flex;align-items:center;gap:8px;margin:0 2px 4px}.tr-h h3{margin:0;font-size:17px}.tr-h span{font-size:12px;font-weight:800;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--mute)}
+.tr-sw{margin-bottom:10px}
+.tr-card{display:flex;align-items:center;gap:12px;padding:12px;margin:0;cursor:pointer}
+.tr-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:22px;background:#1b2117;border:1px solid #2f3a2a}
+.tr-main{display:flex;flex-direction:column;gap:3px;min-width:0}.tr-main b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-ex{font-size:12.5px;color:#aeb4bf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.tr-left{font-size:11px;font-weight:800;color:var(--mute);background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:1px 8px}.tr-left.warn{color:#ffb3b8;border-color:#a33a44;background:#3a1519}
+.tr-res{width:38px;height:38px;border-radius:12px;border:1px solid #4f8a2a;background:#1b2117;color:var(--ok);font-size:19px;font-weight:900}
+.tr-empty{border:1px dashed var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--mute);font-size:13px}
+.tr-banner{background:#3a1519;border:1px solid #a33a44;color:#ffd6d9;border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;margin:6px 0 12px}
 </style>
 
-<script src="imgs.js?v=56"></script>
-<script src="howto.js?v=56"></script>
-<script src="app.js?v=56"></script>
-<script type="module" src="cloud.js?v=56"></script>
+<script src="imgs.js?v=57"></script>
+<script src="howto.js?v=57"></script>
+<script src="app.js?v=57"></script>
+<script type="module" src="cloud.js?v=57"></script>
 </body>
 </html>
