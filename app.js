@@ -430,7 +430,7 @@ function vStart() {
       <p class="hero-hi">${hello} 💪</p>
       <div class="hero-row"><div><b>${monthCount()}</b><span>📅 Is mahine workouts</span></div><div><b>${weekPRs()}</b><span>🏆 Is hafte naye PR</span></div></div>
       <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k < todayI ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : k < todayI ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
-      ${last ? `<div class="hero-last"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><span class="sp"><span class="hl-k">Pichhla workout</span><b>${esc(last.name)}</b></span><span class="hl-d">${fmtDate(last.start)}</span></div>` : '<div class="hero-last"><span class="sp hl-k">Aaj se shuru karte hain 💪</span></div>'}
+      ${last ? `<div class="hero-last" data-a="lastW" data-id="${last.id}" role="button" tabindex="0" aria-label="Pichhla workout kholo"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><span class="sp"><span class="hl-k">Pichhla workout</span><b>${esc(last.name)}</b></span><span class="hl-d">${fmtDate(last.start)}</span><span class="hl-go" aria-hidden="true">›</span></div>` : '<div class="hero-last"><span class="sp hl-k">Aaj se shuru karte hain 💪</span></div>'}
     </section>
     <div class="start-sticky">
       <div class="start-row"><button class="btn alt start-empty" data-a="empty" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="sb-t"><b>Abhi shuru karo</b><small>Bina plan, exercise jodte jao</small></span></button>
@@ -455,7 +455,8 @@ function vStart() {
     if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); }
     if (a === 'shareR') shareRoutine(S.routines.find(r => r.id === b.dataset.id));
     if (a === 'moreR') { expanded.has(b.dataset.id) ? expanded.delete(b.dataset.id) : expanded.add(b.dataset.id); render(); }
-    if (a === 'viewR') { viewing = b.dataset.id; go('workout', 'rview'); } };
+    if (a === 'viewR') { viewing = b.dataset.id; go('workout', 'rview'); }
+    if (a === 'lastW') go('history', b.dataset.id); };
   view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); viewing = e.target.dataset.id; go('workout', 'rview'); } };
   view.querySelectorAll('.swipe').forEach(el => swipeable(el));
 }
@@ -867,23 +868,43 @@ function finish() {
 /* ---------- history ---------- */
 function vHistory() {
   const ws = [...S.workouts].reverse();
-  view.innerHTML = ws.length ? `<p class="h">History · ${ws.length} workouts</p>` + ws.map(w => `<button class="list-item" data-id="${w.id}" type="button">
-      <span class="sp"><b>${esc(w.name)}</b><br><span class="small mute">${fmtDate(w.start)} · ${fmtDur((w.end - w.start) / 1000)} · ${kg(volOf(w))} kg · ${setsOf(w)} sets</span>
-      ${(w.prs || []).length ? `<br><span class="chip pr">🏆 ${w.prs.length} record</span>` : ''}</span><span class="mute">›</span></button>`).join('')
-    : `<div class="empty"><svg viewBox="0 0 120 80"><rect x="10" y="10" width="100" height="60" rx="10" fill="#15171c" stroke="#262931"/><path d="M28 40h64M44 30v20M76 30v20M36 34v12M84 34v12" stroke="#8ef14a" stroke-width="5" stroke-linecap="round"/></svg><p>Abhi koi workout nahi. Pehla workout Workout tab se shuru karo.</p></div>`;
+  if (!ws.length) { view.innerHTML = `<div class="empty"><svg viewBox="0 0 120 80"><rect x="10" y="10" width="100" height="60" rx="10" fill="#15171c" stroke="#262931"/><path d="M28 40h64M44 30v20M76 30v20M36 34v12M84 34v12" stroke="#8ef14a" stroke-width="5" stroke-linecap="round"/></svg><p>Abhi koi workout nahi. Pehla workout Workout tab se shuru karo.</p></div>`; view.onclick = null; return; }
+  const tot = { n: ws.length, sets: ws.reduce((a, w) => a + setsOf(w), 0), time: ws.reduce((a, w) => a + (w.end - w.start), 0) };
+  let html = `<h2 class="pg-title">History</h2>
+    <div class="hist-sum"><div><b>${tot.n}</b><span>Workouts</span></div><div><b>${tot.sets}</b><span>Sets</span></div><div><b>${Math.round(tot.time / 3600000)}<small>h</small></b><span>Gym time</span></div></div>`;
+  let month = '';
+  for (const w of ws) {
+    const d = new Date(w.start), m = d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    if (m !== month) { month = m; html += `<p class="hist-month">${m}</p>`; }
+    const names = w.items.map(it => exById(it.ex).name), prs = (w.prs || []).length;
+    html += `<button class="hist-card" data-id="${w.id}" type="button">
+      <span class="hc-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></span>
+      <span class="hc-main"><span class="hc-top"><b class="hc-name">${esc(w.name)}</b>${prs ? `<span class="chip pr">🏆 ${prs}</span>` : ''}</span>
+        <span class="hc-chips"><span>⏱ ${fmtDur((w.end - w.start) / 1000)}</span><span>${setsOf(w)} sets</span>${volOf(w) ? `<span>${kg(volOf(w))} kg</span>` : ''}</span>
+        <span class="hc-ex">${names.map(esc).join(' · ') || 'Koi exercise nahi'}</span></span>
+      <span class="hc-go" aria-hidden="true">›</span></button>`;
+  }
+  view.innerHTML = html;
   view.onclick = e => { const b = e.target.closest('[data-id]'); if (b) go('history', b.dataset.id); };
 }
 function vDetail() {
   const w = S.workouts.find(x => x.id === sub); if (!w) return go('history');
-  view.innerHTML = `<button class="btn alt sm" data-a="back" type="button">‹ History</button>
-    <h2 style="margin:12px 0 4px">${esc(w.name)}</h2><p class="mute small" style="margin:0 0 12px">${new Date(w.start).toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short' })}</p>
-    <div class="stat"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>Time</span></div><div><b>${kg(volOf(w))}</b><span>Volume (kg)</span></div><div><b>${setsOf(w)}</b><span>Sets</span></div></div>
-    ${(w.prs || []).length ? `<div class="card" style="margin-top:12px"><b>🏆 Records</b>${w.prs.map(p => `<p style="margin:4px 0" class="small">${esc(p)}</p>`).join('')}</div>` : ''}
-    ${w.items.map(it => `<div class="card" style="margin-top:12px"><b>${esc(exById(it.ex).name)}</b>${it.sets.map((s, j) => `<div class="row small" style="margin-top:6px"><span class="mute" style="width:46px">Set ${j + 1}</span><b>${fmtSet(exById(it.ex), s)}</b></div>`).join('')}</div>`).join('')}
-    <div class="row" style="margin-top:12px"><button class="btn alt sp" data-a="again" type="button">Ye workout dobara karo</button><button class="btn red sp" data-a="del" type="button">Delete</button></div>`;
+  const d = new Date(w.start);
+  view.innerHTML = `<button class="back-link" data-a="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Wapas</button>
+    <section class="det-hero">
+      <p class="det-date">${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
+      <h2 class="det-name">${esc(w.name)}</h2>
+      <div class="det-stats"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(w)}</b><span>💪 Sets</span></div><div><b>${kg(volOf(w))}</b><span>🏋️ Volume kg</span></div></div>
+    </section>
+    ${(w.prs || []).length ? `<div class="det-prs"><b>🏆 Naye record</b>${w.prs.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+    <div class="det-list">${w.items.map(it => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
+      const key = s => T.k === 'wr' || T.k === 'wd' ? (s.w || 0) * 1000 + (s.r || 0) : (s.r || 0), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
+      return `<div class="card det-ex"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b>${esc(ex.name)}</b><br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
+        <div class="det-sets">${it.sets.map((s, j) => `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n">${j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${s === best && done.length > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`).join('')}</div></div>`; }).join('')}</div>
+    <div class="rv-actions rv-dock"><button class="btn wide" data-a="again" type="button">↻ Ye workout dobara karo</button><button class="icon-btn danger" data-a="del" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
-    if (b.dataset.a === 'back') go('history');
-    if (b.dataset.a === 'del') ask('Ye workout delete karna hai?', () => { S.workouts = S.workouts.filter(x => x !== w); save(); go('history'); }, true);
+    if (b.dataset.a === 'back') history.back();
+    if (b.dataset.a === 'del') ask('Ye workout history se delete karna hai?', () => { S.workouts = S.workouts.filter(x => x !== w); save(); go('history'); }, true);
     if (b.dataset.a === 'again') { if (S.active) return toast('Pehle chal raha workout khatam karo'); startWorkout({ name: w.name, items: w.items.map(it => ({ ex: it.ex, sets: it.sets.length })) }); go('workout'); } };
 }
 
