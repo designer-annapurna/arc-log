@@ -339,12 +339,12 @@ body:has(.modal){overflow:hidden}
 .hero-last:active{border-color:var(--ok)}
 .hl-go{flex:none;color:var(--mute);font-size:22px;line-height:1;margin-left:-2px}
 .pg-title{font-size:32px;margin:4px 0 12px}
-.hist-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
-.hist-sum div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 8px;text-align:center}
-.hist-sum b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:28px;line-height:1.1}
-.hist-sum b small{font-size:15px;color:var(--mute)}
-.hist-sum span{font-size:12px;color:var(--mute)}
-.hist-month{margin:20px 2px 8px;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--mute)}
+.hist-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:4px}
+.hist-sum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px;text-align:center;display:flex;align-items:baseline;justify-content:center;gap:5px}
+.hist-sum b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:17px;line-height:1.2}
+.hist-sum b small{font-size:11px;color:var(--mute)}
+.hist-sum span{font-size:11px;color:var(--mute)}
+.hist-month{margin:14px 2px 8px;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--mute)}
 .hist-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}
 .hist-card:active{border-color:var(--ok)}
 .hc-date{flex:none;width:52px;height:56px;border-radius:14px;background:rgba(142,241,74,.1);border:1px solid rgba(142,241,74,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
@@ -380,31 +380,32 @@ body:has(.modal){overflow:hidden}
 .ds-tag{margin-left:auto;font-size:11px;font-weight:800;color:var(--ok);text-transform:uppercase;letter-spacing:.5px}
 .icon-btn.danger{color:var(--bad)}
 .rv-dock .icon-btn{width:50px;height:50px;margin:0}
-.mon-nav{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
-.mon-title{flex:1;text-align:center;font-size:26px;margin:0}
-.mon-nav .icon-btn{margin:0;width:44px;height:44px}
+.mon-nav{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.mon-title{flex:1;text-align:center;font-size:22px;margin:0}
+.mon-nav .icon-btn{margin:0;width:40px;height:40px}
 .icon-btn[disabled]{opacity:.3}
-.cal-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:10px}
-.cal-head,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.cal-head span{text-align:center;font-size:12px;font-weight:700;color:var(--mute);padding-bottom:6px}
-.cal-d{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--mute);background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.cal-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.cal-head,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:330px;margin:0 auto}
+.cal-grid{grid-auto-rows:24px;align-items:stretch}
+.cal-head span{text-align:center;font-size:10.5px;font-weight:700;color:var(--mute);padding-bottom:3px}
+.cal-d{height:24px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--mute);background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .cal-d.empty{background:none;border:0}
 .cal-d.on{background:var(--ok);border-color:var(--ok);color:#0b0d08}
 .cal-d.skip{background:rgba(255,90,100,.16);border-color:rgba(255,90,100,.55);color:#ff7d86}
 .cal-d.future{opacity:.4}
 .cal-d.today{border-color:var(--ok);color:var(--ink)}
 .cal-d.today.on{color:#0b0d08}
-.cal-legend{display:flex;align-items:center;gap:14px;margin-top:12px;font-size:12px;color:var(--mute)}
+.cal-legend{display:flex;align-items:center;gap:12px;margin:8px auto 0;max-width:330px;font-size:11px;color:var(--mute)}
 .cal-legend span{display:flex;align-items:center;gap:6px}
-.lg{width:12px;height:12px;border-radius:4px;display:inline-block}
+.lg{width:10px;height:10px;border-radius:3px;display:inline-block}
 .lg.on{background:var(--ok)}.lg.skip{background:rgba(255,90,100,.5)}
 .cal-rate{margin-left:auto;font-weight:700;color:var(--ink)}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=32"></script>
-<script src="howto.js?v=32"></script>
-<script src="app.js?v=32"></script>
-<script type="module" src="cloud.js?v=32"></script>
+<script src="imgs.js?v=33"></script>
+<script src="howto.js?v=33"></script>
+<script src="app.js?v=33"></script>
+<script type="module" src="cloud.js?v=33"></script>
 </body>
 </html>
