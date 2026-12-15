@@ -539,9 +539,14 @@ addEventListener('pointerdown', () => { try { const st = history.state || ROOT; 
 addEventListener('popstate', e => {
   if (ignorePop > 0) { ignorePop--; return; }
   const open = document.querySelectorAll('.modal');
-  if (open.length) { open[open.length - 1].remove(); if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
+  if (open.length) { const top = open[open.length - 1]; top.remove();
+    /* the leave-warning has no history entry of its own: back only hides it and steps forward again to the editor */
+    if (top.classList.contains('nohist')) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { } return; }
+    if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
   if (tab === 'workout' && sub === 'routine' && (e.state || ROOT).s !== 'routine' && editDirty() && !dropEmptyOk()) {
-    history.pushState({ t: 'workout', s: 'routine', d: ((e.state || ROOT).d || 0) + 1 }, ''); askLeave(() => history.back()); return; }
+    /* step forward again to the editor's own entry (made by a tap, so the phone's back button respects it) and ask there */
+    ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
+    askLeave(() => history.back(), true); return; }
   const stayEd = (e.state || ROOT).s === 'routine';
   if (tab === 'workout' && sub === 'routine' && !stayEd && dropEmpty()) { editSnap = null; keepSnap(); history.replaceState(ROOT, ''); tab = 'workout'; sub = null; render(); window.scrollTo(0, 0); guard(); return; }
   if (tab === 'workout' && sub === 'routine' && !stayEd && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
@@ -556,13 +561,13 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
   go(b.dataset.tab); });
 setTimeout(guard, 0);
 
-function modal(html, onClick) {
+function modal(html, onClick, noHist) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
   m.addEventListener('click', e => { if (e.target === m) close(); else onClick && onClick(e, close, m); });
   const close = () => { if (!m.isConnected) return; sheetOut(m); m.remove(); clearTimeout(modalBackT);
     modalBackT = setTimeout(() => { if (!document.querySelector('.modal') && history.state && history.state.m) { histBack(1); } }, 0); };
   clearTimeout(modalBackT);
-  if (!(history.state && history.state.m)) history.pushState({ ...(history.state || ROOT), m: 1 }, '');
+  if (!noHist && !(history.state && history.state.m)) history.pushState({ ...(history.state || ROOT), m: 1 }, '');
   document.body.appendChild(m); sheetIn(m, close); return { m, close };
 }
 /* bottom sheets slide up, can be dragged down to close, and slide away when closed */
@@ -611,6 +616,16 @@ function render() {
 /* ---------- start screen ---------- */
 const expanded = new Set(); let viewing = null;
 const DEL = '<button class="swipe-del" data-a="delR" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button>';
+/* search saved workouts by name (same forgiving matching as exercises: "pushday" finds "Push day") */
+let rQuery = '';
+const rMatch = (r, q) => { const w = String(q || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); if (!w.length) return true;
+  const n = squash(r.name || ''), ex = squash(r.items.map(it => exById(it.ex).name).join(' ')); const full = squash(q);
+  return n.includes(full) || w.every(x => n.includes(x)) || (full.length >= 3 && ex.includes(full)); };
+const rSearchBox = () => `<div class="r-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="in" id="rQ" type="search" placeholder="Workout ka naam search karo…" autocomplete="off" maxlength="40" value="${esc(rQuery)}" aria-label="Saved workout search"></div>`;
+function rListHtml(card) { const list = S.routines.filter(r => rMatch(r, rQuery));
+  return list.length ? list.map(card).join('') : `<div class="empty-r">"${esc(rQuery)}" naam ka koi workout nahi mila.</div>`; }
+function hookRSearch(card, after) { const q = $('rQ'); if (!q) return;
+  q.oninput = () => { rQuery = q.value.slice(0, 40); $('rcList').innerHTML = rListHtml(card); after && after(); }; }
 /* one saved-workout card (Workout page, and the share list in More without the start button) */
 function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
       const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
@@ -642,9 +657,11 @@ function vStart() {
         <button class="btn start-new" data-a="newR" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="sb-t"><b>Plan banao</b><small>Save karo, baar-baar use karo</small></span></button></div>
     </div>
     <div class="sec-h"><h2>Mere workouts</h2></div>
+    ${S.routines.length > 1 ? rSearchBox() : ''}
     ${S.routines.length ? '<p class="small mute sticky-hint">Delete karne ke liye card ko left swipe karo.</p>' : ''}
     ${S.routines.length ? '' : '<div class="empty-r">Abhi koi saved workout nahi. "Plan banao" se apna pehla workout banao.</div>'}
-    ${S.routines.map(r => rCard(r)).join('')}`;
+    <div id="rcList">${rListHtml(r => rCard(r))}</div>`;
+  hookRSearch(r => rCard(r), () => view.querySelectorAll('#rcList .swipe').forEach(el => swipeable(el)));
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
@@ -885,15 +902,17 @@ function keepSnap() { try { editSnap ? sessionStorage.setItem('arc_snap', JSON.s
 function editDirty() { const r = S.routines.find(x => x.id === editing); return !!(editSnap && r && editSnap.id === r.id && editSnap.json !== JSON.stringify(r)); }
 /* a brand-new plan left completely empty is just dropped, no question */
 function dropEmptyOk() { const r = S.routines.find(x => x.id === editing); return !!(r && !(r.name || '').trim() && !r.items.length); }
-function askLeave(then) {
-  modal(`<p class="h">Changes save karne hain?</p><p class="small mute" style="margin-top:-4px">Is workout me aapne kuch badla hai.</p>
+function askLeave(then, noHist) {
+  if (document.querySelector('.modal.leave')) return;
+  const { m: lm } = modal(`<p class="h">Changes save karne hain?</p><p class="small mute" style="margin-top:-4px">Is workout me aapne kuch badla hai.</p>
     <button class="btn wide" data-a="save" type="button" style="margin-top:10px">Haan, save karo</button>
     <button class="btn red wide" data-a="drop" type="button" style="margin-top:8px">Nahi, changes hatao</button>
     <button class="btn alt wide" data-a="stay" type="button" style="margin-top:8px">Edit karte raho</button>`, (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close();
       if (a.dataset.a === 'save') { if (!nameOk()) return; editSnap = null; keepSnap(); setTimeout(then, 80); }
       if (a.dataset.a === 'drop') { const k = S.routines.findIndex(x => x.id === editSnap.id);
         if (k >= 0) { if (editSnap.isNew) { S.routines.splice(k, 1); editing = null; } else S.routines[k] = JSON.parse(editSnap.json); }
-        editSnap = null; keepSnap(); keepSel(); save(); setTimeout(then, 80); toast('Changes hata diye'); } });
+        editSnap = null; keepSnap(); keepSel(); save(); setTimeout(then, 80); toast('Changes hata diye'); } }, noHist);
+  lm.classList.add('leave'); if (noHist) lm.classList.add('nohist');
 }
 /* plan with no name and no exercises: throw it away instead of saving */
 function dropEmpty() {
@@ -1243,10 +1262,34 @@ function finish() {
 
 /* ---------- history ---------- */
 let histMonth = null;   /* first day of the month shown in History */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* jump straight to any month: only years from the first workout to now, never a future month */
+function pickMonth(minY, cur) {
+  const maxY = cur.getFullYear(); let y = Math.min(Math.max(histMonth.getFullYear(), minY), maxY);
+  const has = new Set(S.workouts.map(w => { const d = new Date(w.start); return d.getFullYear() * 12 + d.getMonth(); }));
+  const grid = () => MON.map((n, i) => { const future = y * 12 + i > maxY * 12 + cur.getMonth(), on = y === histMonth.getFullYear() && i === histMonth.getMonth();
+    return `<button type="button" class="mp-m ${on ? 'on' : ''} ${has.has(y * 12 + i) ? 'has' : ''}" data-mi="${i}" ${future ? 'disabled' : ''}>${n}</button>`; }).join('');
+  const { m, close } = modal(`<p class="h" style="margin:0 0 10px">Mahina chuno</p>
+    <div class="mp-y"><button class="icon-btn" data-y="-1" type="button" aria-label="Pichhla saal" ${y <= minY ? 'disabled' : ''}>‹</button>
+      <select class="in" id="mpY" aria-label="Saal">${Array.from({ length: maxY - minY + 1 }, (_, k) => maxY - k).map(v => `<option value="${v}" ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <button class="icon-btn" data-y="1" type="button" aria-label="Agla saal" ${y >= maxY ? 'disabled' : ''}>›</button></div>
+    <div class="mp-grid" id="mpG">${grid()}</div><p class="small mute" style="margin:10px 0 0">Hare dot wale mahino me workouts hain.</p>`,
+    (e, close) => { const yb = e.target.closest('[data-y]'), mb = e.target.closest('[data-mi]');
+      if (yb && !yb.disabled) setY(y + +yb.dataset.y);
+      if (mb && !mb.disabled) { const mi = Math.round(+mb.dataset.mi); if (!(mi >= 0 && mi <= 11)) return;
+        const d = new Date(y, mi, 1); if (d > cur) return; histMonth = d; try { sessionStorage.setItem('arc_hm', d.getTime()); } catch (x) { } close(); render(); } });
+  const setY = v => { v = Math.round(+v); if (!isFinite(v)) return; y = Math.min(Math.max(v, minY), maxY);
+    m.querySelector('#mpY').value = y; m.querySelector('#mpG').innerHTML = grid();
+    m.querySelector('[data-y="-1"]').disabled = y <= minY; m.querySelector('[data-y="1"]').disabled = y >= maxY; };
+  m.querySelector('#mpY').onchange = e => setY(e.target.value);
+}
 function vHistory() {
   const now = new Date(), cur = new Date(now.getFullYear(), now.getMonth(), 1);
-  if (!histMonth) { try { const k = +sessionStorage.getItem('arc_hm'); histMonth = k ? new Date(k) : cur; } catch (e) { histMonth = cur; } }
+  if (!histMonth) { try { const k = +sessionStorage.getItem('arc_hm'); histMonth = k && isFinite(k) ? new Date(k) : cur; } catch (e) { histMonth = cur; } }
+  if (!(histMonth instanceof Date) || isNaN(histMonth)) histMonth = cur;
+  histMonth = new Date(histMonth.getFullYear(), histMonth.getMonth(), 1);
   if (histMonth > cur) histMonth = cur;
+  const minY = Math.min(cur.getFullYear(), ...S.workouts.map(w => new Date(w.start).getFullYear()).filter(y => y >= 2000)); if (histMonth.getFullYear() < minY) histMonth = new Date(minY, 0, 1);
   const y = histMonth.getFullYear(), mo = histMonth.getMonth(), from = histMonth.getTime(), to = new Date(y, mo + 1, 1).getTime();
   const ws = S.workouts.filter(w => w.start >= from && w.start < to).sort((a, b) => b.start - a.start);
   const daysIn = new Date(y, mo + 1, 0).getDate(), lead = (new Date(y, mo, 1).getDay() + 6) % 7;
@@ -1263,7 +1306,7 @@ function vHistory() {
   const sets = ws.reduce((a, w) => a + setsOf(w), 0), time = ws.reduce((a, w) => a + (w.end - w.start), 0), atCur = histMonth.getTime() === cur.getTime();
   const pastDays = Math.max(0, Math.min(daysIn, Math.floor((Math.min(to, today + 86400000) - Math.max(from, firstDay)) / 86400000)));
   let html = `<div class="mon-nav"><button class="icon-btn" data-a="prevM" type="button" aria-label="Pichhla mahina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2 class="mon-title">${histMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h2>
+      <button class="mon-title mon-pick" data-a="pickM" type="button" aria-label="Mahina aur saal chuno">${histMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })} <span aria-hidden="true">▾</span></button>
       <button class="icon-btn" data-a="nextM" type="button" aria-label="Agla mahina" ${atCur ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <section class="cal-card">
       <div class="cal-head">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
@@ -1282,6 +1325,7 @@ function vHistory() {
     : `<div class="empty-r">Is mahine koi workout nahi hua.</div>`;
   view.innerHTML = html;
   view.onclick = e => { const a = e.target.closest('[data-a]');
+    if (a && a.dataset.a === 'pickM') return pickMonth(minY, cur);
     if (a && (a.dataset.a === 'prevM' || a.dataset.a === 'nextM')) { histMonth = new Date(y, mo + (a.dataset.a === 'prevM' ? -1 : 1), 1); try { sessionStorage.setItem('arc_hm', histMonth.getTime()); } catch (x) { } render(); return; }
     const b = e.target.closest('[data-id]'); if (b) go('history', b.dataset.id); };
 }
@@ -1432,7 +1476,8 @@ function vRun() {
 /* More → Workouts share karo: saved workouts listed like the Workout page, tap one to share it */
 function vShareList() {
   view.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Workouts share karo</p></div>
-    ${S.routines.length ? `<p class="small mute" style="margin:-4px 0 10px">Jo workout share karna hai us par tap karo.</p>${S.routines.map(r => rCard(r, { start: false, swipe: false })).join('')}` : '<div class="empty-r">Abhi koi saved workout nahi hai. Workout page par "Plan banao" se banao.</div>'}`;
+    ${S.routines.length ? `${S.routines.length > 1 ? rSearchBox() : ''}<p class="small mute" style="margin:-4px 0 10px">Jo workout share karna hai us par tap karo.</p><div id="rcList">${rListHtml(r => rCard(r, { start: false, swipe: false }))}</div>` : '<div class="empty-r">Abhi koi saved workout nahi hai. Workout page par "Plan banao" se banao.</div>'}`;
+  hookRSearch(r => rCard(r, { start: false, swipe: false }));
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, r = S.routines.find(x => x.id === b.dataset.id);
     if (a === 'back') return history.back();
     if (a === 'moreR') { expanded.has(b.dataset.id) ? expanded.delete(b.dataset.id) : expanded.add(b.dataset.id); return render(); }

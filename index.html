@@ -359,7 +359,7 @@ body:has(.modal){overflow:hidden}
 .hist-sum{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:4px}
 .hist-sum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px;text-align:center;display:flex;align-items:baseline;justify-content:center;gap:5px}
 .hist-sum b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:17px;line-height:1.2}
-.hist-sum b small{font-size:11px;color:var(--mute)}
+.hist-sum b small{font-family:inherit;font-size:13px;color:inherit;margin-left:1px}
 .hist-sum span{font-size:11px;color:var(--mute)}
 .hist-month{margin:14px 2px 8px;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--mute)}
 .hist-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}
@@ -517,11 +517,19 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .ms-row .sp{display:flex;flex-direction:column;gap:2px;min-width:0}.ms-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ms-ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--ok);background:#1b2117}.ms-ic svg{width:18px;height:18px}
 .rc-wrap{margin-bottom:12px}
+.r-search{position:relative;margin:0 0 10px}.r-search svg{position:absolute;left:12px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--mute);pointer-events:none}.r-search .in{padding-left:38px}
+.mon-pick{font-family:Anton,Impact,sans-serif;font-weight:400;justify-content:center;background:none;border:0;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:10px}.mon-pick span{font-size:14px;color:var(--ok)}.mon-pick:active{background:var(--card2)}
+.mp-y{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center;margin-bottom:12px}.mp-y .icon-btn{font-size:22px;font-weight:800}
+.mp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mp-m{position:relative;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-weight:700}
+.mp-m.on{background:var(--ok);color:#10140c;border-color:var(--ok)}
+.mp-m.has::after{content:"";position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--ok)}.mp-m.on.has::after{background:#10140c}
+.mp-m:disabled{opacity:.3}
 </style>
 
-<script src="imgs.js?v=54"></script>
-<script src="howto.js?v=54"></script>
-<script src="app.js?v=54"></script>
-<script type="module" src="cloud.js?v=54"></script>
+<script src="imgs.js?v=55"></script>
+<script src="howto.js?v=55"></script>
+<script src="app.js?v=55"></script>
+<script type="module" src="cloud.js?v=55"></script>
 </body>
 </html>
