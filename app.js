@@ -369,7 +369,7 @@ function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(
 /* an extra history entry always sits on top of the Workout page, so the phone's back button never closes the app */
 function guard() { try { const st = history.state || ROOT; if (!st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
 function go(t, s = null) {
-  tab = t; sub = s; render(); window.scrollTo(0, 0); setTimeout(guard, 0);
+  keepSel(); tab = t; sub = s; render(); window.scrollTo(0, 0); setTimeout(guard, 0);
 /* browsers may skip history entries that were added without a tap (on load, or right after back),
    so every tap on the Workout page leaves one fresh guard entry in place */
 addEventListener('pointerdown', () => { try { const st = history.state || ROOT; if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });
@@ -446,7 +446,7 @@ function vStart() {
           <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Workout')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
         ${ex.length ? (open ? `<ol class="rc-full">${r.items.map(it => `<li><span>${esc(exById(it.ex).name)}</span><b>${it.sets}×</b></li>`).join('')}</ol>`
           : `<p class="rc-list">${ex.map(e => esc(e.name)).join(' · ')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
-        <div class="rc-foot">${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Banaya: ${madeOn(r)}</span>` : ''}</div>
+        <div class="rc-foot">${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
         <button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button></div></div>`; }).join('')}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
@@ -608,7 +608,7 @@ function vRoutineView() {
   const r = S.routines.find(x => x.id === viewing); if (!r) return go('workout');
   const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
   view.innerHTML = `<div class="rv-head"><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>
-      <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Banaya: ${madeOn(r)}` : ''}</p>
+      <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Date created: ${madeOn(r)}` : ''}</p>
       <div class="rv-actions rv-dock"><button class="btn wide" data-a="start" type="button">▶ Workout shuru karo</button>
         <button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div></div>
     ${r.items.length ? `<ol class="rv-list">${r.items.map((it, k) => { const e = exById(it.ex), p = lastSets(it.ex);
@@ -622,6 +622,9 @@ function vRoutineView() {
 
 /* ---------- routine editor ---------- */
 let editing = null;
+/* remember which saved workout is open, so a page refresh lands on the same page */
+function keepSel() { try { sessionStorage.setItem('arc_sel', JSON.stringify({ viewing, editing })); } catch (e) { } }
+try { const k = JSON.parse(sessionStorage.getItem('arc_sel') || 'null'); if (k) { viewing = k.viewing || null; editing = k.editing || null; } } catch (e) { }
 function vRoutineEdit() {
   const r = S.routines.find(x => x.id === editing); if (!r) return go('workout');
   view.innerHTML = `<label class="l" for="rName">Workout ka naam</label><input class="in" id="rName" value="${esc(r.name)}" maxlength="40" placeholder="Jaise: Push day, Leg day" autocomplete="off" aria-describedby="rNameErr">
