@@ -404,9 +404,10 @@ const allEx = () => [...LIB, ...S.custom];
 
 /* last finished sets for an exercise */
 function lastSets(exId, beforeTs = Infinity) {
-  for (let i = S.workouts.length - 1; i >= 0; i--) { const w = S.workouts[i]; if (w.start >= beforeTs) continue;
-    const it = w.items.find(x => x.ex === exId); if (it && it.sets.some(s => s.done)) return it.sets.filter(s => s.done); }
-  return null;
+  let best = null, bt = -Infinity;
+  for (const w of S.workouts) { if (w.start >= beforeTs || w.start <= bt) continue;
+    const it = w.items.find(x => x.ex === exId); if (it && it.sets.some(s => s.done)) { best = it.sets.filter(s => s.done); bt = w.start; } }
+  return best;
 }
 function bests(exId, beforeTs = Infinity) {
   let w = 0, e = 0, v = 0;
@@ -1039,6 +1040,8 @@ function vActive() {
   drawRest();
 }
 /* heaviest set ever logged for an exercise (weight first, then reps; time/distance/reps types by value) */
+/* last time's sets lined up from the end: fewer sets today still show the last (heaviest) ones */
+function prevAt(prev, n, j) { if (!prev || !prev.length) return null; return prev[j + Math.max(0, prev.length - n)] || null; }
 function prSet(ex) {
   const T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd'; let best = null;
   for (const w of S.workouts) for (const it of w.items) if (it.ex === ex.id) for (const st of it.sets) { if (!st.done) continue;
@@ -1051,18 +1054,17 @@ function exCard(it, i) {
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
     <button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${UI().ss && (S.active.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
-    <div class="prev ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</div>
     <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="set-h">${[['set', 'Set'], ['prev', 'Pichhla'], ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
-    ${it.sets.map((s, j) => { const p = prev && prev[j];
+    ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
       <div class="n">${j + 1}</div><div class="pv">${p ? fmtSet(ex, p) : '–'}</div>
       ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.25" min="0.5" max="500" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
       <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}"></div>
       <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div></div>`; }).join('')}
-    </div><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button" style="margin-top:8px">+ Set</button></div></div>`;
+    </div><div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button><span class="ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</span></div></div></div>`;
 }
 function toggleSet(i, si) {
-  const it = S.active.items[i], s = it.sets[si], p = (lastSets(it.ex) || [])[si];
+  const it = S.active.items[i], s = it.sets[si], p = prevAt(lastSets(it.ex), it.sets.length, si);
   const T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
   const mark = f => { const el = view.querySelector(`input[data-f="${f}"][data-i="${i}"][data-s="${si}"]`); if (el) { el.classList.add('bad'); el.focus(); } };
   if (!s.done) { if (s.w == null && p && hasW) s.w = p.w; if (s.r == null && p) s.r = p.r; if (!hasW) s.w = null;
