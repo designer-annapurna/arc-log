@@ -1038,13 +1038,20 @@ function vActive() {
   sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); normGroups(A.items); save(); render(); }, '.ex-wrap');
   drawRest();
 }
+/* heaviest set ever logged for an exercise (weight first, then reps; time/distance/reps types by value) */
+function prSet(ex) {
+  const T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd'; let best = null;
+  for (const w of S.workouts) for (const it of w.items) if (it.ex === ex.id) for (const st of it.sets) { if (!st.done) continue;
+    if (!best || (hasW ? (st.w || 0) > (best.w || 0) || ((st.w || 0) === (best.w || 0) && (st.r || 0) > (best.r || 0)) : (st.r || 0) > (best.r || 0))) best = st; }
+  return best && (hasW ? best.w > 0 : best.r > 0) ? best : null;
+}
 function exCard(it, i) {
   const ex = exById(it.ex), prev = lastSets(it.ex), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
   const inf = SIA[i];
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
     <button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${UI().ss && (S.active.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
-    ${prev ? '' : '<div class="prev">Pehli baar</div>'}
+    <div class="prev ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</div>
     <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="set-h">${[['set', 'Set'], ['prev', 'Pichhla'], ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
