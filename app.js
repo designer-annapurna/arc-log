@@ -428,7 +428,7 @@ function vStart() {
   view.innerHTML = `
     <section class="hero">
       <p class="hero-hi">${hello} 💪</p>
-      <div class="hero-row"><div><b>${wk.n}</b><span>Is hafte workouts</span></div><div><b>${kg(wk.vol / 1000)}<small> t</small></b><span>Is hafte volume</span></div></div>
+      <div class="hero-row"><div><b>${monthCount()}</b><span>📅 Is mahine workouts</span></div><div><b>${weekPRs()}</b><span>🏆 Is hafte naye PR</span></div></div>
       <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k < todayI ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : k < todayI ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
       ${last ? `<div class="hero-last"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><span class="sp"><span class="hl-k">Pichhla workout</span><b>${esc(last.name)}</b></span><span class="hl-d">${fmtDate(last.start)}</span></div>` : '<div class="hero-last"><span class="sp hl-k">Aaj se shuru karte hain 💪</span></div>'}
     </section>
@@ -490,6 +490,20 @@ function swipeable(el, onDel = () => delRoutine(el.dataset.id)) {
   /* a swipe should not also count as a tap on the buttons */
   card.addEventListener('click', e => { if (horiz && Math.abs(dx) > 8) { e.stopPropagation(); e.preventDefault(); horiz = false; return; }
     if (el.classList.contains('open')) { e.stopPropagation(); set(0, true); } }, true);
+}
+/* workouts done this calendar month */
+function monthCount() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(1); return S.workouts.filter(w => w.start >= m.getTime()).length; }
+/* personal records set this week: an exercise beats everything logged for it before that workout */
+function weekPRs() {
+  const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const val = (ex, s) => { const k = exType(ex).k; return k === 'wr' || k === 'wd' ? (s.w || 0) : (s.r || 0); };
+  let n = 0;
+  for (const w of S.workouts) { if (w.start < mon.getTime()) continue;
+    for (const it of w.items) { const ex = exById(it.ex), done = it.sets.filter(x => x.done); if (!done.length) continue;
+      const now = Math.max(...done.map(x => val(ex, x)));
+      let before = -1; for (const p of S.workouts) { if (p.start >= w.start) continue; for (const pi of p.items) if (pi.ex === it.ex) for (const ps of pi.sets) if (ps.done) before = Math.max(before, val(ex, ps)); }
+      if (before >= 0 && now > before) n++; } }
+  return n;
 }
 function weekStats() { const now = new Date(), mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   const ws = S.workouts.filter(w => w.start >= mon.getTime()); return { n: ws.length, vol: ws.reduce((a, w) => a + volOf(w), 0) }; }
