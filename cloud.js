@@ -30,7 +30,7 @@ const App = window.App;
 /* ---------- sync ---------- */
 let uidNow = null, loaded = false, dirtyWhileLoading = false, timer = null, pending = 0, lastErr = '';
 let synced = { meta: null, w: new Map(), r: new Map() };
-const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null });
+const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null, trash: S.trash || [] });
 const clean = o => JSON.parse(JSON.stringify(o));
 
 window.cloudStatus = () => !navigator.onLine ? 'Offline ho: data phone me save hai, net aate hi account me chala jayega.'
@@ -93,7 +93,7 @@ async function load(user) {
     loaded = true; push(); return;
   }
   const m = meta.data(), workouts = ws.docs.map(d => d.data()).sort((a, b) => (a.start || 0) - (b.start || 0)), runs = rs.docs.map(d => d.data()).sort((a, b) => String(a.id).localeCompare(String(b.id)));
-  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, workouts, runs };
+  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, trash: m.trash || [], workouts, runs };
   synced.meta = metaOf({ ...App.fresh(), ...cloud, settings: { ...App.fresh().settings, ...(m.settings || {}) } });
   for (const w of workouts) synced.w.set(String(w.id), JSON.stringify(w));
   for (const r of runs) synced.r.set(String(r.id), JSON.stringify(r));
