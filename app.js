@@ -418,7 +418,7 @@ function vStart() {
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
     if (a === 'newR') { const r = { id: uid(), name: '', items: [] }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
     if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); } };
-  view.querySelectorAll('.swipe').forEach(swipeable);
+  view.querySelectorAll('.swipe').forEach(el => swipeable(el));
 }
 function delRoutine(id) { const r = S.routines.find(x => x.id === id); if (!r || document.querySelector('.modal')) return;
   ask(`"${r.name}" routine delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); render(); toast('Routine delete ho gaya'); }, true); }
@@ -479,15 +479,16 @@ function nameOk() {
   n.classList.add('bad'); $('rNameErr').textContent = 'Routine ka naam likho.'; n.focus(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); return false;
 }
 /* drag the ⠿ handle to reorder rows; arrow keys on the handle do the same */
-function sortable(list, onMove) {
-  const rows = () => [...list.querySelectorAll('.ri-wrap')];
+function sortable(list, onMove, rowSel = '.ri-wrap') {
+  if (!list) return;
+  const rows = () => [...list.querySelectorAll(rowSel)];
   list.addEventListener('keydown', e => { const g = e.target.closest('.grip'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-    e.preventDefault(); const i = +g.closest('.ri-wrap').dataset.i, j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= rows().length) return;
+    e.preventDefault(); const i = +g.closest(rowSel).dataset.i, j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= rows().length) return;
     onMove(i, j); const ng = $('exList') && $('exList').querySelectorAll('.grip')[j]; if (ng) ng.focus(); });
   list.addEventListener('pointerdown', e => {
     const g = e.target.closest('.grip'); if (!g || (e.pointerType === 'mouse' && e.button)) return;
     e.preventDefault(); g.setPointerCapture(e.pointerId);
-    const row = g.closest('.ri-wrap'), all = rows(), from = all.indexOf(row), gap = 12;
+    const row = g.closest(rowSel), all = rows(), from = all.indexOf(row), gap = 12;
     const tops = all.map(el => el.getBoundingClientRect().top), h = row.getBoundingClientRect().height + gap;
     const ghost = row.cloneNode(true); ghost.classList.add('ghost'); ghost.removeAttribute('data-i');
     const rb = row.getBoundingClientRect(); Object.assign(ghost.style, { left: rb.left + 'px', top: rb.top + 'px', width: rb.width + 'px' });
@@ -514,10 +515,10 @@ function sortable(list, onMove) {
 
 /* ---------- exercise picker ---------- */
 function pickExercises(cb) {
-  let q = '', mus = 'All'; const sel = new Set();
+  let q = '', mus = 'All'; const sel = new Set(); let pinned = new Set();   /* chosen ones go on top when the list is re-filtered */
   const words = () => q.toLowerCase().split(/\s+/).filter(Boolean);
   const listHtml = () => allEx().filter(e => { const hay = (e.name + ' ' + e.equip + ' ' + e.muscle + ' ' + (MH[e.muscle] || '')).toLowerCase();
-      return (mus === 'All' || e.muscle === mus) && words().every(w => hay.includes(w)); }).sort((a, b) => a.name.localeCompare(b.name))
+      return (mus === 'All' || e.muscle === mus) && words().every(w => hay.includes(w)); }).sort((a, b) => (pinned.has(b.id) - pinned.has(a.id)) || a.name.localeCompare(b.name))
     .map(e => `<button class="pick ${sel.has(e.id) ? 'sel' : ''}" data-id="${e.id}" type="button" aria-pressed="${sel.has(e.id)}">${thumb(e)}<span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span class="pk-ic" aria-hidden="true">${sel.has(e.id)
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}</span></button>`).join('')
@@ -528,11 +529,11 @@ function pickExercises(cb) {
     <div class="pk-list" id="pkScroll"><div id="pkL">${listHtml()}</div><button class="btn alt wide" data-a="new" type="button" style="margin-top:10px">+ Nayi exercise banao</button></div>`,
     (e, close) => { const p = e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
       if (p) { sel.has(p.dataset.id) ? sel.delete(p.dataset.id) : sel.add(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkN').textContent = sel.size; }
-      if (f) { mus = f.dataset.m; for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
+      if (f) { pinned = new Set(sel); mus = f.dataset.m; for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
       if (a && a.dataset.a === 'ok') { close(); cb([...sel]); }
       if (a && a.dataset.a === 'new') { close(); newExercise(q, id => cb([id])); } });
   m.querySelector('.sheet').classList.add('pk-sheet');
-  m.querySelector('#pkQ').oninput = e => { q = e.target.value; m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
+  m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); q = e.target.value; m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
 }
 function newExercise(name, cb) {
   modal(`<p class="h">Nayi exercise</p><label class="l" for="neN">Naam</label><input class="in" id="neN" value="${esc(name)}" maxlength="40">
@@ -554,7 +555,8 @@ function vActive() {
   const A = S.active;
   $('topRight').innerHTML = `<span class="mute small" id="elapsed">${fmtDur((Date.now() - A.start) / 1000)}</span>`;
   view.innerHTML = `<input class="in" id="wName" value="${esc(A.name)}" maxlength="40" style="font-weight:800;font-size:18px;margin-bottom:12px" aria-label="Workout ka naam">
-    ${A.items.map((it, i) => exCard(it, i)).join('') || '<div class="empty">Neeche se exercise jodo.</div>'}
+    ${A.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">Order badalne ke liye ⠿ pakad kar upar-neeche khiskao.</p>' : ''}
+    <div id="exList">${A.items.map((it, i) => exCard(it, i)).join('') || '<div class="empty">Neeche se exercise jodo.</div>'}</div>
     <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
     <div style="height:70px"></div>`;
@@ -568,11 +570,12 @@ function vActive() {
     if (a === 'ck') toggleSet(i, si);
     if (a === 'cancel') ask('Ye workout cancel karna hai? Iska data save nahi hoga.', () => { S.active = null; stopRest(); save(); go('workout'); }, true);
     if (a === 'finish') finish(); };
+  sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); save(); render(); }, '.ex');
   drawRest();
 }
 function exCard(it, i) {
   const ex = exById(it.ex), prev = lastSets(it.ex);
-  return `<div class="ex"><div class="ex-h">${thumb(ex)}<b>${esc(ex.name)}</b><button class="btn alt sm" data-a="rmEx" data-i="${i}" type="button" aria-label="Exercise hatao">✕</button></div>
+  return `<div class="ex" data-i="${i}"><div class="ex-h"><button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>${thumb(ex)}<b>${esc(ex.name)}</b><button class="btn alt sm" data-a="rmEx" data-i="${i}" type="button" aria-label="Exercise hatao">✕</button></div>
     <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => `${kg(s.w || 0)}×${s.r || 0}`).join(', ') : 'Pehli baar'}</div>
     <div class="sets"><div class="hd">Set</div><div class="hd">Pichhla</div><div class="hd">kg</div><div class="hd">Reps</div><div class="hd">✓</div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
@@ -589,7 +592,7 @@ function toggleSet(i, si) {
   else s.done = false;
   save(); render();
 }
-function startRest() { rest = { end: Date.now() + S.settings.rest * 1000, total: S.settings.rest }; clearInterval(restTick); restTick = setInterval(drawRest, 250); drawRest(); }
+function startRest() { if (S.settings.restOn === false) return; rest = { end: Date.now() + S.settings.rest * 1000, total: S.settings.rest }; clearInterval(restTick); restTick = setInterval(drawRest, 250); drawRest(); }
 function stopRest() { rest = null; clearInterval(restTick); const r = $('rest'); if (r) r.remove(); }
 function beep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.value = .2; o.start(); o.stop(c.currentTime + .35); } catch (e) { } try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) { } }
 function drawRest() {
@@ -729,7 +732,9 @@ function vRun() {
 /* ---------- more ---------- */
 function vMore() {
   view.innerHTML = `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
-      <div class="row">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
+      <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
+        <input type="checkbox" id="restOn" role="switch" ${S.settings.restOn === false ? '' : 'checked'}><span class="sw" aria-hidden="true"></span></label>
+      <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
       <p class="small mute" style="margin:8px 0 0">Har set ✓ karne par itna rest timer chalega.</p></div>
     <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
       <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
@@ -738,7 +743,7 @@ function vMore() {
       <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
     <div class="card"><p class="h" style="margin-top:0">Phone par app ki tarah</p><p class="small mute" style="margin:0">Chrome me ⋮ menu dabao → "Add to Home screen" / "Install app". Phir ye bina internet ke bhi chalegi.</p></div>
     <a class="card row" href="${FORM_CHECK}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="sp"><b>🎥 Form Check kholo</b></span><span class="mute">↗</span></a>
-    <div class="card"><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.runs.length} runs · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
+    <div class="card"><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
       <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a]'); if (!b) return;
     if (b.dataset.rest) { S.settings.rest = +b.dataset.rest; save(); render(); }
@@ -746,7 +751,8 @@ function vMore() {
       a.href = URL.createObjectURL(blob); a.download = `arc-log-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
     if (b.dataset.a === 'logout') ask('Logout karna hai? Data account me safe rahega.', () => window.cloudLogout && window.cloudLogout());
     if (b.dataset.a === 'delAcc') window.cloudDelete && window.cloudDelete();
-    if (b.dataset.a === 'reset') ask('Saare workouts, runs aur routines hamesha ke liye mit jayenge. Pakka?', () => { S = fresh(); save(); render(); toast('Data mita diya'); }, true); };
+    if (b.dataset.a === 'reset') ask('Saare workouts aur routines hamesha ke liye mit jayenge. Pakka?', () => { S = fresh(); save(); render(); toast('Data mita diya'); }, true); };
+  $('restOn').onchange = e => { S.settings.restOn = e.target.checked; if (!e.target.checked) stopRest(); save(); render(); };
   $('imp').onchange = async e => { const f = e.target.files[0]; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.routines)) throw 0;
       ask(`Backup me ${d.workouts.length} workouts aur ${(d.runs || []).length} runs hain. Abhi ka data iski jagah le lega. Restore karein?`, () => {

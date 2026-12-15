@@ -42,7 +42,7 @@ main{max-width:720px;margin:0 auto;padding:14px 14px 24px}
 .chip.pr{color:var(--yel);border-color:#5a4a1a}
 input.in,select.in,textarea.in{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}
 label.l{display:block;font-weight:600;margin:10px 0 6px}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(12,13,16,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(12,13,16,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{border:0;background:none;color:var(--mute);padding:8px 2px 10px;min-height:62px;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
 .tabs button svg{width:24px;height:24px}
 .tabs button[aria-current=page]{color:var(--ok)}
@@ -138,7 +138,6 @@ body.noauth .top{display:none}
   <button type="button" data-tab="workout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>Workout</button>
   <button type="button" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>History</button>
   <button type="button" data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M6 15l4-4 3 3 5-6"/></svg>Progress</button>
-  <button type="button" data-tab="run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="1.8"/><path d="M8 21l3-6 3 2 1 4M10 11l2-3 3 2 3 1M7 13l3-5"/></svg>Running</button>
   <button type="button" data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>More</button>
 </nav>
 
@@ -204,11 +203,21 @@ button,a,label{touch-action:manipulation}
 .setsIn::-webkit-outer-spin-button,.setsIn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .setsIn:focus{outline:none;border-color:var(--ok);box-shadow:0 0 0 3px rgba(142,241,74,.18)}
 input.in.bad{border-color:var(--bad);box-shadow:0 0 0 3px rgba(255,90,100,.18)}
+.ex.ghost{position:fixed;z-index:40;margin:0;pointer-events:none;border-color:var(--ok);box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 1px rgba(142,241,74,.4);background:#1b2117}
+.ex.slot{opacity:.35;border:1px dashed var(--ok)}
+.ex .grip{width:40px;height:40px;margin:0}
+.tgl{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:52px}
+.tgl input{position:absolute;opacity:0;width:1px;height:1px}
+.tgl .sw{flex:none;width:52px;height:30px;border-radius:999px;background:#3a3e48;position:relative;transition:background .2s}
+.tgl .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.tgl input:checked+.sw{background:var(--ok)}
+.tgl input:checked+.sw::after{transform:translateX(22px)}
+.tgl input:focus-visible+.sw{outline:3px solid var(--cy);outline-offset:2px}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=12"></script>
-<script src="app.js?v=12"></script>
-<script type="module" src="cloud.js?v=12"></script>
+<script src="imgs.js?v=13"></script>
+<script src="app.js?v=13"></script>
+<script type="module" src="cloud.js?v=13"></script>
 </body>
 </html>
