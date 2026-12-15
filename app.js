@@ -308,7 +308,7 @@ const App = {
   getS: () => S,
   setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { } },
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
-  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); },
+  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); setTimeout(openShared, 300); },
   loggedOut() { S = null; USER = null; showApp(false); },
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
 };
@@ -437,14 +437,15 @@ function vStart() {
       const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3);
       return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard">
         <div class="rc-top"><div class="sp"><b class="rc-name">${esc(r.name || 'Bina naam ka routine')}</b><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
-          <button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
+          <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Routine')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
         ${ex.length ? `<div class="rc-thumbs">${ex.slice(0, 5).map(e => thumb(e, 'sm')).join('')}${ex.length > 5 ? `<span class="more">+${ex.length - 5}</span>` : ''}</div>` : '<p class="small mute" style="margin:8px 0 0">Koi exercise nahi</p>'}
         <button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button></div></div>`; }).join('')}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
     if (a === 'newR') { const r = { id: uid(), name: '', items: [] }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
-    if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); } };
+    if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); }
+    if (a === 'shareR') shareRoutine(S.routines.find(r => r.id === b.dataset.id)); };
   view.querySelectorAll('.swipe').forEach(el => swipeable(el));
 }
 function delRoutine(id) { const r = S.routines.find(x => x.id === id); if (!r || document.querySelector('.modal')) return;
@@ -481,6 +482,109 @@ function swipeable(el, onDel = () => delRoutine(el.dataset.id)) {
 }
 function weekStats() { const now = new Date(), mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   const ws = S.workouts.filter(w => w.start >= mon.getTime()); return { n: ws.length, vol: ws.reduce((a, w) => a + volOf(w), 0) }; }
+
+
+/* ---------- share a routine: short link (Firebase) or a story image ---------- */
+const APP_URL = 'https://designer-annapurna.github.io/arc-log/';
+const sharePayload = r => ({ v: 1, name: (r.name || 'Routine').slice(0, 60), items: r.items.slice(0, 40).map(it => { const e = exById(it.ex); return { ex: it.ex, name: e.name, muscle: e.muscle, equip: e.equip, sets: +it.sets || 3 }; }) });
+function shareRoutine(r) {
+  if (!r) return;
+  if (!r.items.length) { toast('Pehle routine me exercise jodo'); return; }
+  const { m, close } = modal(`<p class="h" style="margin-top:0">"${esc(r.name || 'Routine')}" share karo</p>
+    <button class="share-opt" data-a="link" type="button"><span class="so-ic">🔗</span><span class="sp"><b>Link bhejo</b><br><span class="small mute">WhatsApp, Instagram DM ya kahin bhi. Link kholne wala ye routine apne app me jod sakta hai.</span></span></button>
+    <button class="share-opt" data-a="img" type="button"><span class="so-ic">🖼️</span><span class="sp"><b>Story image banao</b><br><span class="small mute">Instagram story ya WhatsApp status ke liye image.</span></span></button>
+    <p class="small" id="shMsg" role="status" style="min-height:1.4em;margin:8px 2px 0;color:var(--mute)"></p>`,
+    async (e) => { const a = e.target.closest('[data-a]'); if (!a) return; const msg = m.querySelector('#shMsg');
+      if (a.dataset.a === 'link') { a.disabled = true; msg.textContent = 'Link ban raha hai…';
+        try { const url = await shareLink(r); msg.textContent = '';
+          await shareOut({ title: r.name || 'Routine', text: `Mera "${r.name || 'Routine'}" routine dekho Arc Log par 💪`, url }, () => { msg.style.color = 'var(--ok)'; msg.textContent = 'Link copy ho gaya: ' + url; });
+        } catch (x) { msg.style.color = 'var(--bad)'; msg.textContent = navigator.onLine ? 'Link nahi bana. Dobara try karo.' : 'Link banane ke liye internet chahiye.'; }
+        a.disabled = false; }
+      if (a.dataset.a === 'img') { a.disabled = true; msg.textContent = 'Image ban rahi hai…';
+        try { const blob = await storyImage(r); msg.textContent = '';
+          const file = new File([blob], (r.name || 'routine').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-') + '-arc-log.png', { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: r.name }).catch(() => { });
+          else { const u = URL.createObjectURL(blob), aa = document.createElement('a'); aa.href = u; aa.download = file.name; aa.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); msg.style.color = 'var(--ok)'; msg.textContent = 'Image download ho gayi.'; }
+        } catch (x) { msg.style.color = 'var(--bad)'; msg.textContent = 'Image nahi bani. Dobara try karo.'; }
+        a.disabled = false; } });
+}
+async function shareLink(r) {
+  const p = sharePayload(r), key = JSON.stringify(p);
+  if (r.share && r.share.key === key) return APP_URL + '#r/' + r.share.id;   /* unchanged since the last share: same link */
+  if (!window.cloudShare) throw new Error('offline');
+  const id = await window.cloudShare(p); r.share = { id, key }; save();
+  return APP_URL + '#r/' + id;
+}
+async function shareOut(data, onCopied) {
+  if (navigator.share) { try { await navigator.share(data); return; } catch (x) { if (x && x.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(data.url); } catch (x) { const t = document.createElement('textarea'); t.value = data.url; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+  onCopied && onCopied();
+}
+/* 1080×1920 story picture drawn on a canvas */
+async function storyImage(r) {
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  try { await document.fonts.load('80px Anton'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0c0d10'); bg.addColorStop(1, '#141820'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = (x, y, rad, col) => { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
+  glow(120, 180, 700, 'rgba(142,241,74,.20)'); glow(1000, 900, 700, 'rgba(56,214,255,.14)');
+  const rr = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
+  g.textBaseline = 'alphabetic';
+  g.font = '64px Anton, Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText('ARC', 80, 170); const aw = g.measureText('ARC ').width; g.fillStyle = '#8ef14a'; g.fillText('LOG', 80 + aw, 170);
+  g.font = '600 34px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText('MERA ROUTINE', 80, 270);
+  const name = (r.name || 'Routine').toUpperCase(); let fs = 120; g.font = `${fs}px Anton, Impact, sans-serif`;
+  while (g.measureText(name).width > W - 160 && fs > 64) { fs -= 6; g.font = `${fs}px Anton, Impact, sans-serif`; }
+  g.fillStyle = '#fff'; g.fillText(name, 80, 270 + fs + 10);
+  const ex = r.items.map(it => ({ e: exById(it.ex), sets: it.sets })), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
+  g.font = '600 36px "Fira Sans", sans-serif'; g.fillStyle = '#8ef14a'; g.fillText(`${ex.length} exercises · ${sets} sets`, 80, 270 + fs + 80);
+  const top = 270 + fs + 140, maxRows = 9, rows = ex.slice(0, maxRows), rowH = Math.min(170, Math.floor((1600 - top) / Math.max(rows.length + (ex.length > maxRows ? 1 : 0), 1)));
+  const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  for (let k = 0; k < rows.length; k++) {
+    const y = top + k * rowH, { e, sets: n } = rows[k];
+    rr(80, y, W - 160, rowH - 16, 26); g.fillStyle = 'rgba(255,255,255,.05)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2; g.stroke();
+    const ts = rowH - 40, tx = 100, ty = y + 12;
+    const ph = window.exPhoto && exPhoto(e); let im = null;
+    if (ph) im = await loadImg(ph);
+    else if (window.exImg) im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(exImg(e).replace('<svg ', '<svg width="240" height="180" ')));
+    rr(tx, ty, ts * 1.25, ts, 18); g.fillStyle = ph ? '#fff' : '#1b1e24'; g.fill();
+    if (im) { g.save(); rr(tx, ty, ts * 1.25, ts, 18); g.clip(); const sc = Math.min(ts * 1.25 / im.width, ts / im.height), iw = im.width * sc, ih = im.height * sc; g.drawImage(im, tx + (ts * 1.25 - iw) / 2, ty + (ts - ih) / 2, iw, ih); g.restore(); }
+    let t = e.name; g.font = '600 38px "Fira Sans", sans-serif'; const maxW = W - 160 - ts * 1.25 - 200;
+    while (g.measureText(t).width > maxW && t.length > 4) t = t.slice(0, -2).trimEnd() + '…';
+    g.fillStyle = '#fff'; g.fillText(t, tx + ts * 1.25 + 28, y + (rowH - 16) / 2 + 2);
+    g.font = '30px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText(MH[e.muscle] || e.muscle || '', tx + ts * 1.25 + 28, y + (rowH - 16) / 2 + 40);
+    g.font = '44px Anton, Impact, sans-serif'; g.fillStyle = '#8ef14a'; g.textAlign = 'right'; g.fillText(`${n}×`, W - 110, y + (rowH - 16) / 2 + 16); g.textAlign = 'left';
+  }
+  if (ex.length > maxRows) { g.font = '600 34px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText(`+ ${ex.length - maxRows} aur exercises`, 100, top + rows.length * rowH + 40); }
+  rr(80, H - 230, W - 160, 140, 34); g.fillStyle = '#8ef14a'; g.fill();
+  g.fillStyle = '#10140c'; g.font = '44px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('ARC LOG PAR TRACK KARO', W / 2, H - 165);
+  g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('designer-annapurna.github.io/arc-log', W / 2, H - 118); g.textAlign = 'left';
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
+}
+/* opening a shared link: #r/<id> → preview → add to my routines */
+let pendingShare = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1] || null;
+async function openShared() {
+  if (!pendingShare || !S || !USER || document.querySelector('.modal.shared')) return;
+  const id = pendingShare;
+  if (!window.cloudGetShare) { addEventListener('cloud-ready', openShared, { once: true }); return; }
+  let d = null; try { d = await window.cloudGetShare(id); } catch (x) { }
+  pendingShare = null; try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
+  if (!d) { toast('Ye routine link kaam nahi kar raha'); return; }
+  const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && x.name === it.name) || allEx().find(x => x.name.toLowerCase() === String(it.name).toLowerCase()) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
+  const { m, close } = modal(`<p class="small mute" style="margin:0">Kisi ne aapke saath routine share kiya</p>
+    <h2 style="font-size:28px;margin:4px 0 4px">${esc(d.name || 'Routine')}</h2>
+    <p class="small mute" style="margin:0 0 12px">${items.length} exercises · ${items.reduce((a, it) => a + (+it.sets || 0), 0)} sets${d.adds ? ` · ${d.adds} logon ne joda` : ''}</p>
+    <div class="sh-list">${items.map(it => `<div class="sh-row">${thumb(it.e.id ? it.e : { ...it.e, id: 'x' }, 'sm')}<span class="sp"><b>${esc(it.name)}</b><br><span class="small mute">${esc(MH[it.muscle] || it.muscle || '')}</span></span><b class="sh-sets">${+it.sets || 3}×</b></div>`).join('')}</div>
+    <button class="btn wide" data-a="add" type="button" style="margin-top:14px">+ Apne routines me jodo</button>
+    <button class="btn alt wide" data-a="no" type="button" style="margin-top:8px">Nahi chahiye</button>`,
+    (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'no') return close();
+      const r = { id: uid(), name: (d.name || 'Routine').slice(0, 40), items: items.map(it => {
+        let ex = it.e.id ? it.e : null;
+        if (!ex) { ex = { id: 'c' + uid(), name: String(it.name).slice(0, 40), muscle: MUSCLES.includes(it.muscle) ? it.muscle : 'Full body', equip: it.equip || 'Other' }; S.custom.push(ex); }
+        return { ex: ex.id, sets: Math.min(Math.max(+it.sets || 3, 1), 12) }; }) };
+      S.routines.unshift(r); save(); window.cloudShareAdded && window.cloudShareAdded(id); close(); tab = 'workout'; sub = null; render(); toast(`"${r.name}" aapke routines me jud gaya ✓`); });
+  m.classList.add('shared');
+}
+addEventListener('hashchange', () => { const h = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1]; if (h) { pendingShare = h; openShared(); } });
 
 /* ---------- routine editor ---------- */
 let editing = null;
@@ -851,5 +955,6 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
   const d = last && App.local(last.uid);
   if (last && d) { USER = last; S = normalize(d); showApp(true); render(); } else showApp(false); })();
+addEventListener('cloud-ready', () => setTimeout(openShared, 500));
 setTimeout(() => { if (!window.cloudSave && !S) { const l = $('aLoading'); if (l) l.textContent = 'Login ke liye internet chahiye. Net on karke page dobara kholo.'; } }, 12000);
 }

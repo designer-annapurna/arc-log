@@ -7,7 +7,7 @@ const FB = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(FB + 'firebase-app.js');
 const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } = await import(FB + 'firebase-auth.js');
-const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, writeBatch } = await import(FB + 'firebase-firestore.js');
+const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, getDocFromServer, writeBatch, setDoc, updateDoc, increment } = await import(FB + 'firebase-firestore.js');
 
 const app = initializeApp({
   apiKey: 'AIzaSyAxuXm3UfHDP_QrekR90uvMFIRCcXHHjlw',
@@ -223,3 +223,23 @@ $('authForm').onsubmit = async e => {
 };
 setMode('login');
 $('aLoading').hidden = true; $('authForm').hidden = false;
+
+/* ---------- sharing routines ----------
+   shares/{id} = a frozen copy of one routine (exercise names travel with it, so custom exercises work too).
+   Anyone can read a share; only its owner can create it; anyone signed in can add 1 to its "adds" count. */
+const SHARE_ABC = 'abcdefghijkmnpqrstuvwxyz23456789';
+const newShareId = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), b => SHARE_ABC[b % SHARE_ABC.length]).join('');
+window.cloudShare = async payload => {
+  const u = auth.currentUser; if (!u) throw new Error('login');
+  const id = newShareId();
+  await setDoc(doc(db, 'shares', id), { ...clean(payload), by: u.uid, created: Date.now(), adds: 0 });
+  return id;
+};
+window.cloudGetShare = async id => {
+  let snap;
+  try { snap = await getDocFromServer(doc(db, 'shares', id)); } catch (e) { snap = await getDoc(doc(db, 'shares', id)); }
+  return snap.exists() ? snap.data() : null;
+};
+window.cloudShareAdded = id => updateDoc(doc(db, 'shares', id), { adds: increment(1) }).catch(() => { });
+window.cloudUser = () => auth.currentUser;
+window.dispatchEvent(new Event('cloud-ready'));
