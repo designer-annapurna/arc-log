@@ -95,7 +95,6 @@ body.noauth .top{display:none}
 .ss-chip{border:1px dashed #3a3e48;background:transparent;color:var(--mute);border-radius:999px;font-size:12px;font-weight:700;padding:4px 11px;min-height:30px;line-height:1.2;white-space:nowrap}
 .ss-chip.on{border:1px solid var(--ss);color:var(--ss);background:color-mix(in srgb,var(--ss) 13%,transparent)}
 span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px;vertical-align:2px}
-.ss-card{border-left:4px solid var(--ss)!important}
 .ss-join{margin-bottom:4px!important}
 .rv-row.ss-join,.det-ex.ss-join{margin-bottom:4px!important}
 .ss-pick{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto;margin-top:10px}
@@ -446,11 +445,24 @@ body:has(.modal){overflow:hidden}
 .sk-w.on i{background:#ffb648}
 .sk-w.now i{background:transparent;border:1.5px dashed #ffb648}
 .sk-w span{display:block;font-size:9.5px;color:var(--mute);margin-top:3px}
+.sets input:focus,.sets input:focus-visible,input.in:focus,input.in:focus-visible,select.in:focus-visible{outline:none;border-color:var(--ok)!important;box-shadow:0 0 0 3px rgba(142,241,74,.18)!important;background:#1a1f16}
+.sets input.bad:focus{border-color:var(--bad)!important;box-shadow:0 0 0 3px rgba(255,90,100,.22)!important}
+.ss-card{position:relative;border-color:color-mix(in srgb,var(--ss) 40%,var(--line))!important;background:color-mix(in srgb,var(--ss) 6%,var(--card))!important}
+.ss-card .set-sw .set-row{background:color-mix(in srgb,var(--ss) 6%,var(--card))}
+.ss-card::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:4px;border-radius:0 4px 4px 0;background:var(--ss);box-shadow:0 0 12px color-mix(in srgb,var(--ss) 60%,transparent);z-index:2;pointer-events:none}
+.ss-card.ss-nt::before{top:0;border-top-right-radius:0}
+.ss-card.ss-nb::before{bottom:0;border-bottom-right-radius:0}
+.ss-card.ss-nt{border-top-left-radius:6px;border-top-right-radius:6px}
+.ss-card.ss-nb{border-bottom-left-radius:6px;border-bottom-right-radius:6px}
+.swipe.ss-join,.ex-wrap.ss-join{border-bottom-left-radius:6px;border-bottom-right-radius:6px}
+.ss-join+.swipe,.ss-join+.ex-wrap{border-top-left-radius:6px;border-top-right-radius:6px}
+.ss-join{margin-bottom:3px!important}
+.ss-chip.on{letter-spacing:.02em}
 </style>
 
-<script src="imgs.js?v=38"></script>
-<script src="howto.js?v=38"></script>
-<script src="app.js?v=38"></script>
-<script type="module" src="cloud.js?v=38"></script>
+<script src="imgs.js?v=39"></script>
+<script src="howto.js?v=39"></script>
+<script src="app.js?v=39"></script>
+<script type="module" src="cloud.js?v=39"></script>
 </body>
 </html>

@@ -363,12 +363,12 @@ function normGroups(items) {
 function ssInfo(items) {
   const out = [], map = {}; let n = 0;
   items.forEach((it, i) => { if (!it.g) return; if (!(it.g in map)) map[it.g] = n++; const k = map[it.g];
-    out[i] = { k, label: 'Superset ' + String.fromCharCode(65 + k % 26), col: SS_COL[k % SS_COL.length], last: !items[i + 1] || items[i + 1].g !== it.g }; });
+    out[i] = { k, label: 'Superset ' + String.fromCharCode(65 + k % 26), col: SS_COL[k % SS_COL.length], first: !items[i - 1] || items[i - 1].g !== it.g, last: !items[i + 1] || items[i + 1].g !== it.g }; });
   return out;
 }
 const ssChip = (inf, i, act = true) => inf ? `<${act ? 'button type="button" data-a="ss"' : 'span'} class="ss-chip on" data-i="${i}" style="--ss:${inf.col}">⛓ ${inf.label}</${act ? 'button' : 'span'}>`
   : act ? `<button type="button" class="ss-chip" data-a="ss" data-i="${i}">⛓ Superset</button>` : '';
-const ssCls = inf => inf ? ` ss-card" style="--ss:${inf.col}` : '';
+const ssCls = inf => inf ? ` ss-card${inf.first ? '' : ' ss-nt'}${inf.last ? '' : ' ss-nb'}" style="--ss:${inf.col}` : '';
 /* tap the chip: join another exercise as a superset, or leave the superset */
 function ssMenu(items, i, done) {
   const it = items[i], inf = ssInfo(items), name = exById(it.ex).name;
@@ -948,7 +948,14 @@ function vActive() {
     if (a === 'cancel') ask('Ye workout cancel karna hai? Iska data save nahi hoga.', () => { S.active = null; stopRest(); save(); go('workout'); }, true);
     if (a === 'finish') finish(); };
   view.querySelectorAll('.set-sw').forEach(w => swipeable(w, () => { const it = A.items[+w.dataset.i], j = +w.dataset.s; if (!it || document.querySelector('.modal')) return;
-    if (it.sets.length < 2) { toast('Aakhri set nahi hata sakte. Exercise hatane ke liye ⋮ use karo.'); w.querySelector('.swipe-card').style.transform = ''; w.classList.remove('open', 'mv'); return; }
+    const shut = () => { w.querySelector('.swipe-card').style.transform = ''; w.classList.remove('open', 'mv'); };
+    if (it.sets.length < 2) { toast('Aakhri set nahi hata sakte. Exercise hatane ke liye ⋮ use karo.'); shut(); return; }
+    const mates = it.g ? A.items.filter(x => x.g === it.g) : [it];
+    if (mates.length > 1) {
+      const names = mates.map(x => exById(x.ex).name), lab = ssInfo(A.items)[A.items.indexOf(it)].label;
+      ask(`⚠ Ye ${lab} hai. Set ${j + 1} saari superset exercises se hatega: ${names.join(', ')}. Pakka hatana hai?`, () => {
+        mates.forEach(x => { if (x.sets.length > 1 && x.sets[j]) x.sets.splice(j, 1); }); save(); render(); toast(`${lab}: set ${j + 1} sab exercises se hata diya ✓`); }, true);
+      shut(); return; }
     w.classList.add('gone'); setTimeout(() => { it.sets.splice(j, 1); save(); render(); toast(`Set ${j + 1} hata diya ✓`); }, 180); }));
   sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); normGroups(A.items); save(); render(); }, '.ex-wrap');
   drawRest();
