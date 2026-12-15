@@ -386,6 +386,7 @@ addEventListener('popstate', e => {
   if (ignorePop > 0) { ignorePop--; return; }
   const open = document.querySelectorAll('.modal');
   if (open.length) { open[open.length - 1].remove(); if (open.length > 1) history.pushState({ ...(e.state || ROOT), m: 1 }, ''); return; }
+  if (tab === 'workout' && sub === 'routine' && dropEmpty()) { history.replaceState(ROOT, ''); tab = 'workout'; sub = null; render(); window.scrollTo(0, 0); guard(); return; }
   if (tab === 'workout' && sub === 'routine' && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
   const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; render(); window.scrollTo(0, 0); guard();
 });
@@ -665,6 +666,13 @@ function vRoutineEdit() {
     ask(`"${exById(it.ex).name}" ko is workout se hatana hai?`, () => { r.items.splice(i, 1); save(); render(); toast('Exercise hata di'); }, true); }));
   sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); save(); render(); });
 }
+/* plan with no name and no exercises: throw it away instead of saving */
+function dropEmpty() {
+  const r = S.routines.find(x => x.id === editing);
+  if (!r || (r.name || '').trim() || r.items.length) return false;
+  S.routines = S.routines.filter(x => x !== r); editing = null; viewing = null;
+  keepSel(); save(); return true;
+}
 /* a routine needs a name: show the error under the field instead of leaving */
 function nameOk() {
   const r = S.routines.find(x => x.id === editing), n = $('rName');
@@ -766,7 +774,7 @@ function exInfo(ex) {
     <div class="info-body">
       <h2 class="info-title">${esc(ex.name)}</h2>
       <div class="info-tags"><span class="tag mus">${esc(MH[ex.muscle] || ex.muscle)}</span><span class="tag">${esc(ex.equip)}</span></div>
-      ${sessions ? `<div class="info-stats"><div><b>${kg(b.w)}</b><span>Sabse bhaari kg</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM kg</span></div><div><b>${sessions}</b><span>Baar kiya</span></div></div>
+      ${sessions ? `<div class="info-stats"><div><b>${kg(b.w)}</b><span>PR kg</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM kg</span></div><div><b>${sessions}</b><span>Baar kiya</span></div></div>
         ${last ? `<p class="info-last">Pichhli baar: ${last.map(x => fmtSet(ex, x)).join(', ')}</p>` : ''}` : ''}
       <p class="info-h">Steps</p>
       ${steps ? `<ol class="steps">${steps.map((x, k) => `<li><span class="num">${k + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol>` : '<div class="info-empty">Is exercise ke steps jald jodenge.</div>'}
@@ -857,7 +865,7 @@ function finish() {
   const prs = [];
   for (const it of A.items) { const b = bests(it.ex, A.start), name = exById(it.ex).name; if (!lastSets(it.ex, A.start)) continue;
     const mw = Math.max(...it.sets.map(s => s.w || 0)), me = Math.max(...it.sets.map(s => e1rm(s.w || 0, s.r || 0)));
-    if (mw > b.w && mw > 0) prs.push(`${name}: sabse bhaari ${kg(mw)} kg`); else if (me > b.e + .01 && me > 0) prs.push(`${name}: best set (est. 1RM ${kg(me)} kg)`); }
+    if (mw > b.w && mw > 0) prs.push(`${name}: PR ${kg(mw)} kg`); else if (me > b.e + .01 && me > 0) prs.push(`${name}: best set (est. 1RM ${kg(me)} kg)`); }
   A.prs = prs; S.workouts.push(A); S.active = null; stopRest(); save();
   modal(`<p class="h">Workout ho gaya! 💪</p><div class="stat"><div><b>${fmtDur((A.end - A.start) / 1000)}</b><span>Time</span></div><div><b>${kg(volOf(A))}</b><span>Volume (kg)</span></div><div><b>${setsOf(A)}</b><span>Sets</span></div></div>
     ${prs.length ? `<p class="h" style="margin-top:14px">Naye record 🏆</p>${prs.map(p => `<p style="margin:4px 0">${esc(p)}</p>`).join('')}` : ''}
@@ -894,7 +902,7 @@ function vHistory() {
       <div class="cal-grid">${cells}</div>
       <div class="cal-legend"><span><i class="lg on"></i>Workout hua</span><span><i class="lg skip"></i>Skip</span>${pastDays ? `<span class="cal-rate">${doneDays.size}/${pastDays} din</span>` : ''}</div>
     </section>
-    <div class="hist-sum"><div><b>${ws.length}</b><span>Workouts</span></div><div><b>${sets}</b><span>Sets</span></div><div><b>${time < 3600000 ? Math.round(time / 60000) + '<small>m</small>' : (time / 3600000).toFixed(time >= 36000000 ? 0 : 1) + '<small>h</small>'}</b><span>Gym time</span></div></div>
+    <div class="hist-sum"><div><b>${ws.length}</b><span>Workouts</span></div><div><b>${time < 3600000 ? Math.round(time / 60000) + '<small>m</small>' : (time / 3600000).toFixed(time >= 36000000 ? 0 : 1) + '<small>h</small>'}</b><span>Gym time</span></div></div>
     <p class="hist-month">Is mahine ke workouts</p>`;
   html += ws.length ? ws.map(w => { const d = new Date(w.start), names = w.items.map(it => exById(it.ex).name), prs = (w.prs || []).length;
     return `<button class="hist-card" data-id="${w.id}" type="button">
@@ -973,7 +981,7 @@ function vProgress() {
   view.innerHTML = `<p class="h">Weekly volume (kg)</p><div class="card"><div class="fig" id="volFig"><svg></svg></div></div>
     <p class="h">Exercise progress</p>
     <select class="in" id="progSel">${used.map(e => `<option value="${e.id}" ${e.id === progEx ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
-    <div class="stat" style="margin-top:10px"><div><b>${kg(b.w)}</b><span>Sabse bhaari (kg)</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></div><div><b>${sess.length}</b><span>Sessions</span></div></div>
+    <div class="stat" style="margin-top:10px"><div><b>${kg(b.w)}</b><span>PR (kg)</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></div><div><b>${sess.length}</b><span>Sessions</span></div></div>
     <div class="card" style="margin-top:10px"><p class="small mute" style="margin:0 0 6px">Est. 1RM har session me (kg)</p><div class="fig" id="e1Fig"><svg></svg></div>
     <p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} reps · ${fmtDate(bestSet.t)}. Est. 1RM ek andaza hai ki aap ek rep me kitna utha sakte ho.</p></div>`;
   barChart($('volFig'), weeks(8, S.workouts, w => w.start, volOf).map(x => ({ ...x, t: x.v >= 1000 ? (x.v / 1000).toFixed(1) + 't' : Math.round(x.v) })));
