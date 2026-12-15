@@ -276,9 +276,6 @@ ol.steps .num{flex:none;width:28px;height:28px;border-radius:50%;background:rgba
 .rc-top{display:flex;align-items:flex-start;gap:10px}
 .rc-name{display:block;font-size:18px}
 .rc-meta{display:block;font-size:13px;color:var(--mute);margin-top:2px}
-.rc-thumbs{display:flex;gap:6px;margin:12px 0;overflow:hidden}
-.rc-thumbs .thumb.sm{width:56px;height:42px}
-.rc-thumbs .more{flex:none;width:44px;height:42px;border-radius:10px;display:grid;place-items:center;background:var(--card2);color:var(--mute);font-weight:700;font-size:13px}
 .rc-go{min-height:48px;border-radius:12px}
 .icon-btn{flex:none;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);display:grid;place-items:center;margin-right:6px}
 .icon-btn svg{width:20px;height:20px}
@@ -290,12 +287,36 @@ ol.steps .num{flex:none;width:28px;height:28px;border-radius:50%;background:rgba
 .sh-list{display:grid;gap:8px;max-height:46vh;overflow:auto}
 .sh-row{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;background:var(--card2)}
 .sh-sets{font-family:Anton,Impact,sans-serif;font-weight:400;color:var(--ok);font-size:20px}
+body:has(.modal){overflow:hidden}
+.modal,.sheet,.sh-list,.pk-list{overscroll-behavior:contain}
+.rcard{cursor:pointer;display:flex;flex-direction:column}
+.rc-top{min-height:52px}
+.rc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-list{margin:10px 0 0;color:#c8ccd4;font-size:14.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:3em}
+.rc-full{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.rc-full li{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;color:#c8ccd4;padding:6px 0;border-bottom:1px solid var(--line)}
+.rc-full li b{color:var(--ok)}
+.rc-more{align-self:flex-start;background:none;border:0;color:var(--cy);font-weight:700;font-size:14px;padding:8px 0;min-height:40px}
+.rc-more-sp{display:block;height:40px}
+.rc-go{margin-top:6px}
+.rv-head{margin-bottom:14px}
+.rv-name{font-size:32px;line-height:1.05;margin:4px 0 4px;word-break:break-word}
+.rv-actions{display:flex;gap:8px;align-items:center;margin-top:14px}
+.rv-actions .btn.wide{flex:1;min-height:50px}
+.rv-actions .btn.alt{min-height:50px;padding:0 18px}
+.rv-actions .icon-btn{width:50px;height:50px;margin:0}
+.rv-list{list-style:none;margin:0;padding:0}
+.rv-row{display:flex;align-items:center;gap:12px}
+.rv-n{flex:none;width:24px;text-align:center;color:var(--mute);font-weight:700}
+.rv-sets{flex:none;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;color:var(--ok);text-align:right}
+.rv-sets small{font-family:"Fira Sans",sans-serif;font-size:12px;color:var(--mute)}
 .routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
 </style>
 
-<script src="imgs.js?v=21"></script>
-<script src="howto.js?v=21"></script>
-<script src="app.js?v=21"></script>
-<script type="module" src="cloud.js?v=21"></script>
+<script src="imgs.js?v=22"></script>
+<script src="howto.js?v=22"></script>
+<script src="app.js?v=22"></script>
+<script type="module" src="cloud.js?v=22"></script>
 </body>
 </html>

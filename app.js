@@ -378,7 +378,7 @@ addEventListener('pointerdown', () => { try { const st = history.state || ROOT; 
   if (t === 'workout' && !s) { if (d + m > 0) histBack(d + m); else history.replaceState(st.g ? { ...ROOT, g: 1 } : ROOT, ''); return; }
   if (!s && st.t === t && st.s && d > 0) { histBack(1 + m); return; }
   if (m) { history.replaceState({ ...want, d: Math.max(d, 1) }, ''); return; }
-  if (s && st.t === t && !st.s) { history.pushState({ ...want, d: d + 1 }, ''); return; }
+  if (s && st.t === t && st.s !== s) { history.pushState({ ...want, d: d + 1 }, ''); return; }
   if (d === 0) history.pushState({ ...want, d: 1 }, ''); else history.replaceState({ ...want, d }, '');
 }
 addEventListener('popstate', e => {
@@ -411,11 +411,12 @@ function render() {
   if (!S) return;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
-  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : vStart), history: sub ? vDetail : vHistory, progress: vProgress, run: vRun, more: vMore })[tab]();
+  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? vDetail : vHistory, progress: vProgress, run: vRun, more: vMore })[tab]();
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
 }
 
 /* ---------- start screen ---------- */
+const expanded = new Set(); let viewing = null;
 function vStart() {
   const last = S.workouts.at(-1), wk = weekStats();
   const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
@@ -434,18 +435,23 @@ function vStart() {
     <div class="sec-h"><h2>Mere routines</h2><button class="btn alt sm" data-a="newR" type="button">+ Naya</button></div>
     ${S.routines.length ? '<p class="small mute" style="margin:-4px 0 10px">Delete karne ke liye card ko left swipe karo.</p>' : '<div class="empty-r">Abhi koi routine nahi. "+ Naya" se apna pehla routine banao.</div>'}
     ${S.routines.map(r => { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
-      const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3);
-      return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard">
+      const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
+      return `<div class="swipe" data-id="${r.id}">${DEL}<div class="card swipe-card rcard" data-a="viewR" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(r.name || 'Routine')} kholo">
         <div class="rc-top"><div class="sp"><b class="rc-name">${esc(r.name || 'Bina naam ka routine')}</b><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
-          <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Routine')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="btn alt sm" data-a="editR" data-id="${r.id}" type="button">Edit</button></div>
-        ${ex.length ? `<div class="rc-thumbs">${ex.slice(0, 5).map(e => thumb(e, 'sm')).join('')}${ex.length > 5 ? `<span class="more">+${ex.length - 5}</span>` : ''}</div>` : '<p class="small mute" style="margin:8px 0 0">Koi exercise nahi</p>'}
+          <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Routine')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
+        ${ex.length ? (open ? `<ol class="rc-full">${r.items.map(it => `<li><span>${esc(exById(it.ex).name)}</span><b>${it.sets}×</b></li>`).join('')}</ol>`
+          : `<p class="rc-list">${ex.map(e => esc(e.name)).join(' · ')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
+        ${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}
         <button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button></div></div>`; }).join('')}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'empty') startWorkout(null);
     if (a === 'startR') startWorkout(S.routines.find(r => r.id === b.dataset.id));
     if (a === 'newR') { const r = { id: uid(), name: '', items: [] }; S.routines.unshift(r); save(); editing = r.id; go('workout', 'routine'); }
     if (a === 'editR') { editing = b.dataset.id; go('workout', 'routine'); }
-    if (a === 'shareR') shareRoutine(S.routines.find(r => r.id === b.dataset.id)); };
+    if (a === 'shareR') shareRoutine(S.routines.find(r => r.id === b.dataset.id));
+    if (a === 'moreR') { expanded.has(b.dataset.id) ? expanded.delete(b.dataset.id) : expanded.add(b.dataset.id); render(); }
+    if (a === 'viewR') { viewing = b.dataset.id; go('workout', 'rview'); } };
+  view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); viewing = e.target.dataset.id; go('workout', 'rview'); } };
   view.querySelectorAll('.swipe').forEach(el => swipeable(el));
 }
 function delRoutine(id) { const r = S.routines.find(x => x.id === id); if (!r || document.querySelector('.modal')) return;
@@ -571,7 +577,7 @@ async function openShared() {
   const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && x.name === it.name) || allEx().find(x => x.name.toLowerCase() === String(it.name).toLowerCase()) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
   const { m, close } = modal(`<p class="small mute" style="margin:0">Kisi ne aapke saath routine share kiya</p>
     <h2 style="font-size:28px;margin:4px 0 4px">${esc(d.name || 'Routine')}</h2>
-    <p class="small mute" style="margin:0 0 12px">${items.length} exercises · ${items.reduce((a, it) => a + (+it.sets || 0), 0)} sets${d.adds ? ` · ${d.adds} logon ne joda` : ''}</p>
+    <p class="small mute" style="margin:0 0 12px">${items.length} exercises · ${items.reduce((a, it) => a + (+it.sets || 0), 0)} sets</p>
     <div class="sh-list">${items.map(it => `<div class="sh-row">${thumb(it.e.id ? it.e : { ...it.e, id: 'x' }, 'sm')}<span class="sp"><b>${esc(it.name)}</b><br><span class="small mute">${esc(MH[it.muscle] || it.muscle || '')}</span></span><b class="sh-sets">${+it.sets || 3}×</b></div>`).join('')}</div>
     <button class="btn wide" data-a="add" type="button" style="margin-top:14px">+ Apne routines me jodo</button>
     <button class="btn alt wide" data-a="no" type="button" style="margin-top:8px">Nahi chahiye</button>`,
@@ -581,10 +587,27 @@ async function openShared() {
         let ex = it.e.id ? it.e : null;
         if (!ex) { ex = { id: 'c' + uid(), name: String(it.name).slice(0, 40), muscle: MUSCLES.includes(it.muscle) ? it.muscle : 'Full body', equip: it.equip || 'Other' }; S.custom.push(ex); }
         return { ex: ex.id, sets: Math.min(Math.max(+it.sets || 3, 1), 12) }; }) };
-      S.routines.unshift(r); save(); window.cloudShareAdded && window.cloudShareAdded(id); close(); tab = 'workout'; sub = null; render(); toast(`"${r.name}" aapke routines me jud gaya ✓`); });
+      S.routines.unshift(r); save(); close(); tab = 'workout'; sub = null; render(); toast(`"${r.name}" aapke routines me jud gaya ✓`); });
   m.classList.add('shared');
 }
 addEventListener('hashchange', () => { const h = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1]; if (h) { pendingShare = h; openShared(); } });
+
+/* ---------- routine view: all exercises with sets, Edit and Start on top ---------- */
+function vRoutineView() {
+  const r = S.routines.find(x => x.id === viewing); if (!r) return go('workout');
+  const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
+  view.innerHTML = `<div class="rv-head"><h2 class="rv-name">${esc(r.name || 'Bina naam ka routine')}</h2>
+      <p class="rc-meta">${r.items.length} exercises · ${sets} sets</p>
+      <div class="rv-actions"><button class="btn wide" data-a="start" type="button">▶ Workout shuru karo</button>
+        <button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div></div>
+    ${r.items.length ? `<ol class="rv-list">${r.items.map((it, k) => { const e = exById(it.ex), p = lastSets(it.ex);
+      return `<li class="card rv-row"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b><br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span>${p ? `<br><span class="small mute">Pichhli baar: ${p.map(x => fmtSet(e, x)).join(', ')}</span>` : ''}</span><b class="rv-sets">${it.sets}<small> sets</small></b></li>`; }).join('')}</ol>`
+      : '<div class="empty-r">Is routine me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
+  view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'start') startWorkout(r);
+    if (b.dataset.a === 'edit') { editing = r.id; go('workout', 'routine'); }
+    if (b.dataset.a === 'share') shareRoutine(r); };
+}
 
 /* ---------- routine editor ---------- */
 let editing = null;
@@ -608,7 +631,7 @@ function vRoutineEdit() {
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises(ids => { ids.forEach(id => r.items.push({ ex: id, sets: 3 })); save(); render(); });
     if (a === 'del') ask(`"${r.name}" delete karna hai?`, () => { S.routines = S.routines.filter(x => x !== r); save(); go('workout'); }, true);
-    if (a === 'done') { if (!nameOk()) return; go('workout'); } };
+    if (a === 'done') { if (!nameOk()) return; const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
   view.querySelectorAll('.ri-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = r.items[i]; if (!it || document.querySelector('.modal')) return;
     ask(`"${exById(it.ex).name}" ko is routine se hatana hai?`, () => { r.items.splice(i, 1); save(); render(); toast('Exercise hata di'); }, true); }));
   sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); save(); render(); });
