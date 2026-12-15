@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arc Log</title>
+<meta name="description" content="Personal workout tracker: routines, set logging, rest timer, progress charts and running log. Works offline.">
+<meta name="theme-color" content="#0c0d10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Fira+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c0d10;--card:#15171c;--card2:#1b1d23;--line:#262931;--ink:#f3f4f6;--mute:#9aa0ab;--ok:#8ef14a;--bad:#ff5a64;--cy:#38d6ff;--yel:#ffd24d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Fira Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.4px;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{position:sticky;top:0;z-index:5;background:rgba(12,13,16,.94);backdrop-filter:blur(8px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.top h1{font-size:26px;flex:1}.top h1 b{color:var(--ok);font-weight:400}
+main{max-width:720px;margin:0 auto;padding:14px 14px 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.btn{border:0;border-radius:12px;padding:12px 16px;min-height:46px;font-weight:800;background:var(--ok);color:#10140c}
+.btn.alt{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.btn.cy{background:var(--cy);color:#06202a}
+.btn.red{background:transparent;color:var(--bad);border:1px solid #4a2328}
+.btn.sm{padding:8px 12px;min-height:40px;font-size:14px}
+.btn.wide{width:100%}
+.mute{color:var(--mute)}.small{font-size:14px}
+.h{font-weight:800;font-size:18px;margin:4px 0 10px}
+.big{font-family:Anton,Impact;font-size:34px;line-height:1}
+.chip{display:inline-block;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--mute)}
+.chip.pr{color:var(--yel);border-color:#5a4a1a}
+input.in,select.in,textarea.in{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}
+label.l{display:block;font-weight:600;margin:10px 0 6px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(12,13,16,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{border:0;background:none;color:var(--mute);padding:8px 2px 10px;min-height:62px;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabs button svg{width:24px;height:24px}
+.tabs button[aria-current=page]{color:var(--ok)}
+.empty{text-align:center;color:var(--mute);padding:28px 10px}
+.empty svg{width:120px;height:auto;margin-bottom:8px;opacity:.9}
+</style>
+</head>
+<body>
+<header class="top"><h1>ARC <b>LOG</b></h1><span id="topRight"></span></header>
+<main id="view"></main>
+
+<nav class="tabs" id="tabs" aria-label="Sections">
+  <button type="button" data-tab="workout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>Workout</button>
+  <button type="button" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>History</button>
+  <button type="button" data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M6 15l4-4 3 3 5-6"/></svg>Progress</button>
+  <button type="button" data-tab="run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="1.8"/><path d="M8 21l3-6 3 2 1 4M10 11l2-3 3 2 3 1M7 13l3-5"/></svg>Running</button>
+  <button type="button" data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>More</button>
+</nav>
+
+<style>
+/* workout logging */
+.ex{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.ex-h{display:flex;align-items:center;gap:8px}
+.ex-h b{font-size:17px;flex:1}
+.ex .prev{font-size:13px;color:var(--mute);margin:2px 0 8px}
+.sets{display:grid;grid-template-columns:34px 1fr 1fr 1fr 48px;gap:6px;align-items:center}
+.sets .hd{font-size:12px;color:var(--mute);text-align:center}
+.sets .n{text-align:center;font-weight:800;color:var(--mute)}
+.sets .pv{text-align:center;font-size:13px;color:var(--mute)}
+.sets input{width:100%;text-align:center;background:var(--card2);border:1px solid var(--line);border-radius:10px;min-height:42px;font-size:17px;font-weight:600}
+.sets .ck{border:2px solid var(--line);background:var(--card2);border-radius:10px;min-height:42px;font-weight:800;color:var(--mute)}
+.sets .ck.on{background:var(--ok);border-color:var(--ok);color:#10140c}
+.sets .done input{background:#1c2616;border-color:#3a5a22}
+.rest{position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:7;background:#14202a;border:1px solid #1f4c63;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;max-width:700px;margin:0 auto}
+.rest .t{font-family:Anton,Impact;font-size:30px;color:var(--cy);min-width:84px}
+.rest .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--cy);border-radius:0 0 0 16px}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:20px 20px 0 0;width:100%;max-width:720px;max-height:88vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.pick{display:flex;align-items:center;gap:10px;padding:12px 6px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;min-height:52px}
+.pick .m{font-size:13px;color:var(--mute)}
+.pick.sel{background:#1d2418}
+.filters{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+.filters button{flex:none;border:1px solid var(--line);background:var(--card2);border-radius:999px;padding:7px 12px;min-height:38px;font-size:14px}
+.filters button[aria-pressed=true]{background:var(--ok);color:#10140c;border-color:var(--ok);font-weight:700}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat div{background:var(--card2);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-family:Anton,Impact;font-weight:400;font-size:24px}
+.stat span{font-size:12px;color:var(--mute)}
+.fig{position:relative;height:200px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.list-item{display:flex;gap:10px;align-items:center;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin-bottom:10px;width:100%;text-align:left}
+.routine-items{font-size:14px;color:var(--mute);margin:6px 0 10px}
+</style>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>
