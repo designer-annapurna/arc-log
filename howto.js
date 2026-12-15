@@ -1,5 +1,5 @@
 /* Arc Log: short "how to" steps (Hinglish) for each exercise pattern.
-   Chest and Back are covered now; other muscle groups get their steps as their pictures arrive. */
+   Chest, Back and Legs are covered now; other muscle groups get their steps as their pictures arrive. */
 (() => {
   const S = (...a) => a;
   const press = (where, what) => S(
@@ -94,5 +94,75 @@
       'Peeche shoulder blades ko aapas me daba kar 1 second ruko.',
       'Dheere se haath wapas seedhe karo. Jhatka mat do.');
   }
-  window.exSteps = ex => { try { const r = ex.muscle === 'Chest' ? chest(ex) : ex.muscle === 'Back' ? back(ex) : null; return r && r.map(cap); } catch (e) { return null; } };
+
+  /* ---------- Legs ---------- */
+  function legs(ex) {
+    const n = ex.name.toLowerCase(), one = n.includes('single-leg') || n.includes('pistol');
+    const load = n.includes('smith') ? 'Smith machine ki bar' : n.includes('dumbbell') ? 'dumbbell' : n.includes('kettlebell') ? 'kettlebell' : n.includes('barbell') ? 'barbell' : '';
+    if (n.includes('tibialis')) return S('Deewar se peeth lagakar khade ho jao, pair deewar se ek-do kadam aage.', 'Edi zameen par rakho aur panjon ko jitna ho sake upar khincho.', 'Upar 1 second ruko, pindli ke aage ki muscle ko mehsoos karo.', 'Panje dheere neeche lao, zameen ko halka chhu kar agla rep.');
+    if (n.includes('wall sit')) return S('Deewar se peeth chipka kar khade ho jao, pair deewar se thoda aage.', 'Peeth ko deewar par sarkate hue neeche baitho jab tak thighs zameen ke barabar na ho jaayein.', 'Ghutne takhnon ke theek upar rakho, 90 degree.', 'Haath ghutno par mat tikao. Saans chalti rakho aur time poora hone tak ruko.');
+    if (n.includes('calf')) return S(
+      n.includes('seated') ? 'Machine par baitho, pad ghutno ke upar tight karo, panje platform ke kinare par.' : n.includes('donkey') ? 'Machine ya bench par kamar se aage jhuko, panje step ke kinare par.' : n.includes('leg press') ? 'Leg press par baitho, sirf panje platform ke neeche wale kinare par rakho, ghutne lagbhag seedhe.' : n.includes('smith') ? 'Smith machine ki bar kandhon par rakho aur panje ek step ya plate ke kinare par jamao.' : `Step ke kinare par ${one ? 'ek pair ke' : ''} panje rakho${n.includes('machine') ? ', kandhe machine ke pad ke neeche' : ''}, edi hawa me.`,
+      'Edi ko dheere neeche jaane do jab tak pindli me achha khichav na lage.',
+      n.includes('leg press') ? 'Panjon se platform ko door dhakelo, jaise panjon ke bal khade ho rahe ho.' : 'Panjon ke bal jitna ho sake upar utho.',
+      'Upar 1-2 second ruko aur pindli ko squeeze karo.', 'Dheere neeche lao. Uchhal kar rep mat karo.');
+    if (n.includes('leg extension')) return S('Machine par baitho, peeth pad se lagao, ghutne seat ke kinare par.', `Pair ka pad takhne ke theek upar set karo${one ? ', ek pair se karo' : ''}.`, 'Handle pakad kar pair ko upar seedha karo jab tak ghutna lagbhag seedha na ho jaye.', 'Upar quads ko 1 second squeeze karo.', 'Dheere neeche lao, wazan ko dhadaam se girne mat do.');
+    if (n.includes('nordic')) return S('Ghutno ke bal mat par baitho, kisi se ya kisi pad ke neeche edi fasa lo.', 'Body ko ghutne se sir tak ek seedhi line me rakho.', 'Hamstrings se rokte hue jitna dheere ho sake aage girte jao.', 'Neeche haathon se zameen pakdo aur halka dhakka dekar wapas upar aao.');
+    if (n.includes('glute ham')) return S('GHR machine me pair fasa lo, ghutne pad ke theek peeche.', 'Body seedhi rakhte hue kamar se aage neeche jao.', 'Hamstrings aur glutes se body ko wapas upar khincho.', 'Upar ghutne mod kar body ko seedha karo, phir dheere wapas jao.');
+    if (n.includes('leg curl')) return S(
+      n.includes('lying') ? 'Machine par pet ke bal let jao, ghutne bench ke kinare se thode bahar.' : n.includes('seated') ? 'Machine par baitho, thigh pad ghutno ke upar tight karo.' : 'Machine ke saamne khade ho, ek pair ki edi ke peeche pad set karo.',
+      'Pad takhne ke theek upar ho, handle pakad lo.',
+      'Edi ko hips ki taraf mod kar wazan ko upar khincho.', 'Hamstrings ko 1 second squeeze karo.', 'Dheere wapas seedha karo, hips uthne mat do.');
+    if (n.includes('leg press')) return S(
+      n.includes('horizontal') ? 'Seat par baitho aur pair platform par kandhe jitne khule rakho.' : 'Seat par peeth aur hips poori tarah lagao, pair platform par kandhe jitne khule.',
+      one ? 'Ek pair platform ke beech me rakho, doosra zameen ya side par.' : 'Safety handle hatao aur pair se wazan sambhalo.',
+      'Ghutne mod kar platform ko neeche aane do jab tak ghutne lagbhag 90 degree na ho jaayein.',
+      'Edi se dhakelte hue platform ko upar le jao.', 'Upar ghutne poore lock mat karo. Kamar seat se uthne mat do.');
+    if (/hack|pendulum|v-squat|belt squat/.test(n)) return S(
+      n.includes('belt') ? 'Belt kamar par baandho aur platform par pair kandhe jitne khule rakho.' : `Machine me ${n.includes('reverse') ? 'chest pad ki taraf munh karke' : 'peeth pad se laga kar'} khade ho, kandhe pad ke neeche.`,
+      'Pair platform par thode aage aur kandhe jitne khule rakho.', 'Ghutne aur hips mod kar dheere neeche jao, ghutne panjon ki disha me.',
+      'Jitna aaram se neeche ja sako jao, peeth pad se chipki rahe.', 'Edi aur poore pair se dhakelte hue wapas upar aao.');
+    if (n.includes('sissy')) return S('Kisi cheez ko halka pakad kar panjon ke bal khade ho jao.', 'Ghutne aage le jaate hue body ko peeche jhukao, ghutne se sir tak seedhi line.', 'Jitna aaram se ho sake neeche jao, quads me khichav mehsoos karo.', 'Quads se wapas upar aao, hips aage rakho.');
+    if (n.includes('pistol')) return S('Ek pair par khade ho jao, doosra pair seedha aage hawa me.', 'Haath aage rakho balance ke liye.', 'Ek pair par dheere poori tarah neeche baitho, edi zameen se na uthe.', 'Edi se dhakelte hue wapas upar khade ho jao.');
+    if (n.includes('box jump')) return S('Box ke saamne kandhe jitne pair khole khade ho jao.', 'Haath peeche jhulao aur hips thode neeche lao.', 'Haath aage jhulate hue dono pairon se box par kood jao.', 'Box par naram ghutno ke saath utro aur seedhe khade ho jao.', 'Utar kar neeche aao, kood kar nahi.');
+    if (n.includes('step-up')) return S(`Bench ya box ke saamne khade ho${load ? ', haath me ' + load : ''}.`, 'Ek pair poora box par rakho.', 'Upar wale pair ki edi se dhakel kar box par khade ho jao.', 'Dheere usi pair se control karte hue neeche aao.', 'Ek side ke saare reps karo, phir doosra pair.');
+    if (n.includes('split squat')) return S(
+      n.includes('bulgarian') ? 'Bench se do kadam aage khade ho, peeche wale pair ka panja bench par rakho.' : n.includes('smith') ? 'Smith bar kandhon par rakho aur ek pair aage, ek peeche lambe kadam me khade ho.' : 'Ek pair aage, ek peeche lambe kadam me khade ho jao.',
+      load && !n.includes('smith') ? `Dono haath me ${load} latka lo.` : 'Seena upar, pet tight.',
+      'Peeche wale ghutne ko seedha neeche zameen ki taraf le jao.', 'Aage wala ghutna panjon ki disha me rahe, edi zameen par.', 'Aage wale pair ki edi se dhakel kar upar aao. Ek side poori karke pair badlo.');
+    if (n.includes('lunge')) return S(
+      `Seedhe khade ho jao${n.includes('barbell') ? ', barbell kandhon par' : load ? ', haath me ' + load : ', haath kamar par'}.`,
+      n.includes('lateral') ? 'Ek pair se side me bada kadam lo.' : n.includes('curtsy') ? 'Ek pair ko doosre pair ke peeche se tirchha le jao.' : n.includes('reverse') ? 'Ek pair se peeche bada kadam lo.' : 'Ek pair se aage bada kadam lo.',
+      n.includes('lateral') ? 'Usi ghutne ko mod kar hips peeche baitho, doosra pair seedha rahe.' : 'Dono ghutne mod kar neeche jao jab tak peeche wala ghutna zameen ke paas na aa jaye.',
+      n.includes('walking') ? 'Aage wale pair se dhakel kar khade ho aur agla kadam doosre pair se lo.' : 'Kaam wale pair ki edi se dhakel kar wapas shuru wali jagah aao.',
+      'Seena upar rakho, ghutna andar ki taraf na girne do.');
+    if (n.includes('squat')) {
+      const set = n.includes('front') ? 'Barbell kandhon ke aage, gale ke paas rakho, kohniyan upar.' : n.includes('zercher') ? 'Barbell ko kohniyon ke mod me pakdo, chest se lagakar.' : n.includes('overhead') ? 'Barbell ko chauda pakad kar sir ke upar haath seedhe karo.' : n.includes('safety') ? 'Safety bar kandhon par rakho aur handle aage se pakdo.' : n.includes('goblet') ? `${n.includes('kettlebell') ? 'Kettlebell' : 'Dumbbell'} ko chest ke saamne dono haath se pakdo.` : n.includes('dumbbell') ? 'Dono haath me dumbbell bagal me latka lo.' : n.includes('smith') ? 'Smith machine ki bar upper back par rakho, pair thode aage.' : n.includes('bodyweight') || n.includes('jump') ? 'Haath aage ya chest ke saamne rakho.' : 'Barbell ko upper back par rakho aur rack se nikal kar ek-do kadam peeche aao.';
+      return S(set, 'Pair kandhe jitne khule, panje thode bahar ki taraf.',
+        n.includes('box') ? 'Hips peeche le jaate hue box par halka baith jao, body loose mat karo.' : 'Hips peeche aur neeche le jaate hue baitho, jab tak thighs zameen ke barabar ya usse neeche na ho jaayein.',
+        n.includes('pause') ? 'Sabse neeche 2 second ruko, pet tight rakho.' : 'Ghutne panjon ki disha me rahein, peeth seedhi aur seena upar.',
+        n.includes('jump') ? 'Poori taakat se upar kood jao aur naram ghutno ke saath utro.' : 'Edi aur poore pair se dhakel kar wapas seedhe khade ho jao.');
+    }
+    if (n.includes('deadlift')) return S(
+      n.includes('dumbbell') ? 'Dono haath me dumbbell pakad kar seedhe khade ho.' : n.includes('single-leg') ? 'Ek haath ya dono haath me wazan lekar ek pair par khade ho.' : 'Barbell ko kandhe jitna chauda pakad kar seedhe khade ho.',
+      n.includes('stiff') ? 'Ghutne lagbhag seedhe rakho, bas lock mat karo.' : 'Ghutne halke se mode rakho.',
+      n.includes('single-leg') ? 'Hips peeche le jaate hue aage jhuko, doosra pair peeche seedha upar uthe.' : 'Hips peeche dhakelte hue wazan ko pairon ke paas se neeche sarkao.',
+      'Peeth seedhi rakho. Hamstrings me achha khichav aane tak hi neeche jao.', 'Glutes daba kar hips aage lao aur seedhe khade ho jao.');
+    if (n.includes('pull-through')) return S('Cable ko sabse neeche set karo, rope pairon ke beech se pakdo aur machine se munh mod kar khade ho.', 'Do kadam aage jao, pair kandhe se thode chaude.', 'Hips peeche dhakelo, rope pairon ke beech peeche jaane do.', 'Glutes daba kar hips aage lao aur seedhe khade ho jao.');
+    if (n.includes('kickback')) return S(n.includes('machine') ? 'Machine ke pad par chest rakho, ek pair ka panja plate par.' : 'Cable ko neeche set karo, strap takhne par baandho, machine ki taraf munh.', 'Pet tight, kamar seedhi.', 'Pair ko peeche aur upar dhakelo, glute ko squeeze karo.', 'Upar 1 second ruko, phir dheere wapas lao. Ek side poori karke pair badlo.');
+    if (n.includes('adduction')) return S('Machine par baitho, pad pairon ke andar ki taraf set karo, pair khule.', 'Peeth seat se lagi rahe.', 'Thighs ko andar dabate hue pad ko aapas me milao.', 'Ek pal ruko aur dheere wapas kholo.');
+    if (n.includes('abduction')) return S(n.includes('cable') ? 'Cable ko neeche set karo, strap bahar wale pair ke takhne par, machine bagal me.' : 'Machine par baitho, pad pairon ke bahar ki taraf.', 'Body seedhi aur pet tight rakho.', n.includes('cable') ? 'Pair ko seedha rakhte hue side me bahar uthao.' : 'Thighs ko bahar ki taraf dhakel kar pad kholo.', 'Hips ke side ki muscle ko squeeze karke dheere wapas lao.');
+    if (n.includes('lateral walk')) return S('Band ko ghutno ke upar ya takhno par daalo.', 'Pair kandhe jitne khule, ghutne halke mude, hips thode peeche.', 'Ek pair se side me chhota kadam lo, doosra pair peeche-peeche, band dheela na ho.', 'Kuch kadam ek taraf, phir utne hi doosri taraf.');
+    if (n.includes('frog')) return S('Peeth ke bal let jao, pairon ke talwe aapas me milao, ghutne bahar.', 'Edi hips ke paas lao.', 'Glutes daba kar hips upar uthao.', 'Upar 1 second ruko aur dheere neeche lao.');
+    if (n.includes('bridge') || n.includes('hip thrust')) {
+      const thrust = n.includes('thrust');
+      return S(
+        thrust ? (n.includes('machine') ? 'Machine par upper back pad se lagao, belt hips par.' : 'Upper back ko bench ke kinare se lagakar zameen par baitho.') : 'Peeth ke bal zameen par let jao, ghutne mude, pair zameen par.',
+        n.includes('smith') ? 'Smith bar hips ke upar rakho, pad ke saath.' : n.includes('barbell') || (thrust && !n.includes('machine') && !one) ? 'Barbell hips ki haddi ke upar rakho, pad lagakar.' : one ? 'Ek pair zameen par, doosra pair hawa me seedha.' : n.includes('machine') ? 'Handle pakdo aur pair platform par kandhe jitne khule rakho.' : 'Haath body ke bagal me zameen par.',
+        'Edi se dhakelte hue hips upar uthao jab tak ghutne se kandhe tak body seedhi line me na aa jaye.',
+        'Upar glutes ko 1-2 second zor se squeeze karo. Kamar zyada mat mode.', 'Dheere hips neeche lao aur agla rep.');
+    }
+    return null;
+  }
+  window.exSteps = ex => { try { const r = ex.muscle === 'Chest' ? chest(ex) : ex.muscle === 'Back' ? back(ex) : ex.muscle === 'Legs' ? legs(ex) : null; return r && r.map(cap); } catch (e) { return null; } };
 })();

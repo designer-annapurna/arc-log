@@ -474,11 +474,39 @@ setTimeout(guard, 0);
 function modal(html, onClick) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
   m.addEventListener('click', e => { if (e.target === m) close(); else onClick && onClick(e, close, m); });
-  const close = () => { m.remove(); clearTimeout(modalBackT);
+  const close = () => { if (!m.isConnected) return; sheetOut(m); m.remove(); clearTimeout(modalBackT);
     modalBackT = setTimeout(() => { if (!document.querySelector('.modal') && history.state && history.state.m) { histBack(1); } }, 0); };
   clearTimeout(modalBackT);
   if (!(history.state && history.state.m)) history.pushState({ ...(history.state || ROOT), m: 1 }, '');
-  document.body.appendChild(m); return { m, close };
+  document.body.appendChild(m); sheetIn(m, close); return { m, close };
+}
+/* bottom sheets slide up, can be dragged down to close, and slide away when closed */
+function sheetIn(m, close) {
+  requestAnimationFrame(() => { if (m.classList.contains('full')) return; const sh = m.querySelector('.sheet');
+    if (!sh.querySelector('.grab')) sh.insertAdjacentHTML('afterbegin', '<span class="grab" aria-hidden="true"></span>');
+    m.classList.add('rise');
+    let y0 = null, x0 = 0, dy = 0, drag = false;
+    const inScroll = t => { const sc = t.closest('.pk-list, .pg-list, .sh-list, .ss-pick'); return sc && sc.scrollTop > 0; };
+    const start = (x, y, t) => { if (t.closest('input, textarea, select') || sh.scrollTop > 0 || inScroll(t)) return; y0 = y; x0 = x; dy = 0; drag = false; };
+    const move = (x, y, e) => { if (y0 == null) return; dy = y - y0;
+      if (!drag) { if (dy > 10 && dy > Math.abs(x - x0)) { drag = true; sh.style.transition = 'none'; } else if (Math.abs(dy) > 10 || Math.abs(x - x0) > 10) { y0 = null; return; } else return; }
+      if (e && e.cancelable) e.preventDefault(); sh.style.transform = `translateY(${Math.max(0, dy)}px)`; };
+    const end = () => { if (y0 == null) return; y0 = null; if (!drag) return;
+      if (dy > Math.min(140, sh.offsetHeight * .3)) close(); else { sh.style.transition = 'transform .2s ease'; sh.style.transform = ''; }
+      sh.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); setTimeout(() => { drag = false; }, 0); };
+    sh.addEventListener('touchstart', e => e.touches.length === 1 && start(e.touches[0].clientX, e.touches[0].clientY, e.target), { passive: true });
+    sh.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
+    sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
+    sh.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') start(e.clientX, e.clientY, e.target); });
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && m.isConnected) move(e.clientX, e.clientY, null); });
+    addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && m.isConnected) end(); });
+  });
+}
+function sheetOut(m) {
+  if (m.classList.contains('full') || !m.classList.contains('rise')) return;
+  const g = m.cloneNode(true); g.className = 'modal-ghost'; g.setAttribute('aria-hidden', 'true'); document.body.appendChild(g);
+  const sh = g.querySelector('.sheet'); requestAnimationFrame(() => { g.classList.add('out'); if (sh) { sh.style.transition = 'transform .22s ease-in'; sh.style.transform = 'translateY(105%)'; } });
+  setTimeout(() => g.remove(), 260);
 }
 function ask(text, yes, danger) {
   modal(`<p class="h">${esc(text)}</p><div class="row"><button class="btn alt sp" data-a="no" type="button">Nahi</button><button class="btn ${danger ? 'red' : ''} sp" data-a="yes" type="button">Haan</button></div>`,
@@ -938,7 +966,7 @@ function hdInfo(k, it) {
     ck: ['✓ Set poora', 'Set poora hone par ✓ dabao. Tabhi set gina jaata hai aur rest timer chalta hai. Jin sets par ✓ nahi hoga, woh workout khatam karne par save nahi honge.']
   }[k];
   if (!D) return;
-  modal(`<div class="hd-sheet"><span class="hd-grab" aria-hidden="true"></span><p class="hd-t">${esc(D[0])}</p><p class="hd-d">${esc(D[1])}</p>
+  modal(`<div class="hd-sheet"><p class="hd-t">${esc(D[0])}</p><p class="hd-d">${esc(D[1])}</p>
     <button class="btn wide" data-a="ok" type="button">Samajh gaya!</button></div>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
 }
 let renamedAt = 0;
@@ -1016,7 +1044,7 @@ function exCard(it, i) {
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
     <button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${UI().ss && (S.active.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
-    <div class="prev">${prev ? 'Pichhli baar: ' + prev.map(s => fmtSet(ex, s)).join(', ') : 'Pehli baar'}</div>
+    ${prev ? '' : '<div class="prev">Pehli baar</div>'}
     <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="set-h">${[['set', 'Set'], ['prev', 'Pichhla'], ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prev && prev[j];
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
