@@ -115,7 +115,7 @@ async function load(user) {
 const WA_DEFAULT = '916375996245';   /* Abhinav's WhatsApp; the admin page can change it (config/app) */
 let accUnsub = null, readOk = false, WA = WA_DEFAULT;
 const isAdminUser = u => (u.email || '').toLowerCase() === ADMIN && u.emailVerified !== false;
-const accFrom = d => ({ status: d.status || 'pending', unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', age: d.age || null, gender: d.gender || '', wa: WA });
+const accFrom = d => ({ status: d.status || 'pending', unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', phoneAt: +d.phoneAt || 0, age: d.age || null, gender: d.gender || '', wa: WA });
 async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app')); WA = (c.exists() && String(c.data().wa || '').replace(/\D/g, '')) || WA_DEFAULT; } catch (e) { } }
 function afterAccess(user) {
   const m = App.accMode(), canRead = m === 'full' || m === 'ro';
@@ -150,7 +150,7 @@ async function accessCheck(user) {
 /* copy profile fields (or just the phone, from the waiting screen) into access/{uid} so the admin page can show them */
 window.cloudProfile = async (p, phoneOnly) => {
   const u = auth.currentUser; if (!u || isAdminUser(u) || !p) return false;
-  const data = phoneOnly ? { phone: p.phone || '' } : { name: String(p.name || '').slice(0, 40), age: p.age || null, gender: String(p.gender || '').slice(0, 20), phone: p.phone || '' };
+  const data = phoneOnly ? { phone: p.phone || '', phoneAt: +p.phoneAt || Date.now() } : { name: String(p.name || '').slice(0, 40), age: p.age || null, gender: String(p.gender || '').slice(0, 20), phone: p.phone || '', phoneAt: +p.phoneAt || 0 };
   try { await updateDoc(doc(db, 'access', u.uid), data); return true; } catch (e) { return false; }
 };
 window.cloudAccessCheck = () => auth.currentUser ? accessCheck(auth.currentUser) : null;

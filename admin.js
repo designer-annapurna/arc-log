@@ -21,7 +21,7 @@ addEventListener('popstate', () => { if (backing) { backing = false; if (documen
   const ms = document.querySelectorAll('.modal'); if (ms.length) { popping = true; ms[ms.length - 1].remove(); } });
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=62', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=63', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -70,6 +70,15 @@ const ini = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] |
 const left = c => c.unlimited ? Infinity : c.exp ? (c.exp - now()) / DAY : -Infinity;
 const group = c => c.status === 'pending' ? 'pending' : c.status === 'active' ? (left(c) > 0 ? 'active' : 'over') : 'band';
 const fmtPh = p => /^\+91\d{10}$/.test(p || '') ? '+91 ' + p.slice(3, 8) + ' ' + p.slice(8) : (p || '');
+/* same rule as the app: 10-digit Indian numbers get +91; others need + and 8–15 digits */
+function normPhone(x) {
+  let d = String(x || '').replace(/[\s().-]/g, ''); if (!d) return null;
+  const plus = d.startsWith('+'); d = d.replace(/^\+/, ''); if (!/^\d+$/.test(d)) return null;
+  if (!plus) { if (d.length === 11 && d[0] === '0') d = d.slice(1); if (d.length === 10) return /^[6-9]/.test(d) ? '+91' + d : null;
+    return d.length === 12 && d.startsWith('91') && /^[6-9]/.test(d[2]) ? '+' + d : null; }
+  if (d.startsWith('91')) return d.length === 12 && /^[6-9]/.test(d[2]) ? '+' + d : null;
+  return d.length >= 8 && d.length <= 15 ? '+' + d : null;
+}
 const PLANS = [[30, '30 din'], [90, '90 din'], [180, '180 din'], [365, '1 saal'], ['unl', 'Unlimited']];
 async function loadCl() {
   clErr = '';
@@ -103,8 +112,8 @@ function vCl() {
   const qi = $('cq'); if (qi) qi.oninput = e => { cq = e.target.value; const pos = e.target.selectionStart; vCl(); const n = $('cq'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 function clLog() {
-  const W = { approve: 'Approve kiya', extend: 'Badhaya', unlimited: 'Unlimited kiya', revoke: 'Band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya' };
-  return `<div class="log">${CLOG.length ? CLOG.map(l => `<div class="lg"><div class="t">${dtt(tsMs(l.at))} · ${esc(l.by || '')}</div><div class="w"><b>${W[l.action] || esc(l.action)}:</b> ${esc(l.name || l.email || '')}${l.days ? ` <span class="meta">· ${l.days === 'unl' ? 'Unlimited' : l.days + ' din'}</span>` : ''}${l.until ? ` <span class="meta">· ${dt(l.until)} tak</span>` : ''}</div></div>`).join('') : '<p class="meta">Abhi koi entry nahi.</p>'}</div>`;
+  const W = { approve: 'Approve kiya', extend: 'Badhaya', unlimited: 'Unlimited kiya', revoke: 'Band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla' };
+  return `<div class="log">${CLOG.length ? CLOG.map(l => `<div class="lg"><div class="t">${dtt(tsMs(l.at))} · ${esc(l.by || '')}</div><div class="w"><b>${W[l.action] || esc(l.action)}:</b> ${esc(l.name || l.email || '')}${l.days ? ` <span class="meta">· ${l.days === 'unl' ? 'Unlimited' : l.days + ' din'}</span>` : ''}${l.until ? ` <span class="meta">· ${dt(l.until)} tak</span>` : ''}${l.action === 'phone' && l.phone ? ` <span class="meta">· ${esc(fmtPh(l.phone))}${l.before ? ' (pehle ' + esc(fmtPh(l.before)) + ')' : ''}</span>` : ''}</div></div>`).join('') : '<p class="meta">Abhi koi entry nahi.</p>'}</div>`;
 }
 function sheet(html) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
@@ -120,7 +129,8 @@ const planPatch = (days, from) => days === 'unl' ? { status: 'active', unlimited
 function clSheet(c) {
   const g = group(c), extendable = g === 'active' && !c.unlimited;
   const head = `<h2>${esc(c.name || 'Naam nahi')}</h2><p class="meta" style="word-break:break-all">${esc(c.email || '')}${c.age ? ' · ' + c.age + ' yrs' : ''}${c.gender ? ' · ' + esc(c.gender) : ''}</p>
-    ${c.phone ? `<div class="phrow"><span class="sp"><b>📞 ${esc(fmtPh(c.phone))}</b></span><a class="btn alt sm" href="tel:${esc(c.phone)}">Call</a><a class="btn sm wa" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a></div>` : '<p class="meta noph" style="margin-top:6px">Client ne abhi mobile number nahi diya.</p>'}
+    ${c.phone ? `<div class="phrow"><span class="sp"><b>📞 ${esc(fmtPh(c.phone))}</b></span><a class="btn alt sm" href="tel:${esc(c.phone)}">Call</a><a class="btn sm wa" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a><button class="ic" type="button" data-ph aria-label="Number badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/></svg></button></div>`
+      : '<div class="phrow"><span class="sp meta noph">Mobile number nahi diya</span><button class="btn alt sm" type="button" data-ph>+ Number daalo</button></div>'}
     <div class="info">${g === 'pending' ? `Request: ${dtt(c.req)}<br>Plan chuno. Din aaj se ginne shuru honge.`
       : g === 'active' ? (c.unlimited ? 'Unlimited plan chal raha hai.' : `<b>${Math.ceil(left(c))} din baaki</b> · ${dt(c.exp)} tak`)
       : g === 'over' ? `Plan ${dt(c.exp)} ko khatam hua. Abhi sirf history dekh sakte hain.`
@@ -143,6 +153,7 @@ function clSheet(c) {
   const busy = on => m.querySelectorAll('button').forEach(b => b.disabled = on);
   const run = async (fn, okMsg) => { busy(true); try { await fn(); close(); toast(okMsg); await loadCl(); render(); } catch (x) { busy(false); err(x && x.code === 'permission-denied' ? 'Permission nahi mili. Admin account se login ho? Rules publish hue?' : 'Save nahi hua. Internet check karke dobara try karo.'); } };
   m.addEventListener('click', e => {
+    if (e.target.closest('[data-ph]')) { close(); return phSheet(c); }
     const d = e.target.closest('[data-d]');
     if (d) { pick = d.dataset.d === 'unl' ? 'unl' : +d.dataset.d; $('cD').value = ''; err(''); m.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b === d)); return; }
     if (e.target.closest('[data-go]')) {
@@ -162,6 +173,24 @@ function clSheet(c) {
         rej ? 'App nahi khulegi. Baad me chaho to plan de sakte ho.' : 'App turant band ho jayegi. Data mitega nahi, baad me wapas chalu kar sakte ho.', rej ? 'Haan, reject' : 'Haan, band karo',
         async () => { try { await setAcc(c, { status: rej ? 'rejected' : 'revoked' }, rej ? 'reject' : 'revoke'); toast(rej ? 'Reject kar diya' : 'Access band kar diya'); await loadCl(); render(); } catch (x) { toast('Kaam nahi hua. Dobara try karo.', true); } }); }
   });
+}
+/* admin adds or changes a client's number; phoneAt makes the client's app take it into their profile */
+function phSheet(c) {
+  const { m, close } = sheet(`<h2>${c.phone ? 'Number badlo' : 'Number daalo'}</h2><p class="meta">${esc(c.name || c.email || '')}</p>
+    <label class="l" for="phN">Mobile number</label><input class="in" id="phN" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="98765 43210" value="${esc(fmtPh(c.phone || ''))}">
+    <p class="hint">10 digit number par +91 apne aap lag jayega. Doosre desh ka number + ke saath likho.</p>
+    <p class="err" id="phErr" role="alert"></p>
+    <div class="two" style="margin-top:10px"><button class="btn alt" type="button" data-x>Cancel</button><button class="btn" type="button" data-ok>Save karo</button></div>`);
+  const inp = $('phN'); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  m.oninput = () => { $('phErr').textContent = ''; inp.classList.remove('bad'); };
+  m.addEventListener('click', async e => { const ok = e.target.closest('[data-ok]'); if (!ok) return;
+    const ph = normPhone(inp.value);
+    if (!ph) { $('phErr').textContent = 'Mobile number sahi likho (10 digit, jaise 98765 43210).'; inp.classList.add('bad'); inp.focus(); return; }
+    if (ph === c.phone) return close();
+    ok.disabled = true;
+    try { await setAcc(c, { phone: ph, phoneAt: Date.now(), phoneBy: USER.email }, 'phone', { phone: ph, before: c.phone || null });
+      close(); toast(`${c.name || 'Client'}: ${fmtPh(ph)} ✓`); await loadCl(); render(); }
+    catch (x) { ok.disabled = false; $('phErr').textContent = x && x.code === 'permission-denied' ? 'Permission nahi mili. Admin account se login ho?' : 'Save nahi hua. Internet check karke dobara try karo.'; } });
 }
 function confirmAcc(title, text, yes, onYes) {
   const { m, close } = sheet(`<h2>${esc(title)}</h2><p class="meta">${esc(text)}</p><div class="two" style="margin-top:14px"><button class="btn alt" type="button" data-x>Nahi</button><button class="btn red" type="button" data-ok>${esc(yes)}</button></div>`);

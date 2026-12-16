@@ -356,7 +356,7 @@ function cleanProfile(p) {
   if (!p || typeof p !== 'object') return null;
   const name = String(p.name || '').normalize('NFC').replace(/[^\p{L}\p{M} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40);
   const age = Math.round(+p.age), gender = GENDERS.includes(p.gender) ? p.gender : '';
-  return name.length >= 2 ? { name, age: age >= 10 && age <= 100 ? age : null, gender, phone: normPhone(p.phone) || '' } : null;
+  return name.length >= 2 ? { name, age: age >= 10 && age <= 100 ? age : null, gender, phone: normPhone(p.phone) || '', phoneAt: +p.phoneAt || 0 } : null;
 }
 function profileErr(name, age, gender, phone) {
   const n = String(name || '').trim();
@@ -386,23 +386,32 @@ function profileSheet(first) {
       if (a.dataset.a === 'pfLater') { try { sessionStorage.setItem('arc_pf_later', '1'); } catch (x) { } return close(); }
       const n = m.querySelector('#pfN').value, ag = m.querySelector('#pfA').value, g = m.querySelector('#pfG').value, ph = m.querySelector('#pfP').value, er = profileErr(n, ag, g, ph);
       if (er) { m.querySelector('#pfErr').textContent = er; m.querySelector(er === PHONE_ERR ? '#pfP' : /age/i.test(er) ? '#pfA' : /gender/i.test(er) ? '#pfG' : '#pfN').focus(); return; }
-      S.profile = cleanProfile({ name: n, age: ag, gender: g, phone: ph }); save(); profSync(); close(); render(); toast('Profile save ho gayi ✓'); });
+      const old = S.profile || {}, np = normPhone(ph);
+      S.profile = cleanProfile({ name: n, age: ag, gender: g, phone: ph, phoneAt: np !== old.phone ? Date.now() : old.phoneAt }); save(); profSync(); close(); render(); toast('Profile save ho gayi ✓'); });
   m.oninput = () => { m.querySelector('#pfErr').textContent = ''; };
 }
 /* new email accounts bring their profile from the sign-up form; others get asked once */
 function profileCheck() {
   if (!S || !USER || accMode() !== 'full') return;
   if (!S.profile) { try { const pend = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); if (pend && pend.email === USER.email) { S.profile = cleanProfile({ ...pend, phone: pend.phone || (ACC && ACC.phone) }); localStorage.removeItem('arclog_pending_profile'); if (S.profile) { save(); render(); } } } catch (e) { } }
-  /* number given on the waiting screen (Google sign-up) comes into the profile */
-  if (S.profile && !S.profile.phone && ACC && normPhone(ACC.phone)) { S.profile = { ...S.profile, phone: normPhone(ACC.phone) }; save(); render(); }
+  phoneAdopt();
   profSync();
   let later = false; try { later = !!sessionStorage.getItem('arc_pf_later'); } catch (e) { }
   if ((!S.profile || (!S.profile.phone && !(ACC && ACC.admin))) && !later && !document.querySelector('.modal')) profileSheet(true);
 }
 /* the admin sees name / age / gender / mobile from access/{uid}, so keep that copy in step with the profile */
+/* a number the admin added or changed (or one given on the waiting screen) comes into the profile;
+   phoneAt (ms) says which copy is newer, so neither side overwrites the other's change */
+function phoneAdopt() {
+  const p = S && S.profile, ph = ACC && normPhone(ACC.phone);
+  if (!p || !ph || ph === p.phone || accMode() !== 'full') return false;
+  if (p.phone && (ACC.phoneAt || 0) <= (p.phoneAt || 0)) return false;
+  S.profile = { ...p, phone: ph, phoneAt: ACC.phoneAt || Date.now() }; save(); return true;
+}
 function profSync() { const p = S && S.profile; if (!p || !ACC || ACC.admin || !window.cloudProfile) return;
+  if (ACC.phone && ACC.phone !== p.phone && (ACC.phoneAt || 0) > (p.phoneAt || 0)) return;   /* admin's newer number wins */
   if (ACC.name === p.name && (ACC.phone || '') === (p.phone || '') && (ACC.age || null) === (p.age || null) && (ACC.gender || '') === (p.gender || '')) return;
-  window.cloudProfile(p).then(ok => { if (ok && ACC) { Object.assign(ACC, { name: p.name, phone: p.phone || '', age: p.age || null, gender: p.gender || '' }); try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { } } }); }
+  window.cloudProfile(p).then(ok => { if (ok && ACC) { Object.assign(ACC, { name: p.name, phone: p.phone || '', phoneAt: p.phoneAt || 0, age: p.age || null, gender: p.gender || '' }); try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { } } }); }
 const TRASH_DAYS = 30;
 /* deleted saved workouts and history workouts wait here for 30 days, then go for good */
 function trashPut(kind, item) { if (!item) return; S.trash = [{ id: uid(), kind, at: Date.now(), item: JSON.parse(JSON.stringify(item)) }, ...(S.trash || [])].slice(0, 60); }
@@ -436,6 +445,7 @@ const RO = () => accMode() === 'ro';
 function setAccess(a) {
   ACC = a ? { ...a, exp: tsMs(a.exp) } : null;
   if (USER && ACC && !['wait', 'offline'].includes(ACC.status)) try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { }
+  if (S && USER && phoneAdopt() && tab === 'more') render();
   accRefresh(true);
 }
 function accCached(uid) { try { const a = JSON.parse(localStorage.getItem(accKey(uid)) || 'null'); return a && a.status ? a : null; } catch (e) { return null; } }
@@ -481,9 +491,9 @@ function vGate() {
   g.onclick = async e => { const b = e.target.closest('[data-g]'); if (!b) return;
     if (b.dataset.g === 'out') return window.cloudLogout && window.cloudLogout();
     if (b.dataset.g === 'ph') { const ph = normPhone($('gPh').value); if (!ph) { $('gPhErr').textContent = PHONE_ERR; $('gPh').focus(); return; }
-      b.disabled = true; const ok = window.cloudProfile && await window.cloudProfile({ phone: ph }, true);
+      b.disabled = true; const at = Date.now(), ok = window.cloudProfile && await window.cloudProfile({ phone: ph, phoneAt: at }, true);
       if (!ok) { b.disabled = false; $('gPhErr').textContent = 'Save nahi hua. Internet check karke dobara try karo.'; return; }
-      ACC.phone = ph; try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (x) { } vGate(); toast('Number save ho gaya ✓'); return; }
+      ACC.phone = ph; ACC.phoneAt = at; try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (x) { } vGate(); toast('Number save ho gaya ✓'); return; }
     b.disabled = true; b.textContent = 'Check ho raha hai…';
     const r = window.cloudAccessCheck ? await window.cloudAccessCheck() : null;
     if (LOCKED()) { vGate(); if (r === 'same') toast('Abhi approval nahi mila', 'info'); } };
