@@ -115,7 +115,7 @@ async function load(user) {
 const WA_DEFAULT = '916375996245';   /* Abhinav's WhatsApp; the admin page can change it (config/app) */
 let accUnsub = null, readOk = false, WA = WA_DEFAULT;
 const isAdminUser = u => (u.email || '').toLowerCase() === ADMIN && u.emailVerified !== false;
-const accFrom = d => ({ status: d.status || 'pending', unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', wa: WA });
+const accFrom = d => ({ status: d.status || 'pending', unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', age: d.age || null, gender: d.gender || '', wa: WA });
 async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app')); WA = (c.exists() && String(c.data().wa || '').replace(/\D/g, '')) || WA_DEFAULT; } catch (e) { } }
 function afterAccess(user) {
   const m = App.accMode(), canRead = m === 'full' || m === 'ro';
@@ -124,8 +124,8 @@ function afterAccess(user) {
 }
 function pendingProfile(user) {
   let p = null; try { p = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); } catch (e) { }
-  if (p && p.email === user.email) return { name: String(p.name || '').trim().slice(0, 40), age: Math.round(+p.age) || null, gender: String(p.gender || '').slice(0, 20) };
-  return { name: String(user.displayName || '').trim().slice(0, 40), age: null, gender: '' };
+  if (p && p.email === user.email) return { name: String(p.name || '').trim().slice(0, 40), age: Math.round(+p.age) || null, gender: String(p.gender || '').slice(0, 20), phone: App.normPhone(p.phone) || '' };
+  return { name: String(user.displayName || '').trim().slice(0, 40), age: null, gender: '', phone: '' };
 }
 async function accessCheck(user) {
   if (isAdminUser(user)) { App.setAccess({ admin: true, status: 'active', unlimited: true, wa: '' }); afterAccess(user); return 'same'; }
@@ -141,12 +141,18 @@ async function accessCheck(user) {
   await getWa();
   if (!snap.exists()) {
     const p = pendingProfile(user);
-    try { await setDoc(ref, { status: 'pending', email: user.email || '', name: p.name, age: p.age, gender: p.gender, requestedAt: serverTimestamp() }); } catch (e) { }
-    App.setAccess({ status: 'pending', name: p.name, wa: WA });
+    try { await setDoc(ref, { status: 'pending', email: user.email || '', name: p.name, age: p.age, gender: p.gender, phone: p.phone, requestedAt: serverTimestamp() }); } catch (e) { }
+    App.setAccess({ status: 'pending', name: p.name, phone: p.phone, age: p.age, gender: p.gender, wa: WA });
   } else App.setAccess(accFrom(snap.data()));
   afterAccess(user);
   return App.accMode() === before ? 'same' : 'changed';
 }
+/* copy profile fields (or just the phone, from the waiting screen) into access/{uid} so the admin page can show them */
+window.cloudProfile = async (p, phoneOnly) => {
+  const u = auth.currentUser; if (!u || isAdminUser(u) || !p) return false;
+  const data = phoneOnly ? { phone: p.phone || '' } : { name: String(p.name || '').slice(0, 40), age: p.age || null, gender: String(p.gender || '').slice(0, 20), phone: p.phone || '' };
+  try { await updateDoc(doc(db, 'access', u.uid), data); return true; } catch (e) { return false; }
+};
 window.cloudAccessCheck = () => auth.currentUser ? accessCheck(auth.currentUser) : null;
 /* approve / extend / revoke on the admin page shows up here at once */
 function watchAccess(user) {
@@ -271,9 +277,9 @@ $('authForm').onsubmit = async e => {
   if (mode !== 'reset' && !pw) { err.textContent = 'Password daalo.'; $('aPw').focus(); return; }
   if (mode === 'signup' && pw.length < 6) { err.textContent = 'Password kam se kam 6 akshar ka rakho.'; $('aPw').focus(); return; }
   if (mode === 'signup' && pw.length > 128) { err.textContent = 'Password 128 akshar se chhota rakho.'; $('aPw').focus(); return; }
-  if (mode === 'signup') { const pe = App.profileErr($('aName').value, $('aAge').value, $('aGender').value);
-    if (pe) { err.textContent = pe; ($('aName').value.trim().length < 2 || /naam/i.test(pe) ? $('aName') : /age/i.test(pe) ? $('aAge') : $('aGender')).focus(); return; }
-    try { localStorage.setItem('arclog_pending_profile', JSON.stringify({ email, name: $('aName').value, age: $('aAge').value, gender: $('aGender').value })); } catch (x) { } }
+  if (mode === 'signup') { const pe = App.profileErr($('aName').value, $('aAge').value, $('aGender').value, $('aPhone').value);
+    if (pe) { err.textContent = pe; (/naam/i.test(pe) ? $('aName') : /age/i.test(pe) ? $('aAge') : /gender/i.test(pe) ? $('aGender') : $('aPhone')).focus(); return; }
+    try { localStorage.setItem('arclog_pending_profile', JSON.stringify({ email, name: $('aName').value, age: $('aAge').value, gender: $('aGender').value, phone: App.normPhone($('aPhone').value) })); } catch (x) { } }
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Ruko…';
   try {
     if (mode === 'login') await signInWithEmailAndPassword(auth, email, pw);

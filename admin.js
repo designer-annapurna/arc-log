@@ -21,7 +21,7 @@ addEventListener('popstate', () => { if (backing) { backing = false; if (documen
   const ms = document.querySelectorAll('.modal'); if (ms.length) { popping = true; ms[ms.length - 1].remove(); } });
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=61', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=62', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -69,6 +69,7 @@ const dtt = ms => ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', mo
 const ini = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
 const left = c => c.unlimited ? Infinity : c.exp ? (c.exp - now()) / DAY : -Infinity;
 const group = c => c.status === 'pending' ? 'pending' : c.status === 'active' ? (left(c) > 0 ? 'active' : 'over') : 'band';
+const fmtPh = p => /^\+91\d{10}$/.test(p || '') ? '+91 ' + p.slice(3, 8) + ' ' + p.slice(8) : (p || '');
 const PLANS = [[30, '30 din'], [90, '90 din'], [180, '180 din'], [365, '1 saal'], ['unl', 'Unlimited']];
 async function loadCl() {
   clErr = '';
@@ -91,13 +92,13 @@ function dlHtml(c) {
 function vCl() {
   if (clErr) { main.innerHTML = `<div class="center"><p class="meta" style="max-width:340px">${esc(clErr)}</p><button class="btn alt" type="button" data-reload>↻ Dobara try karo</button></div>`; return; }
   const ws = cq.toLowerCase().split(/\s+/).filter(Boolean), cnt = k => CL.filter(c => group(c) === k).length;
-  const list = CL.filter(c => group(c) === ctab && ws.every(w => ((c.name || '') + ' ' + (c.email || '')).toLowerCase().includes(w)))
+  const list = CL.filter(c => group(c) === ctab && ws.every(w => ((c.name || '') + ' ' + (c.email || '') + ' ' + (c.phone || '')).toLowerCase().includes(w.replace(/^0(?=\d{10}$)/, ''))))
     .sort((a, b) => ctab === 'pending' ? (b.req || 0) - (a.req || 0) : ctab === 'active' ? left(a) - left(b) : ctab === 'over' ? (b.exp || 0) - (a.exp || 0) : (b.upd || 0) - (a.upd || 0));
   const T = [['pending', 'Pending'], ['active', 'Active'], ['over', 'Khatam'], ['band', 'Band'], ['log', 'Log']];
   main.innerHTML = `<div class="chips" style="margin-top:14px">${T.map(([k, t]) => `<button type="button" data-ct="${k}" aria-pressed="${k === ctab}">${t}${k !== 'log' ? ` (${cnt(k)})` : ''}</button>`).join('')}</div>
-    ${ctab === 'log' ? clLog() : `<div class="tools" style="margin-top:4px"><input class="in" id="cq" type="search" placeholder="Naam ya email search karo…" value="${esc(cq)}" autocomplete="off"></div>
+    ${ctab === 'log' ? clLog() : `<div class="tools" style="margin-top:4px"><input class="in" id="cq" type="search" placeholder="Naam, email ya number search karo…" value="${esc(cq)}" autocomplete="off"></div>
     <p class="count">${{ pending: 'Approval ka intezaar kar rahe hain. Tap karke plan chuno.', active: 'Plan chal raha hai. Sabse kam din wale upar. 7 din se kam = laal.', over: 'Plan khatam: ye sirf purani history dekh sakte hain.', band: 'Access band ya request reject. Data safe hai.' }[ctab]}</p>
-    <div class="list">${list.map(c => `<button class="row crow" type="button" data-c="${esc(c.id)}"><span class="av">${esc(ini(c.name || c.email))}</span><span class="sp"><b>${esc(c.name || 'Naam nahi')}</b><span class="meta">${esc(c.email || '')}${c.age ? ' · ' + c.age + ' yrs' : ''}${c.gender ? ' · ' + esc(c.gender) : ''}</span></span>${dlHtml(c)}</button>`).join('') || '<p class="meta" style="text-align:center;margin:24px 0">Yahan koi nahi hai.</p>'}</div>`}
+    <div class="list">${list.map(c => `<button class="row crow" type="button" data-c="${esc(c.id)}"><span class="av">${esc(ini(c.name || c.email))}</span><span class="sp"><b>${esc(c.name || 'Naam nahi')}</b><span class="meta">${esc(c.email || '')}${c.age ? ' · ' + c.age + ' yrs' : ''}${c.gender ? ' · ' + esc(c.gender) : ''}</span><span class="meta ph">${c.phone ? '📞 ' + esc(fmtPh(c.phone)) : '<span class="noph">Number nahi diya</span>'}</span></span>${dlHtml(c)}</button>`).join('') || '<p class="meta" style="text-align:center;margin:24px 0">Yahan koi nahi hai.</p>'}</div>`}
     <div class="wa-row"><span class="sp"><b style="font-size:14px">Client WhatsApp number</b><span class="meta" style="display:block">${WA ? '+' + esc(WA) : 'Abhi set nahi hai: clients ko WhatsApp button nahi dikhega'}</span></span><button class="btn alt sm" type="button" data-wa>${WA ? 'Badlo' : 'Set karo'}</button></div>`;
   const qi = $('cq'); if (qi) qi.oninput = e => { cq = e.target.value; const pos = e.target.selectionStart; vCl(); const n = $('cq'); n.focus(); n.setSelectionRange(pos, pos); };
 }
@@ -119,6 +120,7 @@ const planPatch = (days, from) => days === 'unl' ? { status: 'active', unlimited
 function clSheet(c) {
   const g = group(c), extendable = g === 'active' && !c.unlimited;
   const head = `<h2>${esc(c.name || 'Naam nahi')}</h2><p class="meta" style="word-break:break-all">${esc(c.email || '')}${c.age ? ' · ' + c.age + ' yrs' : ''}${c.gender ? ' · ' + esc(c.gender) : ''}</p>
+    ${c.phone ? `<div class="phrow"><span class="sp"><b>📞 ${esc(fmtPh(c.phone))}</b></span><a class="btn alt sm" href="tel:${esc(c.phone)}">Call</a><a class="btn sm wa" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a></div>` : '<p class="meta noph" style="margin-top:6px">Client ne abhi mobile number nahi diya.</p>'}
     <div class="info">${g === 'pending' ? `Request: ${dtt(c.req)}<br>Plan chuno. Din aaj se ginne shuru honge.`
       : g === 'active' ? (c.unlimited ? 'Unlimited plan chal raha hai.' : `<b>${Math.ceil(left(c))} din baaki</b> · ${dt(c.exp)} tak`)
       : g === 'over' ? `Plan ${dt(c.exp)} ko khatam hua. Abhi sirf history dekh sakte hain.`
@@ -269,6 +271,22 @@ main.addEventListener('click', async e => {
 $('tabs').onclick = async e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; if (tab === 'cl') await loadCl(); render(); scrollTo(0, 0); };
 $('fab').onclick = () => form(null);
 $('out').onclick = () => signOut(auth);
+/* ---------- install as its own app (admin/ has its own manifest and icon) ---------- */
+let instP = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const instShow = () => { $('inst').hidden = standalone(); };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instP = e; instShow(); });
+addEventListener('appinstalled', () => { instP = null; $('inst').hidden = true; toast('Admin app install ho gayi ✓'); });
+instShow();
+$('inst').onclick = async () => {
+  if (instP) { const p = instP; instP = null; p.prompt(); try { await p.userChoice; } catch (x) { } instShow(); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const { m } = sheet(`<h2>Admin app install karo</h2><p class="meta">Ye Arc Log app se alag, apne icon ke saath install hogi.</p>
+    ${ios ? '<ol class="steps"><li>Ye page <b>Safari</b> me kholo.</li><li>Neeche <b>Share</b> button (⬆) dabao.</li><li><b>Add to Home Screen</b> chuno, phir <b>Add</b>.</li></ol>'
+      : '<ol class="steps"><li>Ye page <b>Chrome</b> me kholo.</li><li>Upar ⋮ menu dabao.</li><li><b>Install app</b> (ya <b>Add to Home screen</b>) chuno.</li></ol>'}
+    <button class="btn alt" type="button" data-x style="width:100%;margin-top:14px">Theek hai</button>`);
+};
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 
 function loginView(msg) {
   $('tabs').hidden = true; $('fab').hidden = true; $('out').hidden = !USER; $('who').textContent = USER ? USER.email : '';

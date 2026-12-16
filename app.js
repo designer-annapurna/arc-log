@@ -335,25 +335,37 @@ const App = {
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine'),
   loggedOut() { S = null; USER = null; ACC = null; showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
-  profileErr: (n, a, g) => profileErr(n, a, g),
+  profileErr: (n, a, g, ph) => profileErr(n, a, g, ph), normPhone: x => normPhone(x),
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
 };
 window.App = App;
-/* ---------- profile: name, age, gender ---------- */
+/* ---------- profile: name, age, gender, mobile number ---------- */
 const GENDERS = ['Male', 'Female', 'Other', 'Batana nahi'];
+/* mobile number → "+91XXXXXXXXXX" (10-digit Indian numbers get +91), or null if it doesn't look right */
+function normPhone(x) {
+  let d = String(x || '').replace(/[\s().-]/g, ''); if (!d) return null;
+  const plus = d.startsWith('+'); d = d.replace(/^\+/, ''); if (!/^\d+$/.test(d)) return null;
+  if (!plus) { if (d.length === 11 && d[0] === '0') d = d.slice(1); if (d.length === 10) return /^[6-9]/.test(d) ? '+91' + d : null;
+    return d.length === 12 && d.startsWith('91') && /^[6-9]/.test(d[2]) ? '+' + d : null; }
+  if (d.startsWith('91')) return d.length === 12 && /^[6-9]/.test(d[2]) ? '+' + d : null;
+  return d.length >= 8 && d.length <= 15 ? '+' + d : null;
+}
+const fmtPhone = p => /^\+91\d{10}$/.test(p || '') ? '+91 ' + p.slice(3, 8) + ' ' + p.slice(8) : (p || '');
+const PHONE_ERR = 'Mobile number sahi likho (10 digit, jaise 98765 43210).';
 function cleanProfile(p) {
   if (!p || typeof p !== 'object') return null;
   const name = String(p.name || '').normalize('NFC').replace(/[^\p{L}\p{M} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40);
   const age = Math.round(+p.age), gender = GENDERS.includes(p.gender) ? p.gender : '';
-  return name.length >= 2 ? { name, age: age >= 10 && age <= 100 ? age : null, gender } : null;
+  return name.length >= 2 ? { name, age: age >= 10 && age <= 100 ? age : null, gender, phone: normPhone(p.phone) || '' } : null;
 }
-function profileErr(name, age, gender) {
+function profileErr(name, age, gender, phone) {
   const n = String(name || '').trim();
   if (n.length < 2) return 'Naam kam se kam 2 akshar ka likho.';
   if (n.length > 40) return 'Naam 40 akshar se chhota rakho.';
   if (/[^\p{L}\p{M} .'-]/u.test(n)) return 'Naam me sirf akshar likho (number ya symbol nahi).';
   const a = String(age).trim(); if (!/^\d{1,3}$/.test(a) || +a < 10 || +a > 100) return 'Age 10 se 100 years ke beech likho.';
   if (!GENDERS.includes(gender)) return 'Gender chuno.';
+  if (!normPhone(phone)) return PHONE_ERR;
   return '';
 }
 const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '🙂';
@@ -363,26 +375,34 @@ function profBtn() { const b = $('profBtn'); if (!b) return; if (!S || !USER) { 
 function profileSheet(first) {
   const p = S.profile || {}, gName = (window.cloudUser && window.cloudUser() && window.cloudUser().displayName) || '';
   const { m, close } = modal(`<p class="h" style="margin:0">${first ? 'Apni profile banao' : 'Profile edit karo'}</p>
-    <p class="small mute" style="margin:4px 0 6px">${first ? 'Bas 3 cheezein, phir shuru karte hain.' : ''}</p>
+    <p class="small mute" style="margin:4px 0 6px">${first ? (S.profile ? 'Apna mobile number daal do, taaki Abhinav aapse baat kar sakein.' : 'Bas 4 cheezein, phir shuru karte hain.') : ''}</p>
     <label class="l" for="pfN">Naam</label><input class="in" id="pfN" maxlength="40" autocomplete="name" value="${esc(p.name || gName)}">
     <div class="he-two"><div><label class="l" for="pfA">Age (years)</label><input class="in" id="pfA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${p.age || ''}"></div>
     <div><label class="l" for="pfG">Gender</label><select class="in" id="pfG"><option value="">Chuno</option>${GENDERS.map(g => `<option ${g === p.gender ? 'selected' : ''}>${g}</option>`).join('')}</select></div></div>
+    <label class="l" for="pfP">Mobile number</label><input class="in" id="pfP" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210" value="${esc(fmtPhone(p.phone || (ACC && ACC.phone) || ''))}">
     <p class="small" id="pfErr" role="alert" style="color:var(--bad);min-height:1.2em;margin:8px 2px 0"></p>
     <button class="btn wide" data-a="pfSave" type="button" style="margin-top:6px">Save karo</button>${first ? '<button class="btn alt wide" data-a="pfLater" type="button" style="margin-top:8px">Baad me</button>' : ''}`,
     (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return;
       if (a.dataset.a === 'pfLater') { try { sessionStorage.setItem('arc_pf_later', '1'); } catch (x) { } return close(); }
-      const n = m.querySelector('#pfN').value, ag = m.querySelector('#pfA').value, g = m.querySelector('#pfG').value, er = profileErr(n, ag, g);
-      if (er) { m.querySelector('#pfErr').textContent = er; return; }
-      S.profile = cleanProfile({ name: n, age: ag, gender: g }); save(); close(); render(); toast('Profile save ho gayi ✓'); });
+      const n = m.querySelector('#pfN').value, ag = m.querySelector('#pfA').value, g = m.querySelector('#pfG').value, ph = m.querySelector('#pfP').value, er = profileErr(n, ag, g, ph);
+      if (er) { m.querySelector('#pfErr').textContent = er; m.querySelector(er === PHONE_ERR ? '#pfP' : /age/i.test(er) ? '#pfA' : /gender/i.test(er) ? '#pfG' : '#pfN').focus(); return; }
+      S.profile = cleanProfile({ name: n, age: ag, gender: g, phone: ph }); save(); profSync(); close(); render(); toast('Profile save ho gayi ✓'); });
   m.oninput = () => { m.querySelector('#pfErr').textContent = ''; };
 }
 /* new email accounts bring their profile from the sign-up form; others get asked once */
 function profileCheck() {
   if (!S || !USER || accMode() !== 'full') return;
-  if (!S.profile) { try { const pend = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); if (pend && pend.email === USER.email) { S.profile = cleanProfile(pend); localStorage.removeItem('arclog_pending_profile'); if (S.profile) { save(); render(); return; } } } catch (e) { } }
+  if (!S.profile) { try { const pend = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); if (pend && pend.email === USER.email) { S.profile = cleanProfile({ ...pend, phone: pend.phone || (ACC && ACC.phone) }); localStorage.removeItem('arclog_pending_profile'); if (S.profile) { save(); render(); } } } catch (e) { } }
+  /* number given on the waiting screen (Google sign-up) comes into the profile */
+  if (S.profile && !S.profile.phone && ACC && normPhone(ACC.phone)) { S.profile = { ...S.profile, phone: normPhone(ACC.phone) }; save(); render(); }
+  profSync();
   let later = false; try { later = !!sessionStorage.getItem('arc_pf_later'); } catch (e) { }
-  if (!S.profile && !later && !document.querySelector('.modal')) profileSheet(true);
+  if ((!S.profile || (!S.profile.phone && !(ACC && ACC.admin))) && !later && !document.querySelector('.modal')) profileSheet(true);
 }
+/* the admin sees name / age / gender / mobile from access/{uid}, so keep that copy in step with the profile */
+function profSync() { const p = S && S.profile; if (!p || !ACC || ACC.admin || !window.cloudProfile) return;
+  if (ACC.name === p.name && (ACC.phone || '') === (p.phone || '') && (ACC.age || null) === (p.age || null) && (ACC.gender || '') === (p.gender || '')) return;
+  window.cloudProfile(p).then(ok => { if (ok && ACC) { Object.assign(ACC, { name: p.name, phone: p.phone || '', age: p.age || null, gender: p.gender || '' }); try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { } } }); }
 const TRASH_DAYS = 30;
 /* deleted saved workouts and history workouts wait here for 30 days, then go for good */
 function trashPut(kind, item) { if (!item) return; S.trash = [{ id: uid(), kind, at: Date.now(), item: JSON.parse(JSON.stringify(item)) }, ...(S.trash || [])].slice(0, 60); }
@@ -451,11 +471,19 @@ function vGate() {
   g.innerHTML = `<div class="gate-in">${m === 'wait' ? '<div class="g-spin" aria-hidden="true"></div>' : `<div class="g-ic" aria-hidden="true">${T[0]}</div>`}
     <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
     ${mail ? `<p class="g-mail small">${mail}</p>` : ''}
+    ${['pending', 'revoked', 'rejected'].includes(m) && ACC && !ACC.phone ? `<div class="g-ph"><label class="l" for="gPh">Apna mobile number daalo, taaki Abhinav aapse baat kar sakein</label>
+      <div class="g-ph-row"><input class="in" id="gPh" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210"><button class="btn" data-g="ph" type="button">Save</button></div><p class="small g-ph-err" id="gPhErr" role="alert"></p></div>`
+      : ACC && ACC.phone && m !== 'wait' ? `<p class="small mute">📞 ${esc(fmtPhone(ACC.phone))}</p>` : ''}
     ${T[3] ? waBtn(T[3]) || '<p class="small mute">Abhinav Vyas se contact karo.</p>' : ''}
     ${m !== 'wait' ? '<button class="btn alt wide" data-g="check" type="button">↻ Dobara check karo</button>' : ''}
     <button class="linkb" data-g="out" type="button">Logout</button></div>`;
+  const gp = $('gPh'); if (gp) gp.oninput = () => { $('gPhErr').textContent = ''; };
   g.onclick = async e => { const b = e.target.closest('[data-g]'); if (!b) return;
     if (b.dataset.g === 'out') return window.cloudLogout && window.cloudLogout();
+    if (b.dataset.g === 'ph') { const ph = normPhone($('gPh').value); if (!ph) { $('gPhErr').textContent = PHONE_ERR; $('gPh').focus(); return; }
+      b.disabled = true; const ok = window.cloudProfile && await window.cloudProfile({ phone: ph }, true);
+      if (!ok) { b.disabled = false; $('gPhErr').textContent = 'Save nahi hua. Internet check karke dobara try karo.'; return; }
+      ACC.phone = ph; try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (x) { } vGate(); toast('Number save ho gaya ✓'); return; }
     b.disabled = true; b.textContent = 'Check ho raha hai…';
     const r = window.cloudAccessCheck ? await window.cloudAccessCheck() : null;
     if (LOCKED()) { vGate(); if (r === 'same') toast('Abhi approval nahi mila', 'info'); } };
@@ -731,7 +759,10 @@ function modal(html, onClick, noHist) {
     modalBackT = setTimeout(() => { const cur = (history.state && history.state.m) || 0, n = histModals().length; if (cur > n) histBack(cur - n); }, 0); };
   clearTimeout(modalBackT);
   if (!noHist) { const cur = (history.state && history.state.m) || 0, n = histModals().length + 1; if (cur < n) history.pushState({ ...(history.state || ROOT), m: n }, ''); }
-  document.body.appendChild(m); sheetIn(m, close); return { m, close };
+  document.body.appendChild(m); sheetIn(m, close);
+  /* a toast that was already showing moves to the top, so it never covers the sheet's fields or buttons */
+  document.querySelectorAll('.toast').forEach(t => { t.style.bottom = 'auto'; t.style.top = 'calc(12px + env(safe-area-inset-top))'; });
+  return { m, close };
 }
 /* bottom sheets slide up, can be dragged down to close, and slide away when closed */
 function sheetIn(m, close) {
@@ -1837,7 +1868,7 @@ function vMore() {
   const isProf = sub === 'profile', P = S.profile;
   view.innerHTML = isProf ? `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Profile</p></div>
     <section class="prof-hero"><span class="ph-av">${esc(P ? initials(P.name) : '🙂')}</span><div class="sp"><b>${esc(P ? P.name : 'Naam nahi diya')}</b>
-      <span class="small mute">${P ? [P.age ? P.age + ' years' : '', P.gender || ''].filter(Boolean).join(' · ') || '' : 'Profile adhoori hai'}</span><span class="small mute ph-mail">${esc(USER ? USER.email : '')}</span></div>
+      <span class="small mute">${P ? [P.age ? P.age + ' years' : '', P.gender || ''].filter(Boolean).join(' · ') || '' : 'Profile adhoori hai'}</span>${P && P.phone ? `<span class="small mute">📞 ${esc(fmtPhone(P.phone))}</span>` : P ? '<span class="small" style="color:var(--yel)">Mobile number nahi diya</span>' : ''}<span class="small mute ph-mail">${esc(USER ? USER.email : '')}</span></div>
       ${RO() ? '' : `<button class="btn alt sm" data-a="pfEdit" type="button">${P ? 'Edit' : 'Bharo'}</button>`}</section>
     ${planCard()}
     <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
@@ -1858,6 +1889,8 @@ function vMore() {
       <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>
     <div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
       <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
+    ${ACC && ACC.admin ? `<div class="card"><p class="h" style="margin-top:0">🛠 Admin app</p><p class="small mute" style="margin:0 0 10px">Clients approve karna, plan dena aur exercises badalna. Ise alag app ki tarah install bhi kar sakte ho.</p>
+      <a class="btn alt wide" href="admin/" style="display:block;text-align:center;text-decoration:none">Admin app kholo</a></div>` : ''}
     ${socialCard()}
     ${installCard()}`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a],[data-os]'); if (!b) return;
