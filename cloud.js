@@ -137,7 +137,7 @@ async function accessCheck(user) {
     const a = App.access(); if (!a || a.status === 'wait') App.setAccess({ status: 'offline' }); else afterAccess(user);
     return 'offline';
   }
-  if (auth.currentUser !== user) return 'same';
+  if (!sameUser(user)) return 'same';
   await getWa();
   if (!snap.exists()) {
     const p = pendingProfile(user);
@@ -159,6 +159,7 @@ function devName() { const u = navigator.userAgent;
   const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · app' : '';
   return (os + (br ? ' · ' + br : '') + app).slice(0, 40); }
 let kicking = false;
+const sameUser = u => !!u && (auth.currentUser || {}).uid === u.uid;
 async function claimSession(user, d) {
   if (isAdminUser(user)) return 'ok';
   let mine = null; try { mine = localStorage.getItem(SID(user.uid)); } catch (e) { }
@@ -167,11 +168,22 @@ async function claimSession(user, d) {
   if (mine && server === mine) return 'ok';
   /* this phone has just logged in (or the server has no session yet): it becomes the one phone */
   mine = mine || newSid(); try { localStorage.setItem(SID(user.uid), mine); } catch (e) { }
-  try { await updateDoc(doc(db, 'access', user.uid), { session: { id: mine, at: serverTimestamp(), dev: devName() } }); } catch (e) { }
+  try { await updateDoc(doc(db, 'access', user.uid), { session: { id: mine, at: serverTimestamp(), dev: devName() } }); } catch (e) { }   /* if this fails, the next check writes it again */
   return 'ok';
 }
+/* the live listener is the fast path; this asks the server directly as a safety net:
+   every 90 s while the app is open, whenever it comes back to the screen, and when access changes */
+async function sessionCheck(user) {
+  if (!user || isAdminUser(user) || kicking || !sameUser(user)) return;
+  let snap; try { snap = await getDocFromServer(doc(db, 'access', user.uid)); } catch (e) { return; }
+  if (!sameUser(user) || !snap.exists()) return;
+  await claimSession(user, snap.data());
+}
+setInterval(() => sessionCheck(auth.currentUser), 90000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sessionCheck(auth.currentUser); });
+addEventListener('online', () => sessionCheck(auth.currentUser));
 async function kickOut(user) {
-  if (kicking || auth.currentUser !== user) return; kicking = true;
+  if (kicking || !sameUser(user)) return; kicking = true;
   if (timer) { clearTimeout(timer); push(); }           /* changes still waiting go up first */
   await new Promise(r => setTimeout(r, 150)); for (let i = 0; i < 40 && pending; i++) await new Promise(r => setTimeout(r, 100));
   try { localStorage.removeItem(SID(user.uid)); sessionStorage.setItem('arc_kicked', '1'); } catch (e) { }
@@ -189,12 +201,16 @@ window.cloudAccessCheck = () => auth.currentUser ? accessCheck(auth.currentUser)
 function watchAccess(user) {
   if (accUnsub) accUnsub(); accUnsub = null;
   if (isAdminUser(user)) return;
+  let lastStatus = null;
   try { accUnsub = onSnapshot(doc(db, 'access', user.uid), snap => {
-    if (auth.currentUser !== user || (snap.metadata && snap.metadata.fromCache) || !snap.exists()) return;
+    if (!sameUser(user) || (snap.metadata && snap.metadata.fromCache) || !snap.exists()) return;
     const d = snap.data(); let mine = null; try { mine = localStorage.getItem(SID(user.uid)); } catch (e) { }
     if (mine && d.session && d.session.id && d.session.id !== mine) return kickOut(user);
+    if (!mine || !(d.session && d.session.id)) sessionCheck(user);              /* this phone's id is missing on one side: claim it again */
     App.setAccess(accFrom(d)); afterAccess(user);
-  }, () => { }); } catch (e) { }
+    if (lastStatus && lastStatus !== d.status) sessionCheck(user);             /* approved / changed: ask the server once more */
+    lastStatus = d.status;
+  }, () => { if (accUnsub) { accUnsub(); accUnsub = null; } setTimeout(() => { if (sameUser(user)) watchAccess(user); }, 5000); }); } catch (e) { }
 }
 onAuthStateChanged(auth, user => {
   if (accUnsub) { accUnsub(); accUnsub = null; }

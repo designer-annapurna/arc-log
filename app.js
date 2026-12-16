@@ -333,7 +333,7 @@ const App = {
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
   setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); },
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine'),
-  loggedOut() { S = null; USER = null; ACC = null; showApp(false); profBtn(); },
+  loggedOut() { S = null; USER = null; ACC = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
   profileErr: (n, a, g, ph) => profileErr(n, a, g, ph), normPhone: x => normPhone(x),
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
@@ -394,6 +394,8 @@ function profileSheet(first) {
 function profileCheck() {
   if (!S || !USER || accMode() !== 'full') return;
   if (!S.profile) { try { const pend = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); if (pend && pend.email === USER.email) { S.profile = cleanProfile({ ...pend, phone: pend.phone || (ACC && ACC.phone) }); localStorage.removeItem('arclog_pending_profile'); if (S.profile) { save(); render(); } } } catch (e) { } }
+  /* profile given at sign-up (or on the waiting screen) is kept in access/{uid}: use it on any phone instead of asking again */
+  if (!S.profile && ACC && !ACC.admin) { const p = cleanProfile({ name: ACC.name, age: ACC.age, gender: ACC.gender, phone: ACC.phone, phoneAt: ACC.phoneAt }); if (p && p.age && p.gender) { S.profile = p; save(); render(); } }
   phoneAdopt();
   profSync();
   let later = false; try { later = !!sessionStorage.getItem('arc_pf_later'); } catch (e) { }
