@@ -21,7 +21,7 @@ addEventListener('popstate', () => { if (backing) { backing = false; if (documen
   const ms = document.querySelectorAll('.modal'); if (ms.length) { popping = true; ms[ms.length - 1].remove(); } });
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=63', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=64', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -315,7 +315,7 @@ $('inst').onclick = async () => {
       : '<ol class="steps"><li>Ye page <b>Chrome</b> me kholo.</li><li>Upar ⋮ menu dabao.</li><li><b>Install app</b> (ya <b>Add to Home screen</b>) chuno.</li></ol>'}
     <button class="btn alt" type="button" data-x style="width:100%;margin-top:14px">Theek hai</button>`);
 };
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(window.ADMIN_SW || 'sw.js').catch(() => { });
 
 function loginView(msg) {
   $('tabs').hidden = true; $('fab').hidden = true; $('out').hidden = !USER; $('who').textContent = USER ? USER.email : '';

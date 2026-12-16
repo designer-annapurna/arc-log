@@ -1900,7 +1900,7 @@ function vMore() {
     <div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
       <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
     ${ACC && ACC.admin ? `<div class="card"><p class="h" style="margin-top:0">🛠 Admin app</p><p class="small mute" style="margin:0 0 10px">Clients approve karna, plan dena aur exercises badalna. Ise alag app ki tarah install bhi kar sakte ho.</p>
-      <a class="btn alt wide" href="admin/" style="display:block;text-align:center;text-decoration:none">Admin app kholo</a></div>` : ''}
+      <a class="btn alt wide" href="https://designer-annapurna.github.io/arc-admin/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Admin app kholo</a></div>` : ''}
     ${socialCard()}
     ${installCard()}`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a],[data-os]'); if (!b) return;
