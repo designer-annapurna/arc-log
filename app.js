@@ -329,11 +329,12 @@ function save() {
 const App = {
   fresh, render: () => render(), lib: () => LIB,
   getS: () => S,
-  setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { } },
+  setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { }
+    if (u && !S && !LOCKED_SHOWN()) showLoading('Login ho raha hai…'); },
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
-  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); },
+  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) { tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); },
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine'),
-  loggedOut() { S = null; USER = null; ACC = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); showApp(false); profBtn(); },
+  loggedOut() { S = null; USER = null; ACC = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
   profileErr: (n, a, g, ph) => profileErr(n, a, g, ph), normPhone: x => normPhone(x),
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
@@ -424,6 +425,7 @@ function normalize(d) {
   return { ...f, ...d, settings: { ...f.settings, ...((d && d.settings) || {}) }, workouts: (d && d.workouts) || [], runs: (d && d.runs) || [], custom: (d && d.custom) || [], routines: (d && d.routines) || f.routines, active: (d && d.active) || null, trash: trashLive(d && d.trash), profile: cleanProfile(d && d.profile) };
 }
 function showApp(on) {
+  clearTimeout(loadT);
   const gate = on && LOCKED();
   $('auth').hidden = on; $('view').hidden = !on || gate; $('tabs').hidden = !on || gate; $('topRight').hidden = !on || gate; $('gate').hidden = !gate;
   document.body.classList.toggle('noauth', !on || gate);
@@ -455,7 +457,7 @@ function accCached(uid) { try { const a = JSON.parse(localStorage.getItem(accKey
 function accRefresh(force) {
   const m = accMode(); if (!force && m === accLast) return; accLast = m;
   if (!USER) return;
-  if (LOCKED()) showApp(true); else if (S) { showApp(true); render(); }
+  if (LOCKED()) showApp(true); else if (S) { showApp(true); render(); } else showLoading('Aapka data aa raha hai…');
 }
 setInterval(() => accRefresh(false), 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') accRefresh(false); });
@@ -470,6 +472,17 @@ function waBtn(why, cls = '') {
   const txt = { pending: 'Namaste Abhinav, maine Arc Log me account banaya hai. Please access de do.', renew: 'Namaste Abhinav, mera Arc Log plan renew karna hai.', revoked: 'Namaste Abhinav, mera Arc Log access band dikh raha hai.' }[why] + (nm ? ' (' + nm + ')' : '');
   return n ? `<a class="btn wide wa-btn ${cls}" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA_SVG}WhatsApp par baat karo</a>` : '';
 }
+/* full-screen loading screen while logging in / bringing the data (uses the gate's place) */
+let loadT = null;
+const LOCKED_SHOWN = () => !$('gate').hidden && !$('gate').querySelector('.g-load');
+function showLoading(text) {
+  $('auth').hidden = true; $('view').hidden = true; $('tabs').hidden = true; $('topRight').hidden = true; $('gate').hidden = false;
+  document.body.classList.add('noauth');
+  const g = $('gate'); g.onclick = null;
+  g.innerHTML = `<div class="gate-in g-load"><div class="g-spin" aria-hidden="true"></div><h2>${esc(text)}</h2><p class="mute small g-slow" hidden>Thoda zyada time lag raha hai. Internet check karo.</p><button class="linkb g-slow" data-g="out" type="button" hidden>Logout</button></div>`;
+  g.onclick = e => { if (e.target.closest('[data-g=out]')) window.cloudLogout && window.cloudLogout(); };
+  clearTimeout(loadT); loadT = setTimeout(() => g.querySelectorAll('.g-slow').forEach(x => x.hidden = false), 12000);
+}
 /* full-screen gate: waiting for approval / access band / checking */
 function vGate() {
   const m = accMode(), g = $('gate'), mail = USER ? esc(USER.email || '') : '';
@@ -478,7 +491,7 @@ function vGate() {
     revoked: ['🔒', 'Access band hai', 'Abhi aapka access band hai. Aapka data safe hai, mita nahi hai.', 'revoked'],
     rejected: ['🙏', 'Request approve nahi hui', 'Aapki request abhi approve nahi hui. Koi sawaal ho to Abhinav se baat karo.', 'pending'],
     offline: ['📶', 'Internet chahiye', 'Access check karne ke liye internet chahiye. Net on karke "Dobara check karo" dabao.', ''],
-    wait: ['', 'Access check ho raha hai…', '', '']
+    wait: ['', 'Login ho raha hai…', '', '']
   }[m] || ['', '', '', ''];
   g.innerHTML = `<div class="gate-in">${m === 'wait' ? '<div class="g-spin" aria-hidden="true"></div>' : `<div class="g-ic" aria-hidden="true">${T[0]}</div>`}
     <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
@@ -1898,12 +1911,14 @@ function vMore() {
       <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
       <p class="small mute" style="margin:8px 0 0">Har set ✓ karne par itna rest timer chalega.</p></div>
     <div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 10px">Workout chal raha ho tab bhi apne saved workouts yahan se share kar sakte ho.</p>
-      <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>
-    <div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
-      <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
+      <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>`}
+    <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small mute" style="margin:0 0 10px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
+      <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>
     ${ACC && ACC.admin ? `<div class="card"><p class="h" style="margin-top:0">🛠 Admin app</p><p class="small mute" style="margin:0 0 10px">Clients approve karna, plan dena aur exercises badalna. Ise alag app ki tarah install bhi kar sakte ho.</p>
       <a class="btn alt wide" href="https://designer-annapurna.github.io/arc-admin/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Admin app kholo</a></div>` : ''}
     ${socialCard()}
+    ${RO() ? '' : `<div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
+      <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
     ${installCard()}`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a],[data-os]'); if (!b) return;
     if (b.dataset.a === 'shareList') return go('more', 'share');

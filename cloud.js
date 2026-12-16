@@ -216,7 +216,7 @@ onAuthStateChanged(auth, user => {
   if (accUnsub) { accUnsub(); accUnsub = null; }
   readOk = false;
   if (user) { App.setUser({ uid: user.uid, email: user.email }); accessCheck(user).then(() => watchAccess(user)); }
-  else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut();
+  else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut(); if (mode !== 'login') setMode('login');
     let k = false; try { k = !!sessionStorage.getItem('arc_kicked'); sessionStorage.removeItem('arc_kicked'); } catch (e) { }
     if (k) { setMode('login'); $('aErr').style.color = 'var(--yel)'; $('aErr').textContent = 'Aapka account doosre phone par login hua, isliye yahan se logout ho gaya. Ek account ek samay par ek hi phone par chalta hai.'; } }
 });
