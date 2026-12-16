@@ -5,7 +5,7 @@ const ADMINS = ['adv12rocks@gmail.com'];
 const V = '13.5.1', FB = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(FB + 'firebase-app.js');
 const { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut } = await import(FB + 'firebase-auth.js');
-const { getFirestore, collection, getDocs, getDoc, doc, setDoc, deleteDoc, addDoc, query, orderBy, limit, serverTimestamp, Timestamp } = await import(FB + 'firebase-firestore.js');
+const { getFirestore, collection, getDocs, getDoc, doc, setDoc, deleteDoc, addDoc, query, orderBy, limit, serverTimestamp, Timestamp, writeBatch } = await import(FB + 'firebase-firestore.js');
 const app = initializeApp({ apiKey: 'AIzaSyAxuXm3UfHDP_QrekR90uvMFIRCcXHHjlw', authDomain: 'arc-log-3f700.firebaseapp.com', projectId: 'arc-log-3f700',
   storageBucket: 'arc-log-3f700.firebasestorage.app', messagingSenderId: '826482147669', appId: '1:826482147669:web:b86752462b01372b062fdc' }, 'arc-admin');
 /* the name 'arc-admin' gives this app its own saved login, so logging in or out here never changes the user app on the same phone */
@@ -22,7 +22,7 @@ addEventListener('popstate', () => { if (backing) { backing = false; if (documen
   const ms = document.querySelectorAll('.modal'); if (ms.length) { popping = true; ms[ms.length - 1].remove(); } });
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=67', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=68', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -69,7 +69,7 @@ const dt = ms => ms ? new Date(ms).toLocaleDateString('en-IN', { day: 'numeric',
 const dtt = ms => ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'abhi';
 const ini = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
 const left = c => c.unlimited ? Infinity : c.exp ? (c.exp - now()) / DAY : -Infinity;
-const group = c => c.status === 'pending' ? 'pending' : c.status === 'active' ? (left(c) > 0 ? 'active' : 'over') : 'band';
+const group = c => c.status === 'deleted' ? 'deleted' : c.status === 'pending' ? 'pending' : c.status === 'active' ? (left(c) > 0 ? 'active' : 'over') : 'band';
 const fmtPh = p => /^\+91\d{10}$/.test(p || '') ? '+91 ' + p.slice(3, 8) + ' ' + p.slice(8) : (p || '');
 /* same rule as the app: 10-digit Indian numbers get +91; others need + and 8–15 digits */
 function normPhone(x) {
@@ -85,7 +85,7 @@ async function loadCl() {
   clErr = '';
   try {
     const [a, l, c] = await Promise.all([getDocs(collection(db, 'access')), getDocs(query(collection(db, 'access_log'), orderBy('at', 'desc'), limit(200))).catch(() => null), getDoc(doc(db, 'config', 'app')).catch(() => null)]);
-    CL = a.docs.map(d => { const x = d.data(); return { id: d.id, ...x, exp: tsMs(x.expiresAt), req: tsMs(x.requestedAt), upd: tsMs(x.updatedAt) }; });
+    CL = a.docs.map(d => { const x = d.data(); return { id: d.id, ...x, exp: tsMs(x.expiresAt), req: tsMs(x.requestedAt), upd: tsMs(x.updatedAt), del: tsMs(x.deletedAt) }; });
     CLOG = l ? l.docs.map(d => ({ id: d.id, ...d.data() })) : [];
     WA = (c && c.exists() && String(c.data().wa || '')) || WA_DEFAULT;
   } catch (x) { CL = []; clErr = x && x.code === 'permission-denied' ? 'Clients padhne ki permission nahi mili. Firebase console me naye rules publish karo.' : 'Clients load nahi hue. Internet check karke refresh karo.'; }
@@ -94,6 +94,7 @@ async function loadCl() {
 function dlHtml(c) {
   const g = group(c);
   if (g === 'pending') return `<span class="dl warn">Naya<small>${dt(c.req)}</small></span>`;
+  if (g === 'deleted') return `<span class="dl mu">Deleted<small>${dt(c.del || c.upd)}</small></span>`;
   if (g === 'band') return `<span class="dl mu">${c.status === 'rejected' ? 'Reject' : 'Band'}<small>${dt(c.upd)}</small></span>`;
   if (c.unlimited) return '<span class="dl ok">∞<small>Unlimited</small></span>';
   const d = left(c);
@@ -103,17 +104,17 @@ function vCl() {
   if (clErr) { main.innerHTML = `<div class="center"><p class="meta" style="max-width:340px">${esc(clErr)}</p><button class="btn alt" type="button" data-reload>↻ Dobara try karo</button></div>`; return; }
   const ws = cq.toLowerCase().split(/\s+/).filter(Boolean), cnt = k => CL.filter(c => group(c) === k).length;
   const list = CL.filter(c => group(c) === ctab && ws.every(w => ((c.name || '') + ' ' + (c.email || '') + ' ' + (c.phone || '')).toLowerCase().includes(w.replace(/^0(?=\d{10}$)/, ''))))
-    .sort((a, b) => ctab === 'pending' ? (b.req || 0) - (a.req || 0) : ctab === 'active' ? left(a) - left(b) : ctab === 'over' ? (b.exp || 0) - (a.exp || 0) : (b.upd || 0) - (a.upd || 0));
-  const T = [['pending', 'Pending'], ['active', 'Active'], ['over', 'Khatam'], ['band', 'Band'], ['log', 'Log']];
-  main.innerHTML = `<div class="chips" style="margin-top:14px">${T.map(([k, t]) => `<button type="button" data-ct="${k}" aria-pressed="${k === ctab}">${t}${k !== 'log' ? ` (${cnt(k)})` : ''}</button>`).join('')}</div>
+    .sort((a, b) => ctab === 'pending' ? (b.req || 0) - (a.req || 0) : ctab === 'active' ? left(a) - left(b) : ctab === 'over' ? (b.exp || 0) - (a.exp || 0) : ctab === 'deleted' ? (b.del || 0) - (a.del || 0) : (b.upd || 0) - (a.upd || 0));
+  const T = [['pending', 'Pending'], ['active', 'Active'], ['over', 'Khatam'], ['band', 'Band'], ['deleted', 'Deleted'], ['log', 'Log']];
+  main.innerHTML = `<div class="chips wrap" style="margin-top:14px">${T.map(([k, t]) => `<button type="button" data-ct="${k}" aria-pressed="${k === ctab}">${t}${k !== 'log' ? ` (${cnt(k)})` : ''}</button>`).join('')}</div>
     ${ctab === 'log' ? clLog() : `<div class="tools" style="margin-top:4px"><input class="in" id="cq" type="search" placeholder="Naam, email ya number search karo…" value="${esc(cq)}" autocomplete="off"></div>
-    <p class="count">${{ pending: 'Approval ka intezaar kar rahe hain. Tap karke plan chuno.', active: 'Plan chal raha hai. Sabse kam din wale upar. 7 din se kam = laal.', over: 'Plan khatam: ye sirf purani history dekh sakte hain.', band: 'Access band ya request reject. Data safe hai.' }[ctab]}</p>
+    <p class="count">${{ pending: 'Approval ka intezaar kar rahe hain. Tap karke plan chuno.', active: 'Plan chal raha hai. Sabse kam din wale upar. 7 din se kam = laal.', over: 'Plan khatam: ye sirf purani history dekh sakte hain.', band: 'Access band ya request reject. Data safe hai.', deleted: 'Account delete ho chuke hain. Sirf details aur plan ka record bacha hai.' }[ctab]}</p>
     <div class="list">${list.map(c => `<button class="row crow" type="button" data-c="${esc(c.id)}"><span class="av">${esc(ini(c.name || c.email))}</span><span class="sp"><b>${esc(c.name || 'Naam nahi')}</b><span class="meta">${esc(c.email || '')}${c.age ? ' · ' + c.age + ' yrs' : ''}${c.gender ? ' · ' + esc(c.gender) : ''}</span><span class="meta ph">${c.phone ? '📞 ' + esc(fmtPh(c.phone)) : '<span class="noph">Number nahi diya</span>'}</span></span>${dlHtml(c)}</button>`).join('') || '<p class="meta" style="text-align:center;margin:24px 0">Yahan koi nahi hai.</p>'}</div>`}
     <div class="wa-row"><span class="sp"><b style="font-size:14px">Client WhatsApp number</b><span class="meta" style="display:block">${WA ? '+' + esc(WA) : 'Abhi set nahi hai: clients ko WhatsApp button nahi dikhega'}</span></span><button class="btn alt sm" type="button" data-wa>${WA ? 'Badlo' : 'Set karo'}</button></div>`;
   const qi = $('cq'); if (qi) qi.oninput = e => { cq = e.target.value; const pos = e.target.selectionStart; vCl(); const n = $('cq'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 function clLog() {
-  const W = { approve: 'Approve kiya', extend: 'Badhaya', unlimited: 'Unlimited kiya', revoke: 'Band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla' };
+  const W = { approve: 'Approve kiya', extend: 'Badhaya', unlimited: 'Unlimited kiya', revoke: 'Band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', purge: 'Record hamesha ke liye hataya' };
   return `<div class="log">${CLOG.length ? CLOG.map(l => `<div class="lg"><div class="t">${dtt(tsMs(l.at))} · ${esc(l.by || '')}</div><div class="w"><b>${W[l.action] || esc(l.action)}:</b> ${esc(l.name || l.email || '')}${l.days ? ` <span class="meta">· ${l.days === 'unl' ? 'Unlimited' : l.days + ' din'}</span>` : ''}${l.until ? ` <span class="meta">· ${dt(l.until)} tak</span>` : ''}${l.action === 'phone' && l.phone ? ` <span class="meta">· ${esc(fmtPh(l.phone))}${l.before ? ' (pehle ' + esc(fmtPh(l.before)) + ')' : ''}</span>` : ''}</div></div>`).join('') : '<p class="meta">Abhi koi entry nahi.</p>'}</div>`;
 }
 function sheet(html) {
@@ -127,7 +128,29 @@ async function setAcc(c, patch, action, extra = {}) {
 }
 const planPatch = (days, from) => days === 'unl' ? { status: 'active', unlimited: true, expiresAt: null, plan: 'Unlimited' }
   : { status: 'active', unlimited: false, expiresAt: Timestamp.fromMillis(from + days * DAY), plan: days + ' din' };
+/* plan as a line of text, also for deleted records */
+const planLine = c => c.unlimited ? 'Unlimited' : c.plan ? `${esc(c.plan)}${c.exp ? ' · ' + dt(c.exp) + ' tak' : ''}` : c.exp ? dt(c.exp) + ' tak' : 'Koi plan nahi mila';
+function delSheet(c) {
+  const { m, close } = sheet(`<h2>${esc(c.name || 'Naam nahi')}</h2><p class="meta" style="word-break:break-all">${esc(c.email || '')}${c.age ? ' · ' + c.age + ' yrs' : ''}${c.gender ? ' · ' + esc(c.gender) : ''}</p>
+    ${c.phone ? `<div class="phrow"><span class="sp"><b>📞 ${esc(fmtPh(c.phone))}</b></span><a class="btn alt sm" href="tel:${esc(c.phone)}">Call</a><a class="btn sm wa" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
+    <div class="info">🗑 <b>${c.deletedBy === 'admin' ? 'Admin ne user delete kiya' : 'Client ne khud account delete kiya'}</b> · ${dtt(c.del || c.upd)}<br>
+      Plan: ${planLine(c)}${tsMs(c.approvedAt) ? '<br>Approve hua tha: ' + dt(tsMs(c.approvedAt)) : ''}${c.req ? '<br>Signup: ' + dt(c.req) : ''}<br><span class="meta">Workout data mit chuka hai. Sirf ye record bacha hai.</span></div>
+    <button class="btn red" type="button" data-purge style="width:100%;margin-top:8px">Hamesha ke liye hatao</button>
+    <button class="btn alt" type="button" data-x style="width:100%;margin-top:8px">Wapas</button>`);
+  m.addEventListener('click', e => { if (!e.target.closest('[data-purge]')) return; close();
+    confirmAcc(`${c.name || 'Is client'} ka record hamesha ke liye hatana hai?`, 'Naam, number aur plan ka record bhi mit jayega. Ye wapas nahi aayega.', 'Haan, hatao', async () => {
+      try { await deleteDoc(doc(db, 'access', c.id)); await addDoc(collection(db, 'access_log'), { uid: c.id, email: c.email || '', name: c.name || '', action: 'purge', by: USER.email, at: serverTimestamp() });
+        toast('Record hata diya'); await loadCl(); render(); } catch (x) { toast('Kaam nahi hua. Dobara try karo.', true); } }); });
+}
+/* admin removes a client whose plan is over or whose access is off: their workout data goes, the record moves to Deleted */
+async function adminDelete(c) {
+  const refs = [doc(db, 'users', c.id)];
+  for (const col of ['workouts', 'runs']) (await getDocs(collection(db, 'users', c.id, col))).docs.forEach(d => refs.push(d.ref));
+  for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+  await setAcc(c, { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'admin' }, 'delete', { items: refs.length - 1 });
+}
 function clSheet(c) {
+  if (group(c) === 'deleted') return delSheet(c);
   const g = group(c), extendable = g === 'active' && !c.unlimited;
   const head = `<h2>${esc(c.name || 'Naam nahi')}</h2><p class="meta" style="word-break:break-all">${esc(c.email || '')}${c.age ? ' · ' + c.age + ' yrs' : ''}${c.gender ? ' · ' + esc(c.gender) : ''}</p>
     ${c.phone ? `<div class="phrow"><span class="sp"><b>📞 ${esc(fmtPh(c.phone))}</b></span><a class="btn alt sm" href="tel:${esc(c.phone)}">Call</a><a class="btn sm wa" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a><button class="ic" type="button" data-ph aria-label="Number badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/></svg></button></div>`
@@ -149,6 +172,7 @@ function clSheet(c) {
     ${extendable ? '<button class="btn alt" type="button" data-unl style="width:100%;margin-top:8px">∞ Unlimited kar do</button>' : ''}
     ${resumable ? `<button class="btn alt" type="button" data-resume style="width:100%;margin-top:8px">↺ Pehle wala plan wapas chalu karo${c.unlimited ? ' (Unlimited)' : ` (${Math.ceil(left(c))} din baaki)`}</button>` : ''}
     ${g === 'pending' ? '<button class="btn red" type="button" data-rej style="width:100%;margin-top:8px">Reject karo</button>' : g !== 'band' ? '<button class="btn red" type="button" data-rev style="width:100%;margin-top:8px">🔒 Access band karo</button>' : ''}
+    ${g === 'over' || g === 'band' ? '<button class="btn red" type="button" data-udel style="width:100%;margin-top:8px">🗑 User delete karo</button>' : ''}
     <button class="btn alt" type="button" data-x style="width:100%;margin-top:8px">Wapas</button>`);
   let pick = null; const err = t => { $('cErr').textContent = t; };
   m.addEventListener('input', e => { if (e.target.id === 'cD') { pick = null; m.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', 'false')); err(''); } });
@@ -156,6 +180,10 @@ function clSheet(c) {
   const run = async (fn, okMsg) => { busy(true); try { await fn(); close(); toast(okMsg); await loadCl(); render(); } catch (x) { busy(false); err(x && x.code === 'permission-denied' ? 'Permission nahi mili. Admin account se login ho? Rules publish hue?' : 'Save nahi hua. Internet check karke dobara try karo.'); } };
   m.addEventListener('click', e => {
     if (e.target.closest('[data-ph]')) { close(); return phSheet(c); }
+    if (e.target.closest('[data-udel]')) { close(); return confirmAcc(`${c.name || 'Is client'} ko delete karna hai?`,
+      'Iska saara workout data hamesha ke liye mit jayega aur app nahi khulegi. Naam, number aur plan ka record Deleted list me rahega.', 'Haan, delete karo',
+      async () => { try { await adminDelete(c); toast(`${c.name || 'Client'} delete ho gaya`); ctab = 'deleted'; await loadCl(); render(); }
+        catch (x) { toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye rules publish hue?' : 'Delete nahi hua. Internet check karke dobara try karo.', true); } }); }
     const d = e.target.closest('[data-d]');
     if (d) { pick = d.dataset.d === 'unl' ? 'unl' : +d.dataset.d; $('cD').value = ''; err(''); m.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b === d)); return; }
     if (e.target.closest('[data-go]')) {
@@ -302,6 +330,17 @@ main.addEventListener('click', async e => {
 $('tabs').onclick = async e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; if (tab === 'cl') await loadCl(); render(); scrollTo(0, 0); };
 $('fab').onclick = () => form(null);
 $('out').onclick = () => signOut(auth);
+/* ↻ refresh: fetch clients, log and exercise changes again */
+let refreshing = false;
+async function refresh(quiet) {
+  if (refreshing || !USER || !ADMINS.includes((USER.email || '').toLowerCase())) return; refreshing = true;
+  const b = $('refresh'); b.disabled = true; b.classList.add('turn');
+  try { await Promise.all([load(), loadCl()]); if (!document.querySelector('.modal')) render(); if (!quiet) toast('Naya data aa gaya ✓'); }
+  catch (x) { if (!quiet) toast('Refresh nahi hua. Internet check karo.', true); }
+  b.disabled = false; b.classList.remove('turn'); refreshing = false;
+}
+$('refresh').onclick = () => refresh(false);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !document.querySelector('.modal')) refresh(true); });
 /* ---------- install as its own app (admin/ has its own manifest and icon) ---------- */
 let instP = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -320,7 +359,7 @@ $('inst').onclick = async () => {
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(window.ADMIN_SW || 'sw.js').catch(() => { });
 
 function loginView(msg) {
-  $('tabs').hidden = true; $('fab').hidden = true; $('out').hidden = !USER; $('who').textContent = USER ? USER.email : '';
+  $('tabs').hidden = true; $('fab').hidden = true; $('out').hidden = !USER; $('refresh').hidden = true; $('who').textContent = USER ? USER.email : '';
   main.innerHTML = `<div class="center"><p style="font-size:20px;font-weight:800;margin:0">Admin login</p><p class="meta" style="max-width:320px">${msg || 'Clients aur exercises sambhalne ke liye admin Google account se login karo.'}</p>
     ${USER ? '' : '<button class="btn" id="g" type="button">Google se login karo</button>'}</div>`;
   const g = $('g'); if (g) g.onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(x => { if (x && /popup/.test(x.code || '')) signInWithRedirect(auth, new GoogleAuthProvider()); else toast('Login nahi hua. Dobara try karo.', true); });
@@ -331,5 +370,5 @@ onAuthStateChanged(auth, async u => {
   $('who').textContent = u.email; $('out').hidden = false;
   if (!ADMINS.includes((u.email || '').toLowerCase())) return loginView('Ye account admin nahi hai. Admin account se login karo.');
   main.innerHTML = '<div class="center"><div class="spin"></div></div>';
-  try { await Promise.all([load(), loadCl()]); render(); } catch (x) { loginView('Data load nahi hua. Internet check karke page refresh karo.'); }
+  try { await Promise.all([load(), loadCl()]); $('refresh').hidden = false; render(); } catch (x) { loginView('Data load nahi hua. Internet check karke page refresh karo.'); }
 });

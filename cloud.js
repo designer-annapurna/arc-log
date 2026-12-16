@@ -249,7 +249,9 @@ window.cloudDelete = () => {
         for (const c of ['workouts', 'runs']) (await getDocs(collection(db, 'users', uid, c))).forEach(d => refs.push(d.ref));
         for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
         uidNow = null; clearTimeout(timer); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
-        try { localStorage.removeItem('arclog_v1_' + uid); } catch (x) { }
+        /* leave a note for the admin: details and plan stay in access/{uid}, shown under Deleted */
+        if (!isAdminUser(u)) try { await updateDoc(doc(db, 'access', uid), { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'self' }); } catch (x) { }
+        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); } catch (x) { }
         await deleteUser(u); close(); App.toast('Account aur data delete ho gaya');
       } catch (x) { a.disabled = false; err.textContent = msg(x); }
     });

@@ -1,5 +1,5 @@
 rules_version = '2';
-// Arc Log: Firestore rules (v65). Copy of what is published in Firebase console → Firestore → Rules.
+// Arc Log: Firestore rules (v68). Copy of what is published in Firebase console → Firestore → Rules.
 // Client access: access/{uid} decides who may use the app. Only the admin can change it.
 //   status 'active' + (unlimited OR expiresAt in the future)  → read and write own data
 //   status 'active' + expiresAt passed                        → read only (history dikhti hai, naya logging band)
@@ -32,9 +32,9 @@ service cloud.firestore {
 
     // each user's own data: settings, routines, workouts, runs
     match /users/{uid}/{document=**} {
-      allow read: if signedIn() && request.auth.uid == uid && canRead(uid);
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid && canRead(uid));
       allow create, update: if signedIn() && request.auth.uid == uid && canWrite(uid);
-      allow delete: if signedIn() && request.auth.uid == uid;   // account delete always works
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);   // account delete always works; admin can delete a client
     }
 
     // who may use the app, and till when
@@ -51,6 +51,11 @@ service cloud.firestore {
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'age', 'gender', 'phone', 'phoneAt', 'session'])
         && profileOk(request.resource.data) && sessionOk(request.resource.data);
+      // deleting one's own account leaves a note for the admin (details and plan stay, shown under Deleted)
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deletedAt', 'deletedBy'])
+        && request.resource.data.status == 'deleted' && request.resource.data.deletedBy == 'self'
+        && request.resource.data.deletedAt == request.time;
       allow create, update, delete: if isAdmin();
     }
     match /access_log/{id} { allow read, write: if isAdmin(); }

@@ -442,7 +442,7 @@ function accMode(a = ACC) {
   if (!a) return 'wait';
   if (a.admin) return 'full';
   if (a.status === 'active') return a.unlimited || (a.exp && a.exp > Date.now()) ? 'full' : 'ro';
-  return ['revoked', 'rejected', 'offline', 'wait'].includes(a.status) ? a.status : 'pending';
+  return ['revoked', 'rejected', 'deleted', 'offline', 'wait'].includes(a.status) ? a.status : 'pending';
 }
 const LOCKED = () => !['full', 'ro'].includes(accMode());
 const RO = () => accMode() === 'ro';
@@ -489,6 +489,7 @@ function vGate() {
   const T = {
     pending: ['⏳', 'Approval ka intezaar', 'Aapka account ban gaya hai. Abhinav approve karenge, uske baad app khul jayegi.', 'pending'],
     revoked: ['🔒', 'Access band hai', 'Abhi aapka access band hai. Aapka data safe hai, mita nahi hai.', 'revoked'],
+    deleted: ['🗑', 'Account hata diya gaya', 'Ye account ab chalu nahi hai. Dobara shuru karna ho to Abhinav se baat karo.', 'revoked'],
     rejected: ['🙏', 'Request approve nahi hui', 'Aapki request abhi approve nahi hui. Koi sawaal ho to Abhinav se baat karo.', 'pending'],
     offline: ['📶', 'Internet chahiye', 'Access check karne ke liye internet chahiye. Net on karke "Dobara check karo" dabao.', ''],
     wait: ['', 'Login ho raha hai…', '', '']
@@ -496,7 +497,7 @@ function vGate() {
   g.innerHTML = `<div class="gate-in">${m === 'wait' ? '<div class="g-spin" aria-hidden="true"></div>' : `<div class="g-ic" aria-hidden="true">${T[0]}</div>`}
     <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
     ${mail ? `<p class="g-mail small">${mail}</p>` : ''}
-    ${['pending', 'revoked', 'rejected'].includes(m) && ACC && !ACC.phone ? `<div class="g-ph"><label class="l" for="gPh">Apna mobile number daalo, taaki Abhinav aapse baat kar sakein</label>
+    ${['pending', 'revoked', 'rejected', 'deleted'].includes(m) && ACC && !ACC.phone ? `<div class="g-ph"><label class="l" for="gPh">Apna mobile number daalo, taaki Abhinav aapse baat kar sakein</label>
       <div class="g-ph-row"><input class="in" id="gPh" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210"><button class="btn" data-g="ph" type="button">Save</button></div><p class="small g-ph-err" id="gPhErr" role="alert"></p></div>`
       : ACC && ACC.phone && m !== 'wait' ? `<p class="small mute">📞 ${esc(fmtPhone(ACC.phone))}</p>` : ''}
     ${T[3] ? waBtn(T[3]) || '<p class="small mute">Abhinav Vyas se contact karo.</p>' : ''}
