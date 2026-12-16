@@ -321,6 +321,7 @@ let S = null, USER = null;
 const userKey = u => KEY + '_' + u;
 function save() {
   if (!USER || !S) return;
+  if (accMode() !== 'full') { roToast(); return; }
   try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { toast('Phone me save nahi hua: storage bhari ho sakti hai.'); }
   if (window.cloudSave) window.cloudSave();
 }
@@ -332,7 +333,8 @@ const App = {
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
   setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) tab = 'workout', sub = null; render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); },
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine'),
-  loggedOut() { S = null; USER = null; showApp(false); profBtn(); },
+  loggedOut() { S = null; USER = null; ACC = null; showApp(false); profBtn(); },
+  setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
   profileErr: (n, a, g) => profileErr(n, a, g),
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
 };
@@ -376,7 +378,7 @@ function profileSheet(first) {
 }
 /* new email accounts bring their profile from the sign-up form; others get asked once */
 function profileCheck() {
-  if (!S || !USER) return;
+  if (!S || !USER || accMode() !== 'full') return;
   if (!S.profile) { try { const pend = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); if (pend && pend.email === USER.email) { S.profile = cleanProfile(pend); localStorage.removeItem('arclog_pending_profile'); if (S.profile) { save(); render(); return; } } } catch (e) { } }
   let later = false; try { later = !!sessionStorage.getItem('arc_pf_later'); } catch (e) { }
   if (!S.profile && !later && !document.querySelector('.modal')) profileSheet(true);
@@ -391,9 +393,103 @@ function normalize(d) {
   return { ...f, ...d, settings: { ...f.settings, ...((d && d.settings) || {}) }, workouts: (d && d.workouts) || [], runs: (d && d.runs) || [], custom: (d && d.custom) || [], routines: (d && d.routines) || f.routines, active: (d && d.active) || null, trash: trashLive(d && d.trash), profile: cleanProfile(d && d.profile) };
 }
 function showApp(on) {
-  $('auth').hidden = on; $('view').hidden = !on; $('tabs').hidden = !on; $('topRight').hidden = !on;
-  document.body.classList.toggle('noauth', !on);
+  const gate = on && LOCKED();
+  $('auth').hidden = on; $('view').hidden = !on || gate; $('tabs').hidden = !on || gate; $('topRight').hidden = !on || gate; $('gate').hidden = !gate;
+  document.body.classList.toggle('noauth', !on || gate);
+  if (gate) { document.querySelectorAll('.modal').forEach(m => m.remove()); vGate(); }
 }
+/* ---------- client access (plan) ----------
+   cloud.js reads access/{uid} and passes it here. The Firestore rules are the real lock (server time);
+   this only decides what the screen shows. Modes: full = plan chal raha hai, ro = plan khatam (sirf dekh sakte ho),
+   pending / revoked / rejected / wait / offline = app band, gate screen dikhti hai. */
+let ACC = null, accLast = '';
+const accKey = u => 'arclog_acc_' + u;
+const tsMs = x => !x ? null : typeof x === 'number' ? x : x.toMillis ? x.toMillis() : x.seconds != null ? x.seconds * 1000 : null;
+function accMode(a = ACC) {
+  if (!a) return 'wait';
+  if (a.admin) return 'full';
+  if (a.status === 'active') return a.unlimited || (a.exp && a.exp > Date.now()) ? 'full' : 'ro';
+  return ['revoked', 'rejected', 'offline', 'wait'].includes(a.status) ? a.status : 'pending';
+}
+const LOCKED = () => !['full', 'ro'].includes(accMode());
+const RO = () => accMode() === 'ro';
+function setAccess(a) {
+  ACC = a ? { ...a, exp: tsMs(a.exp) } : null;
+  if (USER && ACC && !['wait', 'offline'].includes(ACC.status)) try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { }
+  accRefresh(true);
+}
+function accCached(uid) { try { const a = JSON.parse(localStorage.getItem(accKey(uid)) || 'null'); return a && a.status ? a : null; } catch (e) { return null; } }
+/* called on access change, and every minute (so the screen changes the moment a plan ends) */
+function accRefresh(force) {
+  const m = accMode(); if (!force && m === accLast) return; accLast = m;
+  if (!USER) return;
+  if (LOCKED()) showApp(true); else if (S) { showApp(true); render(); }
+}
+setInterval(() => accRefresh(false), 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') accRefresh(false); });
+let roT = 0;
+function roToast() { if (Date.now() - roT < 4000) return; roT = Date.now(); toast(LOCKED() ? 'Access nahi hai, isliye save nahi hua' : 'Plan khatam ho gaya hai, naya data save nahi hoga'); }
+const daysLeft = () => ACC && !ACC.admin && !ACC.unlimited && ACC.exp ? (ACC.exp - Date.now()) / 864e5 : null;
+const accDate = ms => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.2.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 2.9 4.6 4 1.7.7 2.4.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
+/* WhatsApp button to Abhinav (number is set on the admin page) */
+function waBtn(why, cls = '') {
+  const n = ACC && ACC.wa, nm = (S && S.profile && S.profile.name) || (ACC && ACC.name) || '';
+  const txt = { pending: 'Namaste Abhinav, maine Arc Log me account banaya hai. Please access de do.', renew: 'Namaste Abhinav, mera Arc Log plan renew karna hai.', revoked: 'Namaste Abhinav, mera Arc Log access band dikh raha hai.' }[why] + (nm ? ' (' + nm + ')' : '');
+  return n ? `<a class="btn wide wa-btn ${cls}" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA_SVG}WhatsApp par baat karo</a>` : '';
+}
+/* full-screen gate: waiting for approval / access band / checking */
+function vGate() {
+  const m = accMode(), g = $('gate'), mail = USER ? esc(USER.email || '') : '';
+  const T = {
+    pending: ['⏳', 'Approval ka intezaar', 'Aapka account ban gaya hai. Abhinav approve karenge, uske baad app khul jayegi.', 'pending'],
+    revoked: ['🔒', 'Access band hai', 'Abhi aapka access band hai. Aapka data safe hai, mita nahi hai.', 'revoked'],
+    rejected: ['🙏', 'Request approve nahi hui', 'Aapki request abhi approve nahi hui. Koi sawaal ho to Abhinav se baat karo.', 'pending'],
+    offline: ['📶', 'Internet chahiye', 'Access check karne ke liye internet chahiye. Net on karke "Dobara check karo" dabao.', ''],
+    wait: ['', 'Access check ho raha hai…', '', '']
+  }[m] || ['', '', '', ''];
+  g.innerHTML = `<div class="gate-in">${m === 'wait' ? '<div class="g-spin" aria-hidden="true"></div>' : `<div class="g-ic" aria-hidden="true">${T[0]}</div>`}
+    <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
+    ${mail ? `<p class="g-mail small">${mail}</p>` : ''}
+    ${T[3] ? waBtn(T[3]) || '<p class="small mute">Abhinav Vyas se contact karo.</p>' : ''}
+    ${m !== 'wait' ? '<button class="btn alt wide" data-g="check" type="button">↻ Dobara check karo</button>' : ''}
+    <button class="linkb" data-g="out" type="button">Logout</button></div>`;
+  g.onclick = async e => { const b = e.target.closest('[data-g]'); if (!b) return;
+    if (b.dataset.g === 'out') return window.cloudLogout && window.cloudLogout();
+    b.disabled = true; b.textContent = 'Check ho raha hai…';
+    const r = window.cloudAccessCheck ? await window.cloudAccessCheck() : null;
+    if (LOCKED()) { vGate(); if (r === 'same') toast('Abhi approval nahi mila', 'info'); } };
+}
+/* Workout tab after the plan ends: history stays, new logging is off */
+function vPlanOver() {
+  view.innerHTML = `<section class="plan-over"><div class="g-ic" aria-hidden="true">⌛</div><h2>Aapka plan khatam ho gaya</h2>
+    <p class="mute">${ACC && ACC.exp ? accDate(ACC.exp) + ' ko plan khatam hua. ' : ''}Purani history aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.</p>
+    ${waBtn('renew') || '<p class="small mute">Renew ke liye Abhinav Vyas se contact karo.</p>'}
+    <button class="btn alt wide" data-a="toHist" type="button">📅 History dekho</button></section>`;
+  view.onclick = e => { const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'toHist') go('history'); };
+}
+function planOverSheet() {
+  modal(`<p class="h">Plan khatam ho gaya hai</p><p class="small mute" style="margin:0 0 12px">Abhi sirf purana data dekh sakte ho. Badlav ya naya workout ke liye plan renew karwao.</p>
+    ${waBtn('renew')}<button class="btn alt wide" data-a="ok" type="button" style="margin-top:8px">Theek hai</button>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
+}
+/* warning strip on the Workout page in the last 7 days of a plan */
+function planBar() {
+  const d = daysLeft(); if (d == null || d > 7 || d <= 0) return '';
+  const when = d < 1 ? 'aaj' : Math.ceil(d) === 1 ? 'kal' : Math.ceil(d) + ' din me';
+  return `<div class="plan-bar ${d <= 3 ? 'red' : ''}" role="status"><span class="sp">⏳ Aapka plan <b>${when}</b> khatam ho jayega (${accDate(ACC.exp)}).</span>${ACC.wa ? `<a href="https://wa.me/${esc(ACC.wa)}?text=${encodeURIComponent('Namaste Abhinav, mera Arc Log plan renew karna hai.')}" target="_blank" rel="noopener">Renew</a>` : ''}</div>`;
+}
+/* "Mera plan" card on the profile page */
+function planCard() {
+  if (!ACC) return '';
+  const d = daysLeft();
+  const line = ACC.admin ? 'Admin · Unlimited' : ACC.unlimited ? 'Unlimited plan' : RO() ? `Khatam ho gaya (${accDate(ACC.exp)})` : `${Math.max(1, Math.ceil(d))} din baaki · ${accDate(ACC.exp)} tak`;
+  return `<div class="card"><p class="h" style="margin-top:0">Mera plan</p><p class="plan-line ${RO() ? 'over' : d != null && d <= 7 ? 'soon' : ''}">${line}</p>
+    ${!ACC.admin && !ACC.unlimited ? waBtn('renew', 'alt') : ''}</div>`;
+}
+/* while the plan is over, buttons that change data open the "plan khatam" sheet instead */
+const RO_BLOCK = new Set(['again', 'hedit', 'del', 'delH', 'addRun', 'delRun', 'pfEdit', 'killAll', 'reset', 'shareList', 'trash', 'startR', 'start', 'newR', 'new']);
+$('view').addEventListener('click', e => { if (!RO()) return; const b = e.target.closest('[data-a],[data-res],[data-rest]'); if (!b) return;
+  if (b.dataset.res || b.dataset.rest || RO_BLOCK.has(b.dataset.a)) { e.stopPropagation(); e.preventDefault(); planOverSheet(); } }, true);
 /* how a set is logged: wr = kg × reps, r = reps only, t = time, wd = kg + meters, d = meters */
 const KMAP = { wr: { k: 'wr', lab: 'Reps' }, r: { k: 'r', lab: 'Reps' }, sec: { k: 't', u: 'sec', lab: 'Sec' }, min: { k: 't', u: 'min', lab: 'Min' }, d: { k: 'd', lab: 'Meter' }, wd: { k: 'wd', lab: 'Meter' } };
 function exType(ex) {
@@ -673,11 +769,15 @@ function ask(text, yes, danger) {
 }
 
 function render() {
-  if (!S) return;
+  if (!S || LOCKED()) return;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
+  if (RO() && (tab === 'workout' || tab === 'run')) { vPlanOver(); profBtn(); return; }
+  if (RO() && tab === 'history' && String(sub).startsWith('e:')) { hDraft = null; sub = sub.slice(2); }
+  if (RO() && tab === 'more' && sub && sub !== 'profile') sub = null;
   ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
   profBtn();
+  if (tab === 'workout' && !sub && !S.active) { const bar = planBar(); if (bar) view.insertAdjacentHTML('afterbegin', bar); }
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
 }
 
@@ -873,6 +973,7 @@ const shareSeen = new Set();
 if (pendingShare) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
 async function openShared() {
   if (!pendingShare || !S || !USER || document.querySelector('.modal.shared')) return;
+  if (accMode() !== 'full') { if (RO()) { pendingShare = null; toast('Plan khatam hai, shared workout add nahi ho sakta'); } return; }
   if (window.__shBusy) return; window.__shBusy = true; try { await openShared2(); } finally { window.__shBusy = false; }
 }
 async function openShared2() {
@@ -1435,7 +1536,7 @@ function vDetail() {
       const key = s => T.k === 'wr' || T.k === 'wd' ? (s.w || 0) * 1000 + (s.r || 0) : (s.r || 0), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b>${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
         <div class="det-sets">${it.sets.map((s, j) => `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n">${j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${s === best && done.length > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`).join('')}</div></div>`; }).join('')}</div>
-    <div class="rv-actions rv-dock"><button class="btn wide" data-a="again" type="button">↻ Dobara karo</button><button class="btn alt" data-a="hedit" type="button">Edit</button><button class="icon-btn danger" data-a="del" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`;
+    ${RO() ? '<p class="small mute ro-note">🔒 Plan khatam: ye workout sirf dekh sakte ho.</p>' : `<div class="rv-actions rv-dock"><button class="btn wide" data-a="again" type="button">↻ Dobara karo</button><button class="btn alt" data-a="hedit" type="button">Edit</button><button class="icon-btn danger" data-a="del" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'back') history.back();
     if (b.dataset.a === 'del') ask('Ye workout history se delete karna hai?', () => { trashPut('workout', w); S.workouts = S.workouts.filter(x => x !== w); save(); go('history'); trashToast(); }, true);
@@ -1737,17 +1838,18 @@ function vMore() {
   view.innerHTML = isProf ? `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Profile</p></div>
     <section class="prof-hero"><span class="ph-av">${esc(P ? initials(P.name) : '🙂')}</span><div class="sp"><b>${esc(P ? P.name : 'Naam nahi diya')}</b>
       <span class="small mute">${P ? [P.age ? P.age + ' years' : '', P.gender || ''].filter(Boolean).join(' · ') || '' : 'Profile adhoori hai'}</span><span class="small mute ph-mail">${esc(USER ? USER.email : '')}</span></div>
-      <button class="btn alt sm" data-a="pfEdit" type="button">${P ? 'Edit' : 'Bharo'}</button></section>
+      ${RO() ? '' : `<button class="btn alt sm" data-a="pfEdit" type="button">${P ? 'Edit' : 'Bharo'}</button>`}</section>
+    ${planCard()}
     <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small" style="margin:0 0 4px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
       <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
       <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>
     <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
-      <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button><label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
+      <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button>${RO() ? '' : '<label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label>'}</div></div>
     <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
-      <button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>
+      ${RO() ? '' : '<button class="btn red wide" data-a="reset" type="button">Saara data mitao</button>'}</div>
     ${socialCard()}
     <div class="card acc-del"><p class="h" style="margin-top:0">Account delete karo</p><p class="small mute" style="margin:0 0 10px">Aapka account aur saara online data hamesha ke liye mit jayega.</p>
-      <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
+      <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `${RO() ? `<div class="card plan-over-card"><p class="h" style="margin-top:0">⌛ Plan khatam ho gaya</p><p class="small mute" style="margin:0 0 10px">History aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.</p>${waBtn('renew')}</div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
         <input type="checkbox" id="restOn" role="switch" ${S.settings.restOn === false ? '' : 'checked'}><span class="sw" aria-hidden="true"></span></label>
       <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
@@ -1755,7 +1857,7 @@ function vMore() {
     <div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 10px">Workout chal raha ho tab bhi apne saved workouts yahan se share kar sakte ho.</p>
       <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>
     <div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
-      <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>
+      <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
     ${socialCard()}
     ${installCard()}`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a],[data-os]'); if (!b) return;
@@ -1790,7 +1892,9 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 /* fast start: show the last account's data from this phone while the cloud connects */
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
   const d = last && App.local(last.uid);
-  if (last && d) { USER = last; S = normalize(d); showApp(true); render(); setTimeout(pickResume, 400); setTimeout(profileCheck, 1200); } else showApp(false); })();
+  if (last) ACC = accCached(last.uid);
+  if (last && d && !LOCKED()) { USER = last; S = normalize(d); accLast = accMode(); showApp(true); render(); setTimeout(pickResume, 400); setTimeout(profileCheck, 1200); }
+  else if (last && ACC) { USER = last; accLast = accMode(); showApp(true); } else { ACC = null; showApp(false); } })();
 addEventListener('cloud-ready', () => setTimeout(openShared, 500));
 /* sticky parts sit right under the top bar */
 (() => { const top = document.querySelector('.top'); if (!top) return; const tabs = $('tabs'), set = () => { document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px'); if (tabs && tabs.offsetHeight) document.documentElement.style.setProperty('--tabh', tabs.offsetHeight + 'px'); }; set(); try { const ro = new ResizeObserver(set); ro.observe(top); tabs && ro.observe(tabs); } catch (e) { addEventListener('resize', set); } })();

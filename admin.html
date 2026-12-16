@@ -65,20 +65,35 @@ label.l i{color:var(--bad);font-style:normal}
 .sheet h2{margin:0 0 4px;font-size:20px}
 .err{color:var(--bad);font-size:13px;min-height:1.2em;margin:8px 2px 0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toast.up{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;max-width:520px;margin:0 auto;padding:12px 14px;border-radius:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.ok{background:#1d3313;border:1px solid #4f8a2a;color:#d9ffc0}.toast.bad{background:#3a1519;border:1px solid #a33a44;color:#ffd6d9}
 .center{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px}
 .fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:6;border-radius:999px;padding:14px 20px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--ok);animation:r 1s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
 .hint{font-size:12px;color:var(--mute);margin:4px 2px 0}
+.tb-n[hidden]{display:none}
+.tb-n{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;line-height:20px;vertical-align:1px}
+.av{flex:none;width:44px;height:44px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-weight:800;color:var(--ok)}
+.crow{width:100%;text-align:left;color:inherit}
+.dl{flex:none;text-align:right;font-weight:800;font-size:14px}.dl small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
+.dl.red{color:var(--bad)}.dl.ok{color:var(--ok)}.dl.mu{color:var(--mute)}.dl.warn{color:var(--warn)}
+.b-pend{background:#2b2210;color:var(--warn);border:1px solid #7a5a1a}
+.pchips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.pchips button{border:1px solid var(--line);background:var(--card2);border-radius:999px;padding:9px 14px;font-weight:800;min-height:42px}
+.pchips button[aria-pressed=true]{background:#1b2117;color:var(--ok);border-color:var(--ok)}
+.cday{display:flex;gap:8px;align-items:center;margin-top:8px}.cday .in{max-width:140px}
+.info{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0;line-height:1.5}
+.sec-h{font-size:13px;font-weight:800;color:var(--mute);margin:16px 2px 6px}
+.wa-row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:14px}
 </style>
 </head>
 <body>
 <header><div class="top"><span class="logo">ARC <span>LOG</span></span><span class="tag">ADMIN</span><span class="sp who" id="who"></span><button class="btn alt sm" id="out" hidden type="button">Logout</button></div>
-  <div class="tabs" id="tabs" hidden><button type="button" data-t="ex" aria-pressed="true">Exercises</button><button type="button" data-t="rec" aria-pressed="false">Record</button></div></header>
+  <div class="tabs" id="tabs" hidden><button type="button" data-t="cl" aria-pressed="true">Clients<span class="tb-n" id="pendN" hidden></span></button><button type="button" data-t="ex" aria-pressed="false">Exercises</button><button type="button" data-t="rec" aria-pressed="false">Record</button></div></header>
 <main class="wrap" id="main"><div class="center"><div class="spin" aria-hidden="true"></div><p class="meta">Load ho raha hai…</p></div></main>
 <button class="btn fab" id="fab" hidden type="button">+ Nayi exercise</button>
-<script src="imgs.js?v=60"></script>
-<script type="module" src="admin.js?v=60"></script>
+<script src="imgs.js?v=61"></script>
+<script type="module" src="admin.js?v=61"></script>
 </body>
 </html>

@@ -1,0 +1,66 @@
+rules_version = '2';
+// Arc Log: Firestore rules (v61). Copy of what is published in Firebase console → Firestore → Rules.
+// Client access: access/{uid} decides who may use the app. Only the admin can change it.
+//   status 'active' + (unlimited OR expiresAt in the future)  → read and write own data
+//   status 'active' + expiresAt passed                        → read only (history dikhti hai, naya logging band)
+//   pending / revoked / rejected / no record                  → no read, no write (data mitta nahi)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'adv12rocks@gmail.com' && request.auth.token.email_verified == true;
+    }
+    // one lookup of access/{uid} per check (a batch of writes may make at most 20 lookups; the app sends 20 writes per batch)
+    function acc(uid) { return get(/databases/$(database)/documents/access/$(uid)).data; }
+    function planOn(a) { return a.status == 'active' && (a.get('unlimited', false) == true || (a.get('expiresAt', null) is timestamp && a.expiresAt > request.time)); }
+    function canRead(uid) { return isAdmin() || acc(uid).status == 'active'; }
+    function canWrite(uid) { return isAdmin() || planOn(acc(uid)); }
+
+    // each user's own data: settings, routines, workouts, runs
+    match /users/{uid}/{document=**} {
+      allow read: if signedIn() && request.auth.uid == uid && canRead(uid);
+      allow create, update: if signedIn() && request.auth.uid == uid && canWrite(uid);
+      allow delete: if signedIn() && request.auth.uid == uid;   // account delete always works
+    }
+
+    // who may use the app, and till when
+    match /access/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      // a new user may only ask: their own record, status pending, nothing else
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['status', 'email', 'name', 'age', 'gender', 'requestedAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.requestedAt == request.time;
+      allow create, update, delete: if isAdmin();
+    }
+    match /access_log/{id} { allow read, write: if isAdmin(); }
+
+    // app settings set on the admin page (client WhatsApp number)
+    match /config/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // shared workout plans: open by link, created only by users with a running plan
+    match /shares/{id} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid && request.resource.data.adds == 0
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.items is list && request.resource.data.items.size() <= 40
+        && canWrite(request.auth.uid);
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['adds'])
+        && request.resource.data.adds == resource.data.adds + 1;
+    }
+
+    // exercise library changes from the admin page
+    match /catalog/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /catalog_log/{id} { allow read, write: if isAdmin(); }
+  }
+}

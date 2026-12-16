@@ -7,7 +7,8 @@ const FB = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(FB + 'firebase-app.js');
 const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } = await import(FB + 'firebase-auth.js');
-const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, getDocFromServer, writeBatch, setDoc, updateDoc, increment } = await import(FB + 'firebase-firestore.js');
+const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, getDocFromServer, writeBatch, setDoc, updateDoc, increment, onSnapshot, serverTimestamp } = await import(FB + 'firebase-firestore.js');
+const ADMIN = 'adv12rocks@gmail.com';
 
 const app = initializeApp({
   apiKey: 'AIzaSyAxuXm3UfHDP_QrekR90uvMFIRCcXHHjlw',
@@ -39,7 +40,7 @@ const showStatus = () => { const el = $('syncState'); if (el) el.textContent = w
 addEventListener('online', showStatus); addEventListener('offline', showStatus);
 
 window.cloudSave = () => {
-  if (!uidNow) return;
+  if (!uidNow || App.accMode() !== 'full') return;
   if (!loaded) { dirtyWhileLoading = true; return; }
   clearTimeout(timer); timer = setTimeout(push, 800);
 };
@@ -48,7 +49,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 function push() {
   timer = null;
-  const S = App.getS(); if (!S || !uidNow) return;
+  const S = App.getS(); if (!S || !uidNow || App.accMode() !== 'full') return;
   const uid = uidNow, ops = [];
   const m = metaOf(S); if (m !== synced.meta) ops.push(['set', doc(db, 'users', uid), { ...JSON.parse(m), updated: Date.now() }]);
   const sync = (list, map, col) => {
@@ -58,12 +59,13 @@ function push() {
   };
   synced.meta = m; sync(S.workouts, synced.w, 'workouts'); sync(S.runs, synced.r, 'runs');
   if (!ops.length) return;
-  for (let i = 0; i < ops.length; i += 400) {
+  for (let i = 0; i < ops.length; i += 20) {
     const b = writeBatch(db);
-    for (const [k, ref, data] of ops.slice(i, i + 400)) k === 'set' ? b.set(ref, data) : b.delete(ref);
+    for (const [k, ref, data] of ops.slice(i, i + 20)) k === 'set' ? b.set(ref, data) : b.delete(ref);
     pending++; showStatus();
     b.commit().then(() => { lastErr = ''; }).catch(e => {
-      lastErr = e.code === 'permission-denied' ? 'permission nahi mili, dobara login karo' : 'server se jud nahi paaye';
+      lastErr = e.code === 'permission-denied' ? 'permission nahi mili (plan check karo)' : 'server se jud nahi paaye';
+      if (e.code === 'permission-denied' && auth.currentUser) accessCheck(auth.currentUser);
       synced = { meta: null, w: new Map(), r: new Map() }; /* resend everything next time */
       App.toast('Online save nahi hua. Data phone me safe hai.');
     }).finally(() => { pending--; showStatus(); });
@@ -105,16 +107,68 @@ async function load(user) {
   showStatus();
 }
 
+/* ---------- client access ----------
+   access/{uid} = { status: pending | active | revoked | rejected, unlimited, expiresAt, name, email }.
+   Only the admin can change it; a new user can only create their own "pending" request.
+   The Firestore rules check it on every read/write of users/{uid} with the server's clock,
+   so this code only decides what the screen shows. */
+const WA_DEFAULT = '916375996245';   /* Abhinav's WhatsApp; the admin page can change it (config/app) */
+let accUnsub = null, readOk = false, WA = WA_DEFAULT;
+const isAdminUser = u => (u.email || '').toLowerCase() === ADMIN && u.emailVerified !== false;
+const accFrom = d => ({ status: d.status || 'pending', unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', wa: WA });
+async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app')); WA = (c.exists() && String(c.data().wa || '').replace(/\D/g, '')) || WA_DEFAULT; } catch (e) { } }
+function afterAccess(user) {
+  const m = App.accMode(), canRead = m === 'full' || m === 'ro';
+  if (canRead && !readOk) { readOk = true; load(user); }
+  else if (!canRead) { readOk = false; uidNow = null; loaded = false; clearTimeout(timer); timer = null; }
+}
+function pendingProfile(user) {
+  let p = null; try { p = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); } catch (e) { }
+  if (p && p.email === user.email) return { name: String(p.name || '').trim().slice(0, 40), age: Math.round(+p.age) || null, gender: String(p.gender || '').slice(0, 20) };
+  return { name: String(user.displayName || '').trim().slice(0, 40), age: null, gender: '' };
+}
+async function accessCheck(user) {
+  if (isAdminUser(user)) { App.setAccess({ admin: true, status: 'active', unlimited: true, wa: '' }); afterAccess(user); return 'same'; }
+  const before = App.accMode(), ref = doc(db, 'access', user.uid);
+  let snap;
+  try { snap = await getDocFromServer(ref); }
+  catch (e) {
+    /* offline: keep the last known access from this phone (works till the last known expiry) */
+    const a = App.access(); if (!a || a.status === 'wait') App.setAccess({ status: 'offline' }); else afterAccess(user);
+    return 'offline';
+  }
+  if (auth.currentUser !== user) return 'same';
+  await getWa();
+  if (!snap.exists()) {
+    const p = pendingProfile(user);
+    try { await setDoc(ref, { status: 'pending', email: user.email || '', name: p.name, age: p.age, gender: p.gender, requestedAt: serverTimestamp() }); } catch (e) { }
+    App.setAccess({ status: 'pending', name: p.name, wa: WA });
+  } else App.setAccess(accFrom(snap.data()));
+  afterAccess(user);
+  return App.accMode() === before ? 'same' : 'changed';
+}
+window.cloudAccessCheck = () => auth.currentUser ? accessCheck(auth.currentUser) : null;
+/* approve / extend / revoke on the admin page shows up here at once */
+function watchAccess(user) {
+  if (accUnsub) accUnsub(); accUnsub = null;
+  if (isAdminUser(user)) return;
+  try { accUnsub = onSnapshot(doc(db, 'access', user.uid), snap => {
+    if (auth.currentUser !== user || (snap.metadata && snap.metadata.fromCache) || !snap.exists()) return;
+    App.setAccess(accFrom(snap.data())); afterAccess(user);
+  }, () => { }); } catch (e) { }
+}
 onAuthStateChanged(auth, user => {
-  if (user) { App.setUser({ uid: user.uid, email: user.email }); load(user); }
+  if (accUnsub) { accUnsub(); accUnsub = null; }
+  readOk = false;
+  if (user) { App.setUser({ uid: user.uid, email: user.email }); accessCheck(user).then(() => watchAccess(user)); }
   else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut(); }
 });
 /* when coming back to the app, pick up changes made on another phone (if nothing is waiting to be saved here) */
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && auth.currentUser && loaded && !timer && !pending && navigator.onLine && !(App.busy && App.busy())) load(auth.currentUser);
+  if (document.visibilityState === 'visible' && auth.currentUser && readOk && loaded && !timer && !pending && navigator.onLine && !(App.busy && App.busy())) load(auth.currentUser);
 });
 
-window.cloudLogout = async () => { clearTimeout(timer); if (timer) push(); timer = null; await signOut(auth); };
+window.cloudLogout = async () => { clearTimeout(timer); if (timer) push(); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; } await signOut(auth); };
 
 /* ---------- account delete ---------- */
 window.cloudDelete = () => {
@@ -135,7 +189,7 @@ window.cloudDelete = () => {
         const uid = u.uid, refs = [doc(db, 'users', uid)];
         for (const c of ['workouts', 'runs']) (await getDocs(collection(db, 'users', uid, c))).forEach(d => refs.push(d.ref));
         for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
-        uidNow = null; clearTimeout(timer); timer = null;
+        uidNow = null; clearTimeout(timer); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
         try { localStorage.removeItem('arclog_v1_' + uid); } catch (x) { }
         await deleteUser(u); close(); App.toast('Account aur data delete ho gaya');
       } catch (x) { a.disabled = false; err.textContent = msg(x); }
