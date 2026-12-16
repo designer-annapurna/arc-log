@@ -1,5 +1,5 @@
 rules_version = '2';
-// Arc Log: Firestore rules (v63). Copy of what is published in Firebase console → Firestore → Rules.
+// Arc Log: Firestore rules (v65). Copy of what is published in Firebase console → Firestore → Rules.
 // Client access: access/{uid} decides who may use the app. Only the admin can change it.
 //   status 'active' + (unlimited OR expiresAt in the future)  → read and write own data
 //   status 'active' + expiresAt passed                        → read only (history dikhti hai, naya logging band)
@@ -16,6 +16,12 @@ service cloud.firestore {
     function planOn(a) { return a.status == 'active' && (a.get('unlimited', false) == true || (a.get('expiresAt', null) is timestamp && a.expiresAt > request.time)); }
     function canRead(uid) { return isAdmin() || acc(uid).status == 'active'; }
     function canWrite(uid) { return isAdmin() || planOn(acc(uid)); }
+    // which phone is logged in (one at a time): { id: random, at: server time, dev: "Android · Chrome" }
+    function sessionOk(d) {
+      return !('session' in d) || (d.session is map && d.session.keys().hasOnly(['id', 'at', 'dev'])
+        && d.session.id is string && d.session.id.size() <= 40
+        && d.session.get('dev', '') is string && d.session.get('dev', '').size() <= 40);
+    }
     function profileOk(d) {
       return d.get('name', '') is string && d.get('name', '').size() <= 40
         && d.get('phone', '') is string && d.get('phone', '').size() <= 16
@@ -43,8 +49,8 @@ service cloud.firestore {
         && request.resource.data.requestedAt == request.time;
       // the user may keep their name / age / gender / mobile number up to date, nothing else
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'age', 'gender', 'phone', 'phoneAt'])
-        && profileOk(request.resource.data);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'age', 'gender', 'phone', 'phoneAt', 'session'])
+        && profileOk(request.resource.data) && sessionOk(request.resource.data);
       allow create, update, delete: if isAdmin();
     }
     match /access_log/{id} { allow read, write: if isAdmin(); }

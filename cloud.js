@@ -144,8 +144,39 @@ async function accessCheck(user) {
     try { await setDoc(ref, { status: 'pending', email: user.email || '', name: p.name, age: p.age, gender: p.gender, phone: p.phone, requestedAt: serverTimestamp() }); } catch (e) { }
     App.setAccess({ status: 'pending', name: p.name, phone: p.phone, age: p.age, gender: p.gender, wa: WA });
   } else App.setAccess(accFrom(snap.data()));
+  if (await claimSession(user, snap.exists() ? snap.data() : null) === 'kicked') return 'kicked';
   afterAccess(user);
   return App.accMode() === before ? 'same' : 'changed';
+}
+/* ---------- one phone at a time ----------
+   Each login on a phone writes a new random id to access/{uid}.session. A phone whose own id is no longer
+   the one on the server was replaced by a newer login: it saves what it still has, then logs out. */
+const SID = u => 'arclog_sid_' + u;
+const newSid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+function devName() { const u = navigator.userAgent;
+  const os = /Android/.test(u) ? 'Android' : /iPhone|iPad|iPod/.test(u) ? 'iPhone' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Phone';
+  const br = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : '';
+  const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · app' : '';
+  return (os + (br ? ' · ' + br : '') + app).slice(0, 40); }
+let kicking = false;
+async function claimSession(user, d) {
+  if (isAdminUser(user)) return 'ok';
+  let mine = null; try { mine = localStorage.getItem(SID(user.uid)); } catch (e) { }
+  const server = d && d.session && d.session.id;
+  if (mine && server && server !== mine) { kickOut(user); return 'kicked'; }
+  if (mine && server === mine) return 'ok';
+  /* this phone has just logged in (or the server has no session yet): it becomes the one phone */
+  mine = mine || newSid(); try { localStorage.setItem(SID(user.uid), mine); } catch (e) { }
+  try { await updateDoc(doc(db, 'access', user.uid), { session: { id: mine, at: serverTimestamp(), dev: devName() } }); } catch (e) { }
+  return 'ok';
+}
+async function kickOut(user) {
+  if (kicking || auth.currentUser !== user) return; kicking = true;
+  if (timer) { clearTimeout(timer); push(); }           /* changes still waiting go up first */
+  await new Promise(r => setTimeout(r, 150)); for (let i = 0; i < 40 && pending; i++) await new Promise(r => setTimeout(r, 100));
+  try { localStorage.removeItem(SID(user.uid)); sessionStorage.setItem('arc_kicked', '1'); } catch (e) { }
+  if (accUnsub) { accUnsub(); accUnsub = null; }
+  timer = null; await signOut(auth); kicking = false;
 }
 /* copy profile fields (or just the phone, from the waiting screen) into access/{uid} so the admin page can show them */
 window.cloudProfile = async (p, phoneOnly) => {
@@ -160,21 +191,27 @@ function watchAccess(user) {
   if (isAdminUser(user)) return;
   try { accUnsub = onSnapshot(doc(db, 'access', user.uid), snap => {
     if (auth.currentUser !== user || (snap.metadata && snap.metadata.fromCache) || !snap.exists()) return;
-    App.setAccess(accFrom(snap.data())); afterAccess(user);
+    const d = snap.data(); let mine = null; try { mine = localStorage.getItem(SID(user.uid)); } catch (e) { }
+    if (mine && d.session && d.session.id && d.session.id !== mine) return kickOut(user);
+    App.setAccess(accFrom(d)); afterAccess(user);
   }, () => { }); } catch (e) { }
 }
 onAuthStateChanged(auth, user => {
   if (accUnsub) { accUnsub(); accUnsub = null; }
   readOk = false;
   if (user) { App.setUser({ uid: user.uid, email: user.email }); accessCheck(user).then(() => watchAccess(user)); }
-  else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut(); }
+  else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut();
+    let k = false; try { k = !!sessionStorage.getItem('arc_kicked'); sessionStorage.removeItem('arc_kicked'); } catch (e) { }
+    if (k) { setMode('login'); $('aErr').style.color = 'var(--yel)'; $('aErr').textContent = 'Aapka account doosre phone par login hua, isliye yahan se logout ho gaya. Ek account ek samay par ek hi phone par chalta hai.'; } }
 });
 /* when coming back to the app, pick up changes made on another phone (if nothing is waiting to be saved here) */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && auth.currentUser && readOk && loaded && !timer && !pending && navigator.onLine && !(App.busy && App.busy())) load(auth.currentUser);
 });
 
-window.cloudLogout = async () => { clearTimeout(timer); if (timer) push(); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; } await signOut(auth); };
+window.cloudLogout = async () => { clearTimeout(timer); if (timer) push(); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
+  const u = auth.currentUser; if (u) try { localStorage.removeItem(SID(u.uid)); } catch (e) { }
+  await signOut(auth); };
 
 /* ---------- account delete ---------- */
 window.cloudDelete = () => {

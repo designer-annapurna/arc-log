@@ -7,7 +7,8 @@ const { initializeApp } = await import(FB + 'firebase-app.js');
 const { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut } = await import(FB + 'firebase-auth.js');
 const { getFirestore, collection, getDocs, getDoc, doc, setDoc, deleteDoc, addDoc, query, orderBy, limit, serverTimestamp, Timestamp } = await import(FB + 'firebase-firestore.js');
 const app = initializeApp({ apiKey: 'AIzaSyAxuXm3UfHDP_QrekR90uvMFIRCcXHHjlw', authDomain: 'arc-log-3f700.firebaseapp.com', projectId: 'arc-log-3f700',
-  storageBucket: 'arc-log-3f700.firebasestorage.app', messagingSenderId: '826482147669', appId: '1:826482147669:web:b86752462b01372b062fdc' });
+  storageBucket: 'arc-log-3f700.firebasestorage.app', messagingSenderId: '826482147669', appId: '1:826482147669:web:b86752462b01372b062fdc' }, 'arc-admin');
+/* the name 'arc-admin' gives this app its own saved login, so logging in or out here never changes the user app on the same phone */
 const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id), main = $('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,7 +22,7 @@ addEventListener('popstate', () => { if (backing) { backing = false; if (documen
   const ms = document.querySelectorAll('.modal'); if (ms.length) { popping = true; ms[ms.length - 1].remove(); } });
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=64', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=65', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -134,7 +135,8 @@ function clSheet(c) {
     <div class="info">${g === 'pending' ? `Request: ${dtt(c.req)}<br>Plan chuno. Din aaj se ginne shuru honge.`
       : g === 'active' ? (c.unlimited ? 'Unlimited plan chal raha hai.' : `<b>${Math.ceil(left(c))} din baaki</b> · ${dt(c.exp)} tak`)
       : g === 'over' ? `Plan ${dt(c.exp)} ko khatam hua. Abhi sirf history dekh sakte hain.`
-      : `${c.status === 'rejected' ? 'Request reject ki thi' : 'Access band kiya tha'} (${dt(c.upd)}).`}</div>`;
+      : `${c.status === 'rejected' ? 'Request reject ki thi' : 'Access band kiya tha'} (${dt(c.upd)}).`}
+      ${c.session && c.session.dev ? `<br><span class="meta">📱 Login: ${esc(c.session.dev)}${tsMs(c.session.at) ? ' · ' + dtt(tsMs(c.session.at)) : ''}</span>` : ''}</div>`;
   const title = g === 'pending' ? 'Plan chuno' : extendable ? 'Plan badhao (abhi ke end date ke baad din judenge)' : g === 'active' ? 'Naya plan (aaj se)' : 'Naya plan (aaj se)';
   const chips = (extendable ? PLANS.filter(p => p[0] !== 'unl').map(([d, t]) => [d, '+' + t]) : g === 'active' ? PLANS.filter(p => p[0] !== 'unl') : PLANS);
   const resumable = g === 'band' && (c.unlimited || (c.exp && c.exp > now()));
