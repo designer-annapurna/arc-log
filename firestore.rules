@@ -59,6 +59,8 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
     match /access_log/{id} { allow read, write: if isAdmin(); }
+    // client payments: amount, UPI / cash, date, note (only the admin)
+    match /payments/{id} { allow read, write: if isAdmin(); }
 
     // PT (personal training): pt/{uid} = request + assessment form, pt/{uid}/checkins/{Sunday} = weekly check-in.
     // Only the client and the admin can read it. The form and check-ins need PT on (access.isPTClient, set by the admin) and a running plan.

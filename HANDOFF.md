@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v85**.
+   The current version is **v86**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -379,6 +379,13 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Hero layout:** ring on the left, Last workout card on the right ("Last workout" + a green day chip, name, minutes · sets, round photos of up to 3 exercises + "+N", and a › button), week strip under both. "Workouts this month" was removed from the hero at the owner's request. A new user sees "Start your first workout" text in place of the card.
 - **Progress tiles:** the "i" is a 20 px round badge in the top-right corner of each tile.
 - `t74` checks the goal after tab change / refresh / tab change.
+
+### v86: admin app redesign + client payments
+- **Navigation:** bottom bar is now **Clients · Payments · More**. Exercises and their change record moved into **More** (with the WhatsApp number setting and Logout); the exercise pages have a "‹ More" link and keep the "+ Nayi exercise" button.
+- **Clients home:** three tiles on top: Active (opens the Active list), PT clients (opens PT), "₹ … <month> me aaye" (opens Payments). Filter chips are one scrolling row. Client cards: avatar with a status ring, name, number, PT tag, and a coloured "days left" pill on the right. **No plan progress bars** anywhere (cards or client page); the client page shows days left with start / used / end as text.
+- **Payments:** Firestore `payments/{id}` = `{ uid, name, amount (whole ₹), mode 'upi'|'cash', date 'YYYY-MM-DD', note, at, by }`, admin only (rules: `match /payments/{id} { allow read, write: if isAdmin(); }`). Payments tab: month switcher, month total, compare with last month, UPI / Cash split with a bar, list by day. "+ Payment" sheet: client search (or fixed from the client page), amount (digits only, ₹1–₹10,00,000), UPI (default) / Cash, date (today default, no future), note; shows the client's last payment as a one-tap amount. Tap a payment to edit or delete it. Every add / edit / delete also writes an `access_log` line (`pay`, `payEdit`, `payDel`).
+- **Client page:** new "₹ Paise" section: total paid, number of payments, last payment, "+ Payment likho", and the list. After giving / extending a plan, the Plan section shows a card "Plan de diya ✓ Paise mile?" (`PAYASK`) whose button opens the payment sheet with the plan as the note; × hides it, and it goes away once a payment is saved.
+- Tests: `t75` (admin, run with `W=360` too); `t50`, `t52` now reach Exercises / WhatsApp through More.
 
 ## 9. Ideas for later (from the PT discussion)
 

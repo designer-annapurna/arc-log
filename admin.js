@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=85', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=86', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -64,10 +64,11 @@ const logIt = (action, r, before) => addDoc(collection(db, 'catalog_log'), { act
 
 function render() {
   document.body.classList.toggle('on-page', !!PAGE);
-  $('tabs').hidden = !!PAGE; $('fab').hidden = !!PAGE || tab !== 'ex';
-  for (const b of $('tabs').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.t === tab ? 'page' : 'false');
+  const navT = tab === 'ex' || tab === 'rec' ? 'more' : tab, fab = $('fab');
+  $('tabs').hidden = !!PAGE; fab.hidden = !!PAGE || !(tab === 'ex' || tab === 'pay'); fab.textContent = tab === 'pay' ? '+ Payment' : '+ Nayi exercise';
+  for (const b of $('tabs').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.t === navT ? 'page' : 'false');
   if (PAGE) return vClient();
-  tab === 'ex' ? vEx() : tab === 'cl' ? vCl() : vRec();
+  tab === 'ex' ? vEx() : tab === 'cl' ? vCl() : tab === 'pay' ? vPay() : tab === 'more' ? vMore() : vRec();
 }
 /* ---------- Clients: who can use the app, and till when ----------
    access/{uid} = { status: pending|active|revoked|rejected|deleted, unlimited, expiresAt, planFrom, plan, name, email, age, gender, phone, session }
@@ -111,7 +112,7 @@ async function loadCl() {
   clErr = '';
   try {
     const [a, l, c, n] = await Promise.all([getDocs(collection(db, 'access')), getDocs(query(collection(db, 'access_log'), orderBy('at', 'desc'), limit(300))).catch(() => null),
-      getDoc(doc(db, 'config', 'app')).catch(() => null), getDocs(collection(db, 'admin_notes')).catch(() => null), loadPT().catch(() => { PTM = new Map(); })]);
+      getDoc(doc(db, 'config', 'app')).catch(() => null), getDocs(collection(db, 'admin_notes')).catch(() => null), loadPT().catch(() => { PTM = new Map(); }), loadPay()]);
     CL = a.docs.map(d => { const x = d.data(); return { id: d.id, ...x, exp: tsMs(x.expiresAt), req: tsMs(x.requestedAt), upd: tsMs(x.updatedAt), del: tsMs(x.deletedAt), from: tsMs(x.planFrom) || tsMs(x.approvedAt) }; });
     CLOG = l ? l.docs.map(d => ({ id: d.id, ...d.data() })) : [];
     WA = (c && c.exists() && String(c.data().wa || '')) || WA_DEFAULT;
@@ -132,7 +133,137 @@ function runway(c) {
   return { pct, tone: d < 7 ? 'soon' : 'on', big: Math.ceil(d) + ' din', small: dts(c.exp) + ' tak', used: Math.max(0, Math.floor((now() - from) / DAY)), total: Math.round((c.exp - from) / DAY) };
 }
 /* the bar shows what is LEFT of the plan (full = just started, empty = ends today) */
-const railHtml = r => r.tone === 'pend' || r.tone === 'del' || r.tone === 'off' ? '' : `<span class="rail r-${r.tone}" role="img" aria-label="${r.tone === 'unl' ? 'Unlimited' : r.tone === 'over' ? 'Plan khatam' : Math.round(100 - r.pct) + '% plan baaki'}"><i style="width:${(r.tone === 'unl' ? 100 : r.tone === 'over' ? 0 : Math.max(3, 100 - r.pct)).toFixed(1)}%"></i></span>`;
+const railHtml = () => '';   /* v86: no plan bar on cards or the client page (owner's choice); days left are shown as text */
+
+/* ---------- Payments: what each client paid ----------
+   payments/{id} = { uid, name, amount (whole ₹), mode: 'upi' | 'cash', date: 'YYYY-MM-DD', note, at, by }. Only the admin can read or write them. */
+let PAY = [], payErr = '', payMonth = null;
+async function loadPay() {
+  try { const s = await getDocs(collection(db, 'payments')); payErr = '';
+    PAY = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.uid && /^\d{4}-\d\d-\d\d$/.test(p.date || '')).sort((a, b) => b.date.localeCompare(a.date) || (tsMs(b.at) || 0) - (tsMs(a.at) || 0)); }
+  catch (x) { PAY = []; payErr = x && x.code === 'permission-denied' ? 'Payments padhne ki permission nahi mili. Firebase me naye rules publish karo.' : 'Payments load nahi hue. Internet check karke ↻ dabao.'; }
+}
+const rs = n => '₹' + Math.round(+n || 0).toLocaleString('en-IN');
+const rsK = n => { n = Math.round(+n || 0); return n >= 100000 ? '₹' + (Math.round(n / 10000) / 10) + 'L' : n >= 10000 ? '₹' + (Math.round(n / 100) / 10) + 'k' : rs(n); };
+const payOf = c => PAY.filter(p => p.uid === c.id);
+const pdate = ymd => new Date(ymd + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const pday = ymd => new Date(ymd + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+const payWho = p => { const c = CL.find(x => x.id === p.uid); return c ? dispName(c) : (p.name || 'Client'); };
+const MODE = { upi: 'UPI', cash: 'Cash' };
+const monthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const monthSum = key => PAY.filter(p => p.date.startsWith(key)).reduce((a, p) => a + (+p.amount || 0), 0);
+const payRow = (p, showWho) => `<button class="prow" type="button" data-pay="${esc(p.id)}">${showWho ? `<span class="av sm">${esc(ini(payWho(p)))}</span>` : `<span class="pd"><b>${new Date(p.date + 'T00:00:00').getDate()}</b><small>${new Date(p.date + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short' })}</small></span>`}
+  <span class="sp"><b>${showWho ? esc(payWho(p)) : esc(p.note || 'Payment')}</b><span class="meta">${showWho ? esc(p.note || '') : pdate(p.date)}</span></span>
+  <span class="pamt"><b>${rs(p.amount)}</b><span class="mchip m-${p.mode === 'cash' ? 'cash' : 'upi'}">${MODE[p.mode] || 'UPI'}</span></span></button>`;
+
+function vPay() {
+  const cur = new Date(), first = new Date(cur.getFullYear(), cur.getMonth(), 1);
+  if (!payMonth || payMonth > first) payMonth = first;
+  const key = monthKey(payMonth), list = PAY.filter(p => p.date.startsWith(key)), tot = list.reduce((a, p) => a + (+p.amount || 0), 0);
+  const upi = list.filter(p => p.mode !== 'cash').reduce((a, p) => a + (+p.amount || 0), 0), cash = tot - upi;
+  const prevKey = monthKey(new Date(payMonth.getFullYear(), payMonth.getMonth() - 1, 1)), prev = monthSum(prevKey), isNow = payMonth.getTime() === first.getTime();
+  const mName = payMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }), oldest = PAY.length ? PAY[PAY.length - 1].date.slice(0, 7) : key;
+  const days = [...new Set(list.map(p => p.date))];
+  main.innerHTML = `<div class="pg-head"><h1 class="disp">Payments</h1></div>
+    ${payErr ? `<p class="alert-s">${esc(payErr)}</p>` : ''}
+    <section class="pay-hero">
+      <div class="pm-nav"><button class="iconb" type="button" data-pm="-1" aria-label="Pichhla mahina" ${key <= oldest ? 'disabled' : ''}>${I.back}</button><b>${mName}</b><button class="iconb flip" type="button" data-pm="1" aria-label="Agla mahina" ${isNow ? 'disabled' : ''}>${I.back}</button></div>
+      <p class="ph-l">${isNow ? 'Is mahine aaye' : 'Is mahine aaye the'}</p>
+      <b class="ph-big disp">${rs(tot)}</b>
+      <p class="ph-cmp">${prev ? (tot >= prev ? `<span class="up">▲ ${rs(tot - prev)}</span> pichhle mahine se zyada` : `<span class="dn">▼ ${rs(prev - tot)}</span> pichhle mahine se kam`) : list.length ? 'Pichhle mahine koi payment nahi tha' : ''}</p>
+      <div class="ph-split">
+        <div><span class="mdot m-upi"></span><span><b>${rs(upi)}</b><small>UPI</small></span></div>
+        <div><span class="mdot m-cash"></span><span><b>${rs(cash)}</b><small>Cash</small></span></div>
+        <div><span><b>${list.length}</b><small>${list.length === 1 ? 'payment' : 'payments'}</small></span></div>
+      </div>
+      ${tot ? `<div class="ph-bar" aria-hidden="true"><i class="m-upi" style="width:${(upi / tot * 100).toFixed(1)}%"></i><i class="m-cash" style="width:${(cash / tot * 100).toFixed(1)}%"></i></div>` : ''}
+    </section>
+    ${list.length ? days.map(d => `<p class="pday-h">${pday(d)}<span>${rs(list.filter(p => p.date === d).reduce((a, p) => a + (+p.amount || 0), 0))}</span></p><div class="plist">${list.filter(p => p.date === d).map(p => payRow(p, true)).join('')}</div>`).join('')
+      : `<div class="pay-empty"><b>${isNow ? 'Is mahine abhi koi payment nahi likha' : mName + ' me koi payment nahi'}</b><span class="meta">Client se paise milte hi neeche <b>+ Payment</b> dabao. UPI ya cash, date aur note ke saath record rahega.</span></div>`}
+    <div class="fab-space"></div>`;
+}
+/* add or change a payment. c = client fixed (from the client page), opts.note = suggested note, opts.ask = opened right after giving a plan */
+function paySheet(p, c, opts = {}) {
+  const edit = !!p, cur = p || { amount: '', mode: 'upi', date: ymdA(new Date()), note: opts.note || '' };
+  let who = c || (p && CL.find(x => x.id === p.uid)) || null, mode = cur.mode === 'cash' ? 'cash' : 'upi';
+  const lastOf = x => x && PAY.find(q => q.uid === x.id && (!p || q.id !== p.id));
+  const { m, close } = sheet(`<h2>${edit ? 'Payment badlo' : opts.ask ? 'Payment bhi likh lo?' : 'Naya payment'}</h2>
+    ${opts.ask ? '<p class="meta">Plan de diya. Paise mil gaye hain to yahin likh lo, warna baad me ₹ Paise tab se bhi likh sakte ho.</p>' : ''}
+    <label class="l">Client</label><div id="pWho"></div>
+    <label class="l" for="pA">Amount</label>
+    <div class="amt"><span>₹</span><input id="pA" type="text" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="0" value="${cur.amount ? esc(String(cur.amount)) : ''}"></div>
+    <div class="qamt" id="pQ"></div>
+    <label class="l">Kaise mila</label>
+    <div class="mseg" role="radiogroup"><button type="button" role="radio" data-mode="upi" aria-checked="${mode === 'upi'}">UPI</button><button type="button" role="radio" data-mode="cash" aria-checked="${mode === 'cash'}">Cash</button></div>
+    <div class="two pay-dn"><div><label class="l" for="pD">Date</label><input class="in" id="pD" type="date" max="${ymdA(new Date())}" value="${esc(cur.date)}"></div>
+      <div><label class="l" for="pN">Note <span class="tag-pv">zaroori nahi</span></label><input class="in" id="pN" maxlength="80" autocomplete="off" placeholder="90 din plan, PT…" value="${esc(cur.note || '')}"></div></div>
+    <p class="err" id="pErr" role="alert"></p>
+    <div class="two"><button class="btn alt" type="button" data-x>${opts.ask ? 'Baad me' : 'Cancel'}</button><button class="btn" type="button" data-save>${edit ? 'Update karo' : 'Save karo'}</button></div>
+    ${edit ? '<button class="btn red wide" type="button" data-pdel style="margin-top:10px">Ye payment hatao</button>' : ''}`);
+  const err = t => { m.querySelector('#pErr').textContent = t; };
+  const drawWho = () => {
+    const box = m.querySelector('#pWho');
+    if (who) { const l = lastOf(who);
+      box.innerHTML = `<div class="pwho"><span class="av sm">${esc(ini(dispName(who)))}</span><span class="sp"><b>${esc(dispName(who))}</b><span class="meta">${who.phone ? esc(fmtPh(who.phone)) : ''}${l ? ` · pichhla ${rs(l.amount)}, ${pdate(l.date)}` : ''}</span></span>${c ? '' : '<button class="btn alt sm" type="button" data-wchg>Badlo</button>'}</div>`;
+      m.querySelector('#pQ').innerHTML = l && !edit ? `<button type="button" data-q="${esc(String(l.amount))}">${rs(l.amount)} <small>pichhli baar</small></button>` : '';
+      return; }
+    box.innerHTML = `<label class="search"><span aria-hidden="true">${I.search}</span><input id="pS" type="search" placeholder="Client ka naam ya number" autocomplete="off" aria-label="Client dhoondo"></label><div class="pick" id="pP"></div>`;
+    const draw = qv => { const ws = qv.toLowerCase().split(/\s+/).filter(Boolean);
+      const L = CL.filter(x => x.status !== 'deleted' && ws.every(w => (dispName(x) + ' ' + (x.name || '') + ' ' + (x.phone || '')).toLowerCase().includes(w)))
+        .sort((a, b) => (group(a) === 'active' ? 0 : 1) - (group(b) === 'active' ? 0 : 1) || dispName(a).localeCompare(dispName(b))).slice(0, 6);
+      m.querySelector('#pP').innerHTML = L.map(x => `<button type="button" class="pick-r" data-pick="${esc(x.id)}"><span class="av sm g-${group(x)}">${esc(ini(dispName(x)))}</span><span class="sp"><b>${esc(dispName(x))}</b><span class="meta">${x.phone ? esc(fmtPh(x.phone)) : ''}</span></span></button>`).join('') || '<p class="meta" style="margin:8px 2px">Koi client nahi mila.</p>'; };
+    draw(''); m.querySelector('#pS').oninput = e => draw(e.target.value);
+    m.querySelector('#pQ').innerHTML = '';
+  };
+  drawWho();
+  m.addEventListener('input', e => { if (e.target.id === 'pA') { const v = e.target.value.replace(/[^\d]/g, ''); if (v !== e.target.value) e.target.value = v; } if (e.target.id !== 'pS') err(''); });
+  m.addEventListener('click', async e => {
+    const pk = e.target.closest('[data-pick]'); if (pk) { who = CL.find(x => x.id === pk.dataset.pick); err(''); drawWho(); m.querySelector('#pA').focus(); return; }
+    if (e.target.closest('[data-wchg]')) { who = null; drawWho(); m.querySelector('#pS').focus(); return; }
+    const qa = e.target.closest('[data-q]'); if (qa) { m.querySelector('#pA').value = qa.dataset.q; err(''); return; }
+    const md = e.target.closest('[data-mode]'); if (md) { mode = md.dataset.mode; m.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-checked', b === md)); return; }
+    if (e.target.closest('[data-pdel]')) { close(); return confirmAcc(`${rs(p.amount)} ka payment hatana hai?`, `${payWho(p)}, ${pdate(p.date)}. Ye wapas nahi aayega.`, 'Haan, hatao', async () => {
+      try { await deleteDoc(doc(db, 'payments', p.id)); await addDoc(collection(db, 'access_log'), { uid: p.uid, name: payWho(p), action: 'payDel', amount: +p.amount, by: USER.email, at: serverTimestamp() });
+        await loadPay(); toast('Payment hata diya'); render(); } catch (x) { toast('Hata nahi paye. Internet check karo.', true); } }); }
+    const sv = e.target.closest('[data-save]'); if (!sv) return;
+    const amt = +m.querySelector('#pA').value, date = m.querySelector('#pD').value, note = m.querySelector('#pN').value.replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!who) return err('Pehle client chuno.');
+    if (!Number.isInteger(amt) || amt < 1) return err('Amount likho (₹ me, jaise 3000).');
+    if (amt > 1000000) return err('Amount ₹10,00,000 se zyada nahi ho sakta. Check karo.');
+    if (!/^\d{4}-\d\d-\d\d$/.test(date)) return err('Date chuno.');
+    if (date > ymdA(new Date())) return err('Aage ki date nahi chal sakti.');
+    const data = { uid: who.id, name: dispName(who), amount: amt, mode, date, note };
+    sv.disabled = true;
+    try {
+      if (edit) await setDoc(doc(db, 'payments', p.id), { ...data, updatedAt: serverTimestamp(), by: USER.email }, { merge: true });
+      else await addDoc(collection(db, 'payments'), { ...data, at: serverTimestamp(), by: USER.email });
+      await addDoc(collection(db, 'access_log'), { uid: who.id, email: who.email || '', name: who.name || '', action: edit ? 'payEdit' : 'pay', amount: amt, mode, by: USER.email, at: serverTimestamp() });
+      close(); await loadPay(); toast(`${dispName(who)}: ${rs(amt)} ${MODE[mode]} ✓`); render();
+    } catch (x) { sv.disabled = false; err(x && x.code === 'permission-denied' ? 'Permission nahi mili. Firebase me naye rules publish karo.' : 'Save nahi hua. Internet check karke dobara try karo.'); }
+  });
+  if (!edit && who) setTimeout(() => { const a = m.querySelector('#pA'); if (a && !opts.ask) a.focus(); }, 60);
+}
+/* client page: everything this client paid */
+function secPay(c, body) {
+  const L = payOf(c), tot = L.reduce((a, p) => a + (+p.amount || 0), 0), last = L[0];
+  body.innerHTML = `${payErr ? `<p class="alert-s">${esc(payErr)}</p>` : ''}
+    <div class="card pay-sum"><div class="ps-g"><div><b class="disp">${rs(tot)}</b><span>Ab tak kul</span></div><div><b class="disp">${L.length}</b><span>${L.length === 1 ? 'Payment' : 'Payments'}</span></div></div>
+      <p class="meta" style="margin:10px 0 0">${last ? `Pichhla: <b class="ink">${rs(last.amount)}</b> ${MODE[last.mode] || 'UPI'}, ${pdate(last.date)}${last.note ? ' · ' + esc(last.note) : ''}` : 'Is client ka abhi koi payment nahi likha.'}</p>
+      <button class="btn wide" type="button" data-padd>+ Payment likho</button></div>
+    ${L.length ? `<div class="plist">${L.map(p => payRow(p, false)).join('')}</div>` : ''}`;
+  body.onclick = e => { if (e.target.closest('[data-padd]')) return paySheet(null, c); const r = e.target.closest('[data-pay]'); if (r) { const p = PAY.find(x => x.id === r.dataset.pay); if (p) paySheet(p, c); } };
+}
+/* More: the small corner for the exercise library and its change record, and settings */
+function vMore() {
+  const all = rows();
+  main.innerHTML = `<div class="pg-head"><h1 class="disp">More</h1></div>
+    <div class="mlist">
+      <button class="mrow" type="button" data-go="ex"><span class="mic">${svg('<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>')}</span><span class="sp"><b>Exercise library</b><span class="meta">${all.filter(r => r.status !== 'deleted').length} exercises · nayi jodo, naam ya photo badlo</span></span>${I.chev}</button>
+      <button class="mrow" type="button" data-go="rec"><span class="mic">${svg('<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/>')}</span><span class="sp"><b>Exercise badlav ka record</b><span class="meta">${LOG.length} entries</span></span>${I.chev}</button>
+      <button class="mrow" type="button" data-wa><span class="mic">${I.wa}</span><span class="sp"><b>Clients ke liye WhatsApp number</b><span class="meta">${WA ? '+' + esc(WA) : 'Set nahi hai'}</span></span>${I.chev}</button>
+      <button class="mrow" type="button" data-logout><span class="mic out">${svg('<path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/>')}</span><span class="sp"><b>Logout</b><span class="meta brk">${esc((USER && USER.email) || '')}</span></span></button>
+    </div>`;
+}
 
 /* ---------- PT (personal training) ----------
    access/{uid}.isPTClient = PT on (admin only). pt/{uid} = { a: assessment, submittedAt, updatedAt, requestAt, requestNote, source },
@@ -382,13 +513,14 @@ function vCl() {
   const reqs = CL.filter(c => c.status !== 'deleted' && hasReq(c));
   const T = [['pending', 'Pending'], ['active', 'Active'], ['pt', 'PT'], ['over', 'Khatam'], ['band', 'Band'], ['deleted', 'Deleted'], ['log', 'Log']];
   const EMPTY = { pending: 'Koi nayi request nahi hai.', active: 'Abhi kisi ka plan nahi chal raha.', over: 'Kisi ka plan khatam nahi hua.', band: 'Koi band ya reject nahi hai.', deleted: 'Koi deleted account nahi hai.', pt: 'Abhi koi PT client ya request nahi hai. Client page ke PT tab se PT chalu kar sakte ho.' };
+  const mKey = monthKey(new Date()), mTot = monthSum(mKey), act = CL.filter(c => group(c) === 'active').length, ptN = CL.filter(c => c.status !== 'deleted' && c.isPTClient).length;
   main.innerHTML = `<div class="pg-head"><h1 class="disp">Clients</h1><span class="pg-count">${CL.filter(c => c.status !== 'deleted').length} log</span></div>
+    <div class="kpis"><button type="button" data-ct="active" class="k-on"><b class="disp">${act}</b><span>Active</span></button><button type="button" data-ct="pt" class="k-pt"><b class="disp">${ptN}</b><span>PT clients</span></button><button type="button" data-gopay class="k-pay"><b class="disp">${rsK(mTot)}</b><span>${new Date().toLocaleDateString('en-IN', { month: 'short' })} me aaye</span></button></div>
     ${soon.length && ctab !== 'log' ? `<button class="alert" type="button" data-ct="active"><span class="al-dot"></span><span class="sp"><b>${soon.length} ${soon.length === 1 ? 'client ka' : 'clients ka'} plan 7 din me khatam hoga</b><span class="meta">${soon.slice(0, 3).map(c => esc(dispName(c))).join(', ')}${soon.length > 3 ? ' aur ' + (soon.length - 3) : ''}</span></span>${I.chev}</button>` : ''}
     ${reqs.length && ctab !== 'pt' ? `<button class="alert pt-al" type="button" data-ct="pt"><span class="al-dot"></span><span class="sp"><b>${reqs.length} PT ${reqs.length === 1 ? 'request' : 'requests'}</b><span class="meta">${reqs.slice(0, 3).map(c => esc(dispName(c))).join(', ')}${reqs.length > 3 ? ' aur ' + (reqs.length - 3) : ''}</span></span>${I.chev}</button>` : ''}
-    <div class="filters" role="tablist">${T.map(([k, t]) => `<button type="button" role="tab" class="f-${k}" data-ct="${k}" aria-selected="${k === ctab}">${t}${k !== 'log' ? `<span class="fc">${cnt(k)}</span>` : ''}</button>`).join('')}</div>
+    <div class="filters fscroll" role="tablist">${T.map(([k, t]) => `<button type="button" role="tab" class="f-${k}" data-ct="${k}" aria-selected="${k === ctab}">${t}${k !== 'log' ? `<span class="fc">${cnt(k)}</span>` : ''}</button>`).join('')}</div>
     ${ctab === 'log' ? clLog() : `<label class="search">${I.search}<input id="cq" type="search" placeholder="Naam, email ya number" value="${esc(cq)}" autocomplete="off" aria-label="Client search"></label>
-    <div class="clist">${list.map(rowHtml).join('') || `<p class="empty">${cq ? `"${esc(cq)}" se koi client nahi mila.` : EMPTY[ctab]}</p>`}</div>`}
-    <button class="setrow" type="button" data-wa><span class="sp"><b>Clients ke liye WhatsApp number</b><span class="meta">${WA ? '+' + esc(WA) : 'Set nahi hai'}</span></span><span class="setrow-go">Badlo</span></button>`;
+    <div class="clist">${list.map(rowHtml).join('') || `<p class="empty">${cq ? `"${esc(cq)}" se koi client nahi mila.` : EMPTY[ctab]}</p>`}</div>`}`;
   const qi = $('cq'); if (qi) qi.oninput = e => { cq = e.target.value; const pos = e.target.selectionStart; vCl(); const n = $('cq'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 function rowHtml(c) {
@@ -398,7 +530,7 @@ function rowHtml(c) {
     <span class="cside t-${r.tone}"><b>${r.big}</b><small>${esc(r.small)}</small></span>${railHtml(r)}</button>`;
 }
 function clLog() {
-  const W = { approve: 'Approve kiya', extend: 'Plan badhaya', unlimited: 'Unlimited kiya', revoke: 'Access band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', purge: 'Record hamesha ke liye hataya', name: 'Apna naam rakha', pt_on: 'PT chalu kiya', pt_off: 'PT band kiya' };
+  const W = { pay: 'Payment likha', payEdit: 'Payment badla', payDel: 'Payment hataya', approve: 'Approve kiya', extend: 'Plan badhaya', unlimited: 'Unlimited kiya', revoke: 'Access band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', purge: 'Record hamesha ke liye hataya', name: 'Apna naam rakha', pt_on: 'PT chalu kiya', pt_off: 'PT band kiya' };
   return `<div class="log">${CLOG.length ? CLOG.map(logLine(W)).join('') : '<p class="empty">Abhi koi entry nahi.</p>'}</div>`;
 }
 const logLine = W => l => { const c = CL.find(x => x.id === l.uid), who = c ? dispName(c) : (l.name || l.email || '');
@@ -451,7 +583,7 @@ function setSec(sec) { if (!PAGE) return; PAGE.sec = sec; try { history.replaceS
 function vClient() {
   const c = CL.find(x => x.id === PAGE.id); if (!c) { PAGE = null; return render(); }
   const g = group(c), r = runway(c), [stText, stCls] = STATUS[g], own = c.name && c.name !== dispName(c) ? c.name : '';
-  const secs = g === 'deleted' ? [['det', 'Details'], ['plan', 'Record']] : [['plan', 'Plan'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ['det', 'Details'], ['wk', 'Workouts']];
+  const secs = g === 'deleted' ? [['det', 'Details'], ['pay', '₹ Paise'], ['plan', 'Record']] : [['plan', 'Plan'], ['pay', '₹ Paise'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ['det', 'Details'], ['wk', 'Workouts']];
   if (!secs.some(s => s[0] === PAGE.sec)) PAGE.sec = secs[0][0];
   main.innerHTML = `<div class="cp">
     <div class="cp-top"><button class="iconb" type="button" data-back aria-label="Wapas">${I.back}</button><span class="st ${stCls}">${stText}</span></div>
@@ -470,15 +602,18 @@ function vClient() {
   if (PAGE.sec === 'plan') g === 'deleted' ? secRecord(c, body) : secPlan(c, body);
   else if (PAGE.sec === 'det') secDetails(c, body);
   else if (PAGE.sec === 'pt') secPT(c, body);
+  else if (PAGE.sec === 'pay') secPay(c, body);
   else secWorkouts(c, body);
 }
 /* Plan: approve / give / extend / unlimited / resume, and the risky actions at the bottom */
+let PAYASK = null;   /* { id, note, n }: right after a plan was given, the Plan section asks for the payment */
 function secPlan(c, body) {
+  const ask = PAYASK && PAYASK.id === c.id && PAY.length === PAYASK.n ? PAYASK : null;
   const g = group(c), extendable = g === 'active' && !c.unlimited, resumable = g === 'band' && (c.unlimited || (c.exp && c.exp > now()));
   const title = g === 'pending' ? 'Plan chuno' : extendable ? 'Plan badhao' : 'Naya plan do';
   const note = g === 'pending' ? 'Din aaj se ginne shuru honge.' : extendable ? 'Jitne din chunoge, abhi ke end date (' + dt(c.exp) + ') ke baad jud jayenge.' : g === 'active' ? 'Unlimited hata ke aaj se naya plan shuru hoga.' : 'Naya plan aaj se shuru hoga.';
   const chips = extendable ? PLANS.filter(p => p[0] !== 'unl').map(([d, t]) => [d, '+' + t]) : g === 'active' ? PLANS.filter(p => p[0] !== 'unl') : PLANS;
-  body.innerHTML = `${g === 'pending' ? `<div class="card"><h3>Request</h3><p class="meta">${dtt(c.req)} ko aayi. ${esc(c.name || 'Client')} ne apni details bhari hain, Details me dekho.</p>
+  body.innerHTML = `${ask ? `<div class="card payask"><span class="pa-ic" aria-hidden="true">₹</span><span class="sp"><b>Plan de diya ✓ Paise mile?</b><span class="meta">${esc(ask.note)} ka payment yahin likh lo.</span></span><button class="btn sm" type="button" data-paask>+ Payment</button><button class="pa-x" type="button" data-panot aria-label="Baad me">×</button></div>` : ''}${g === 'pending' ? `<div class="card"><h3>Request</h3><p class="meta">${dtt(c.req)} ko aayi. ${esc(c.name || 'Client')} ne apni details bhari hain, Details me dekho.</p>
       <label class="l" for="anm">Aapke liye naam <span class="tag-pv">sirf aapko dikhega</span></label><input class="in" id="anm" maxlength="40" autocomplete="off" value="${esc(adminName(c) || c.name || '')}" placeholder="Jaise: Rahul (Gym, subah 7 baje)">
       <label class="pt-chk"><input type="checkbox" id="aPT" ${hasReq(c) ? 'checked' : ''}><span class="sp"><b>PT client bhi banao</b><span class="meta">${hasReq(c) ? 'Isne PT ki request bheji hai. ' : ''}App me PT form aur Sunday check-in khulenge.</span></span></label></div>` : ''}
     <div class="card"><h3>${title}</h3><p class="meta">${note}</p>
@@ -495,9 +630,11 @@ function secPlan(c, body) {
   let pick = null; const err = t => { $('cErr').textContent = t; };
   body.oninput = e => { if (e.target.id === 'cD') { pick = null; body.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', 'false')); err(''); } };
   const busy = on => body.querySelectorAll('button').forEach(b => b.disabled = on);
-  const run = async (fn, okMsg) => { busy(true); try { await fn(); toast(okMsg); await loadCl(); render(); }
+  const run = async (fn, okMsg) => { busy(true); try { await fn(); toast(okMsg); await loadCl(); render(); return true; }
     catch (x) { busy(false); err(x && x.code === 'permission-denied' ? 'Permission nahi mili. Admin account se login ho? Rules publish hue?' : 'Save nahi hua. Internet check karke dobara try karo.'); } };
   body.onclick = e => {
+    if (e.target.closest('[data-paask]')) return paySheet(null, c, { note: ask.note });
+    if (e.target.closest('[data-panot]')) { PAYASK = null; return render(); }
     const d = e.target.closest('[data-d]');
     if (d) { pick = d.dataset.d === 'unl' ? 'unl' : +d.dataset.d; $('cD').value = ''; err(''); body.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b === d)); return; }
     if (e.target.closest('[data-go]')) {
@@ -509,7 +646,8 @@ function secPlan(c, body) {
       const wantPT = !!($('aPT') && $('aPT').checked); if (wantPT) Object.assign(patch, { isPTClient: true, ptAt: serverTimestamp(), ptBy: USER.email });
       const until = days === 'unl' ? null : from + days * DAY, act = g === 'pending' ? 'approve' : extendable ? 'extend' : 'renew', an = $('anm') ? $('anm').value : null;
       return run(async () => { await setAcc(c, patch, act, { days, until, ...(wantPT ? { pt: true } : {}) }); if (an != null) await saveAdminName(c, an); },
-        `${an != null && an.trim() ? an.trim() : dispName(c)}: ${days === 'unl' ? 'Unlimited' : dt(until) + ' tak'} ✓`);
+        `${an != null && an.trim() ? an.trim() : dispName(c)}: ${days === 'unl' ? 'Unlimited' : dt(until) + ' tak'} ✓`)
+        .then(ok => { if (ok) { PAYASK = { id: c.id, note: days === 'unl' ? 'Unlimited plan' : days + ' din plan', n: PAY.length }; render(); } });
     }
     if (e.target.closest('[data-unl]')) return run(() => setAcc(c, planPatch('unl', now(), c.from), 'unlimited', { days: 'unl' }), `${dispName(c)}: Unlimited ✓`);
     if (e.target.closest('[data-resume]')) return run(() => setAcc(c, { status: 'active' }, 'resume', { until: c.unlimited ? null : c.exp }), 'Wapas chalu ho gaya ✓');
@@ -537,7 +675,7 @@ function secRecord(c, body) {
 }
 /* Details: everything known about the client, the admin's name and number edit, and this client's log */
 function secDetails(c, body) {
-  const W = { approve: 'Approve kiya', extend: 'Plan badhaya', unlimited: 'Unlimited kiya', revoke: 'Access band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', name: 'Apna naam rakha', pt_on: 'PT chalu kiya', pt_off: 'PT band kiya' };
+  const W = { pay: 'Payment likha', payEdit: 'Payment badla', payDel: 'Payment hataya', approve: 'Approve kiya', extend: 'Plan badhaya', unlimited: 'Unlimited kiya', revoke: 'Access band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', name: 'Apna naam rakha', pt_on: 'PT chalu kiya', pt_off: 'PT band kiya' };
   const mine = CLOG.filter(l => l.uid === c.id).slice(0, 12), del = group(c) === 'deleted';
   const row = (k, v, act) => `<div><dt>${k}</dt><dd>${v}${act || ''}</dd></div>`;
   body.innerHTML = `<div class="card"><h3>Client</h3><dl class="dl">
@@ -637,7 +775,7 @@ function vEx() {
   const all = rows(), ws = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = all.filter(r => (mus === 'All' || r.muscle === mus) && ws.every(w => (r.name + ' ' + r.equip).toLowerCase().includes(w)))
     .sort((x, y) => (y.status === 'added') - (x.status === 'added') || x.name.localeCompare(y.name));
-  main.innerHTML = `<div class="pg-head"><h1 class="disp">Exercises</h1><span class="pg-count">${all.filter(r => r.status !== 'deleted').length}</span></div><div class="tools"><input class="in" id="q" type="search" placeholder="Exercise search karo…" value="${esc(q)}" autocomplete="off"></div>
+  main.innerHTML = `<button class="backl" type="button" data-go="more">${I.back}More</button><div class="pg-head"><h1 class="disp">Exercises</h1><span class="pg-count">${all.filter(r => r.status !== 'deleted').length}</span></div><div class="tools"><input class="in" id="q" type="search" placeholder="Exercise search karo…" value="${esc(q)}" autocomplete="off"></div>
     <div class="chips">${['All', ...MUSCLES].map(m => `<button type="button" data-m="${m}" aria-pressed="${m === mus}">${m === 'All' ? 'Sab' : m}</button>`).join('')}</div>
     <p class="count">${list.length} exercises · ${all.filter(r => r.status === 'added').length} naye · ${all.filter(r => r.status === 'edited').length} badle · ${all.filter(r => r.status === 'deleted').length} hataye</p>
     <div class="list">${list.slice(0, 400).map(r => `<div class="row ${r.status === 'deleted' ? 'gone' : ''}">${thumb(r)}<span class="sp"><b>${esc(r.name)}</b>
@@ -650,7 +788,7 @@ function vRec() {
   const all = rows(), added = all.filter(r => r.status === 'added');
   const when = t => t && t.toDate ? t.toDate().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'abhi';
   const word = { add: 'Nayi exercise jodi', edit: 'Badli', delete: 'Hatayi', restore: 'Wapas layi' };
-  main.innerHTML = `<div class="pg-head"><h1 class="disp">Record</h1><span class="pg-count">exercise library ke badlav</span></div><div class="sum"><div><b>${added.length}</b><span>Naye</span></div><div><b>${all.filter(r => r.status === 'edited').length}</b><span>Badle</span></div><div><b>${all.filter(r => r.status === 'deleted').length}</b><span>Hataye</span></div><div><b>${added.filter(r => !hasPhoto(r)).length}</b><span>Image baaki</span></div></div>
+  main.innerHTML = `<button class="backl" type="button" data-go="more">${I.back}More</button><div class="pg-head"><h1 class="disp">Record</h1><span class="pg-count">exercise library ke badlav</span></div><div class="sum"><div><b>${added.length}</b><span>Naye</span></div><div><b>${all.filter(r => r.status === 'edited').length}</b><span>Badle</span></div><div><b>${all.filter(r => r.status === 'deleted').length}</b><span>Hataye</span></div><div><b>${added.filter(r => !hasPhoto(r)).length}</b><span>Image baaki</span></div></div>
     ${added.length ? `<p class="count" style="margin-top:14px">Admin se jodi gayi exercises</p><div class="list">${added.map(r => `<div class="row">${thumb(r)}<span class="sp"><b>${esc(r.name)}</b><span class="meta">${esc(r.muscle)} · ${esc(r.equip)} · ${TLAB[r.k]}${hasPhoto(r) ? '' : '<span class="badge b-img">IMAGE BAAKI</span>'}</span></span></div>`).join('')}</div>` : ''}
     <p class="count" style="margin-top:14px">Saare badlav (naye upar)</p>
     <div class="log">${LOG.length ? LOG.map(l => `<div class="lg"><div class="t">${when(l.at)} · ${esc(l.by || '')}</div><div class="w"><b>${word[l.action] || esc(l.action)}:</b> ${esc(l.name)}${l.before && l.before.name && l.before.name !== l.name ? ` <span class="meta">(pehle: ${esc(l.before.name)})</span>` : ''} <span class="meta">· ${esc(l.muscle || '')} · ${esc(l.equip || '')}</span></div></div>`).join('') : '<p class="meta">Abhi koi badlav nahi.</p>'}</div>`;
@@ -705,6 +843,11 @@ main.addEventListener('click', async e => {
     const s = e.target.closest('[data-sec]'); if (s) return setSec(s.dataset.sec);
     const c = CL.find(x => x.id === PAGE.id); if (c && e.target.closest('[data-aname]')) return nameSheet(c);
     return; }
+  const gm = e.target.closest('[data-go]'); if (gm) { tab = gm.dataset.go; render(); return scrollTo(0, 0); }
+  if (e.target.closest('[data-gopay]')) { tab = 'pay'; payMonth = null; render(); return scrollTo(0, 0); }
+  if (tab === 'pay') { const pm = e.target.closest('[data-pm]'); if (pm && !pm.disabled) { payMonth = new Date(payMonth.getFullYear(), payMonth.getMonth() + +pm.dataset.pm, 1); return vPay(); }
+    const r = e.target.closest('[data-pay]'); if (r) { const p = PAY.find(x => x.id === r.dataset.pay); if (p) paySheet(p, null); } return; }
+  if (tab === 'more') { if (e.target.closest('[data-wa]')) return waSheet(); if (e.target.closest('[data-logout]')) return $('out').click(); return; }
   if (tab === 'cl') { const t = e.target.closest('[data-ct]'); if (t) { ctab = t.dataset.ct; vCl(); return scrollTo(0, 0); }
     const r = e.target.closest('[data-c]'); if (r) return openClient(r.dataset.c);
     if (e.target.closest('[data-wa]')) return waSheet();
@@ -724,8 +867,8 @@ main.addEventListener('click', async e => {
       await logIt('restore', r); toast(`"${r.name}" wapas aa gayi`); await load(); render(); }
   } catch (x) { toast(x && x.code === 'permission-denied' ? 'Is account ko badlav ki permission nahi hai.' : 'Kaam nahi hua. Dobara try karo.', true); }
 });
-$('tabs').onclick = async e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; if (tab === 'cl') await loadCl(); render(); scrollTo(0, 0); };
-$('fab').onclick = () => form(null);
+$('tabs').onclick = async e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; if (tab === 'pay') payMonth = null; render(); scrollTo(0, 0); if (tab === 'cl') { await loadCl(); render(); } };
+$('fab').onclick = () => tab === 'pay' ? paySheet(null, null) : form(null);
 $('out').onclick = () => confirmAcc('Admin app se logout karna hai?', 'User app par iska koi asar nahi padega.', 'Haan, logout', async () => { PAGE = null; try { history.replaceState(null, ''); } catch (e) { } await signOut(auth); });
 /* ↻ refresh: fetch clients, log and exercise changes again */
 let refreshing = false;
