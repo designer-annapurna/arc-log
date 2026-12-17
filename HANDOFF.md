@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v80**.
+   The current version is **v81**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -336,6 +336,18 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Reports for the client:** the admin writes a report for the assessment form and for each Sunday check-in (PT section of the client page: "+ Report likho" / "Badlo", up to 2000 characters, empty = delete). Stored in `pt/{uid}/reports/{'form' | Sunday id}` = `{ text, at, by }`; rules: owner and admin read, admin writes, owner may delete (account delete). The client sees "Abhinav ki report" on the PT home (newest first, "Nayi" badge until seen). Account delete (both apps) removes reports too.
 - **Admin:** client cards redesigned (name / number / PT tag, days left on the right, a full-width bar that shows how much of the plan is LEFT: green, amber under 7 days, blue gradient for unlimited). The plan card on the client page now really shows its bar (it was an inline span with no width) plus "Shuru · used / total din · Khatam". "Last workout" counts calendar days (Aaj / Kal / N din · date); before it said "Aaj" for a workout 23 hours ago.
 - `App.ptReload()` reloads PT data (tests). Tests: `t70`; `t44`, `t60`, `t62`, `t64`, `t65`, `t67`, `t68` updated.
+
+### v81: full QA pass (bug fixes, no new features)
+- **QA tools:** `dev/audit.py` opens ~56 pages and sheets and reports JS errors, sideways overflow, buttons with no name, small targets, controls under the bottom bar or docks, broken images, duplicate ids and leftover Hinglish in English mode (`OUT=… W=360 H=640 LANG_UI=en|hi python3 dev/audit.py`). Run it at 360, 390 and 412 widths in both languages. `dev/t71.py` covers edge cases (see below).
+- **Rest timer dock** no longer covers Cancel / Finish at the bottom of a running workout (`body.resting` gets extra bottom padding).
+- **Week strip** on the Workout page no longer marks days before the first ever workout as red "skip" (same rule as the History calendar). A new user sees no red days.
+- **Hero label** "Is mahine" / "This month" (the old label wrapped to two lines at 360 px).
+- **New plan page:** the red "Workout delete" button is now **Cancel**. An empty new plan just closes; with a name or exercises it asks "Ye naya workout save nahi hua. Chhod dena hai?" and does not go to Deleted items.
+- **Error toasts** (red) are removed when you move to another page, so they don't follow you to another tab.
+- **Limit messages** have proper English ("Enter reps between 1 and 1500"; the old template gave "Enter Reps between 1 1500 and reps"). English error toasts get the red style too (`toastKind`).
+- Toasts ending in ✓ are translated (`tr()` tries the key with " ✓").
+- Set column headers (Set / Last / kg / Reps / ✓) are 32 px tall tap targets.
+- **Admin:** at 360 px the header logo no longer wraps to two lines; below 400 px the Install button shows only its icon.
 
 ## 9. Ideas for later (from the PT discussion)
 

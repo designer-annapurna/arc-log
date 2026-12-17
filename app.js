@@ -611,7 +611,9 @@ const thumb = (ex, cls = '') => { const ph = window.exPhoto && exPhoto(ex);
 const LIM = { kg: [0.5, 500], reps: [1, 1500], sec: [1, 3600], min: [1, 300], m: [1, 50000], sets: [1, 12] };
 function setLim(T, f) { return f === 'w' ? LIM.kg : T.k === 't' ? LIM[T.u] : T.k === 'd' || T.k === 'wd' ? LIM.m : LIM.reps; }
 function limMsg(T, f) { const [a, b] = setLim(T, f), u = f === 'w' ? 'kg' : T.k === 't' ? T.u : T.k === 'd' || T.k === 'wd' ? 'meter' : 'reps';
-  return f === 'w' ? `Weight ${a} se ${b} kg ke beech daalo` : `${u === 'reps' ? 'Reps' : u === 'meter' ? 'Distance' : 'Time'} ${a} se ${b} ${u} ke beech daalo`; }
+  if (f === 'w') return L(`Weight ${a} se ${b} kg ke beech daalo`, `Enter a weight between ${a} and ${b} kg`);
+  if (u === 'reps') return L(`Reps ${a} se ${b} ke beech daalo`, `Enter reps between ${a} and ${b}`);
+  return u === 'meter' ? L(`Distance ${a} se ${b} meter ke beech daalo`, `Enter a distance between ${a} and ${b} meters`) : L(`Time ${a} se ${b} ${u} ke beech daalo`, `Enter a time between ${a} and ${b} ${u}`); }
 function okVal(T, f, v) { const [a, b] = setLim(T, f); return v != null && isFinite(v) && v >= a && v <= b && (f === 'w' || Number.isInteger(v)); }
 /* tidy a typed value: kg to 0.25 steps, everything else to whole numbers */
 function tidy(f, v) { if (v == null) return null; return f === 'w' ? Math.round(v * 4) / 4 : Math.round(v); }
@@ -755,7 +757,7 @@ const view = $('view');
 /* message strip above the bottom bar: red = problem, green = done, blue = info */
 function toastKind(m) {
   if (/✓|ho gaya|ho gayi|jud gaya|ban gaya|hata di|hata diye|bhej diya|copy|restore ho|save ho|mita diya|badhiya/i.test(m)) return 'ok';
-  if (/daalo|likho|nahi|pehle|beech|kam se kam|zyada|galat|sahi nahi|chahiye|kaam nahi|error|fail|bhari|badi hai/i.test(m)) return 'bad';
+  if (/daalo|likho|nahi|pehle|beech|kam se kam|zyada|galat|sahi nahi|chahiye|kaam nahi|error|fail|bhari|badi hai|^enter |between|at least|too (big|long|many)|not valid|can't|cannot|missing/i.test(m)) return 'bad';
   return 'info';
 }
 function toast(msg, kind) { document.querySelectorAll('.toast').forEach(t => t.remove());
@@ -788,7 +790,7 @@ const pageKey = () => tab + '|' + (sub || '');
 const keepPos = () => { SCROLL[pageKey()] = scrollY; };
 const restorePos = () => { const y = SCROLL[pageKey()] || 0; scrollTo(0, y); requestAnimationFrame(() => scrollTo(0, y)); setTimeout(() => { if (Math.abs(scrollY - y) > 4) scrollTo(0, y); }, 120); };
 function go(t, s = null, back = false) {
-  const same = t === tab && s === sub; keepPos();
+  const same = t === tab && s === sub; keepPos(); if (!same) document.querySelectorAll('.toast.t-bad').forEach(x => x.remove());
   keepSel(); tab = t; sub = s; render(); if ((s && !back) || same) { delete SCROLL[pageKey()]; scrollTo(0, 0); } else restorePos(); setTimeout(guard, 0);
   clearTimeout(modalBackT);
   const st = history.state || ROOT, m = st.m || 0, d = st.d || 0;
@@ -801,6 +803,7 @@ function go(t, s = null, back = false) {
 }
 addEventListener('popstate', e => {
   if (ignorePop > 0) { ignorePop--; return; }
+  document.querySelectorAll('.toast.t-bad').forEach(x => x.remove());
   const open = document.querySelectorAll('.modal');
   if (open.length) { const top = open[open.length - 1]; top.remove();
     /* the leave-warning has no history entry of its own: back only hides it and steps forward again to the editor */
@@ -1305,12 +1308,15 @@ function vStart() {
   const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], todayI = (new Date().getDay() + 6) % 7;
   const done = new Set(S.workouts.filter(w => w.start >= mon.getTime()).map(w => (new Date(w.start).getDay() + 6) % 7));
+  /* days before the first workout ever are not "skipped" (same rule as the History calendar) */
+  const first0 = S.workouts.length ? new Date(Math.min(...S.workouts.map(w => w.start))).setHours(0, 0, 0, 0) : Infinity;
+  const skipK = k => k < todayI && !done.has(k) && mon.getTime() + k * 864e5 >= first0;
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   view.innerHTML = `
     <section class="hero">
       <p class="hero-hi">${hello} 💪</p>
-      <div class="hero-row"><div><b>${monthCount()}</b><span>📅 Is mahine workouts</span></div>${last ? `<div class="hero-lw" data-a="lastW" data-id="${last.id}" role="button" tabindex="0" aria-label="${L('Pichhla workout kholo', 'Open last workout')}"><b>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : `${ago}<small> ${L('din pehle', 'days ago')}</small>`}</b><span>🕒 ${esc(last.name || 'Workout')} ›</span></div>` : `<div><b>—</b><span>🕒 ${L('Pichhla workout', 'Last workout')}</span></div>`}</div>
-      <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k < todayI ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : k < todayI ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
+      <div class="hero-row"><div><b>${monthCount()}</b><span>📅 ${L('Is mahine', 'This month')}</span></div>${last ? `<div class="hero-lw" data-a="lastW" data-id="${last.id}" role="button" tabindex="0" aria-label="${L('Pichhla workout kholo', 'Open last workout')}"><b>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : `${ago}<small> ${L('din pehle', 'days ago')}</small>`}</b><span>🕒 ${esc(last.name || 'Workout')} ›</span></div>` : `<div><b>—</b><span>🕒 ${L('Pichhla workout', 'Last workout')}</span></div>`}</div>
+      <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : skipK(k) ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : skipK(k) ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
     </section>
     <div class="start-sticky">
       <div class="start-row"><button class="btn alt start-empty" data-a="empty" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="sb-t"><b>Abhi shuru karo</b><small>Bina plan, exercise jodte jao</small></span></button>
@@ -1574,7 +1580,7 @@ function vRoutineEdit() {
       <div class="ss-line ri-bot">${r.items.length > 1 || it.g ? ssChip(SI[i], i) : '<span></span>'}<div class="setsL small mute"><span>Sets</span><button class="stp" data-a="setsDn" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set kam karo" ${+it.sets <= 1 ? 'disabled' : ''}>−</button><input class="setsIn" type="number" inputmode="numeric" min="1" max="12" step="1" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"><button class="stp" data-a="setsUp" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set badhao" ${+it.sets >= 12 ? 'disabled' : ''}>+</button></div></div>
       ${noteStrip(it, i)}
       </div></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
-    <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Workout delete</button>${editSnap.isNew ? '<button class="btn sp" data-a="done" type="button">Save</button>' : `<button class="btn sp upd ${editDirty() ? '' : 'off'}" data-a="done" type="button">Update</button>`}</div>
+    <div class="row" style="margin-top:16px">${editSnap.isNew ? `<button class="btn alt sp" data-a="cancelNew" type="button">${L('Cancel', 'Cancel')}</button>` : `<button class="btn red sp" data-a="del" type="button">${L('Workout delete', 'Delete workout')}</button>`}${editSnap.isNew ? '<button class="btn sp" data-a="done" type="button">Save</button>' : `<button class="btn sp upd ${editDirty() ? '' : 'off'}" data-a="done" type="button">Update</button>`}</div>
     <div class="fab-space" aria-hidden="true"></div>${ADD_FAB('add')}`;
   $('rName').oninput = e => { r.name = e.target.value.trim() ? e.target.value : ''; $('rName').classList.remove('bad'); $('rNameErr').textContent = ''; save(); updBtn(); };
   if (!r.name) setTimeout(() => { const n = $('rName'); if (n && !n.value) n.focus(); }, 60);
@@ -1591,6 +1597,9 @@ function vRoutineEdit() {
       it.sets = v; save(); const box = b.parentNode, inp = box.querySelector('.setsIn'); inp.value = v; inp.classList.remove('bad');
       box.querySelector('[data-a=setsDn]').disabled = v <= 1; box.querySelector('[data-a=setsUp]').disabled = v >= 12; return; }
     if (a === 'ss') ssMenu(r.items, i, () => { save(); render(); });
+    if (a === 'cancelNew') { const leave = () => { S.routines = S.routines.filter(x => x !== r); editing = null; editSnap = null; keepSnap(); keepSel(); save(); const st = history.state || ROOT; if (st.d > 0 && !st.m) history.back(); else go('workout'); };
+      if (!(r.name || '').trim() && !r.items.length) return leave();
+      return ask(L('Ye naya workout save nahi hua. Chhod dena hai?', 'This new workout is not saved. Discard it?'), () => { leave(); toast(L('Workout chhod diya', 'Workout discarded'), 'ok'); }, true); }
     if (a === 'del') ask(`"${r.name || 'Ye workout'}" delete karna hai?`, () => { const keep = editSnap && editSnap.id === r.id && !editSnap.isNew ? JSON.parse(editSnap.json) : r; if (keep.items.length || (keep.name || '').trim()) trashPut('routine', keep); S.routines = S.routines.filter(x => x !== r); editSnap = null; keepSnap(); save(); go('workout'); trashToast(); }, true);
     if (a === 'done') { if (!nameOk()) return; const was = editSnap && !editSnap.isNew, ch = editDirty(); editSnap = null; keepSnap(); if (!was) toast('Workout save ho gaya ✓'); else if (ch) toast('Workout update ho gaya ✓'); const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
   view.querySelectorAll('.ri-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = r.items[i]; if (!it || document.querySelector('.modal')) return;

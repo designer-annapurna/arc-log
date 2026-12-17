@@ -677,6 +677,7 @@
     if (!t || !/[a-z]{2}/i.test(t)) return null;
     if (cache.has(t)) return cache.get(t);
     let r = D[t] != null && !t.includes('{}') ? D[t] : null;
+    if (r == null && D[t + ' ✓'] != null) r = D[t + ' ✓'].replace(/ ✓$/, '');   // toasts draw the ✓ separately
     if (r == null) for (const p of P) {
       if (p.lit && !t.includes(p.lit)) continue;
       const m = p.rx.exec(t); if (!m) continue;
