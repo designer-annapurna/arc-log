@@ -16,12 +16,12 @@ async def main():
     U=await pg.evaluate("Object.keys(__DB).find(k=>k.startsWith('access/')&&__DB[k].email==='v80@x.com').split('/')[1]")
     # 1 workout page
     await pg.evaluate("""(()=>{const S=App.getS(); const n=Date.now(); S.workouts.push({id:'h1',name:'Shoulder',start:n-26*3600e3,end:n-25*3600e3,items:[]},{id:'h0',name:'Back',start:n-50*3600e3,end:n-49*3600e3,items:[]}); S.routines[0].items[0].note='Seat 4 par, grip wide'; App.render()})()""")
-    await pg.wait_for_timeout(300); print('1 hero', (await pg.inner_text('.hero-row')).replace('\n',' / '), '| search box', await pg.locator('#rQ').count(), '| last card', await pg.locator('.hero-last').count())
+    await pg.wait_for_timeout(300); print('1 hero', (await pg.inner_text('.h2-main')).replace('\n',' / '), '| search box', await pg.locator('#rQ').count(), '| last card', await pg.locator('.hero-last').count())
     await pg.screenshot(path=OUT+'/v80-1-workout.png')
     await pg.click('[data-a=rSearch]'); await pg.wait_for_timeout(300); print('1b box', await pg.locator('#rQ').count(), 'focused', await pg.evaluate("document.activeElement.id"))
     await pg.fill('#rQ','leg'); await pg.wait_for_timeout(200); print('1c cards', await pg.locator('#rcList .rcard').count()); await pg.screenshot(path=OUT+'/v80-1b-search.png')
     await pg.click('[data-a=rSearch]'); await pg.wait_for_timeout(300); print('1d closed', await pg.locator('#rQ').count(), 'cards', await pg.locator('#rcList .rcard').count())
-    await pg.click('.hero-lw'); await pg.wait_for_timeout(300); print('1e opens', await pg.evaluate("JSON.stringify(history.state)")); await pg.go_back(); await pg.wait_for_timeout(300)
+    await pg.click('.h2-last'); await pg.wait_for_timeout(300); print('1e opens', await pg.evaluate("JSON.stringify(history.state)")); await pg.go_back(); await pg.wait_for_timeout(300); print('1f back to', await pg.evaluate('JSON.stringify(history.state)')); await pg.go_back(); await pg.wait_for_timeout(300)
     # 2 running workout: saved note shows, Note button behind toggle
     await pg.locator('.rcard').first.click(); await pg.wait_for_timeout(300); await pg.click('[data-a=start]'); await pg.wait_for_timeout(500)
     print('2 note strip', await pg.locator('.note-strip').first.inner_text() if await pg.locator('.note-strip').count() else None, '| note btns', await pg.locator('[data-a=note]').count())
