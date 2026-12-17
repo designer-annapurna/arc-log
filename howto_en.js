@@ -61,6 +61,7 @@
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
   function back(ex) {
+    if (ex.name === 'Shoulder Blade Squeeze') return ['Stand or sit tall, arms by your sides, shoulders relaxed.', 'Chest slightly up, neck straight.', 'Pull both shoulder blades back and down, as if squeezing a pencil between them.', 'Hold the squeeze for 3 to 5 seconds.', 'Release slowly and repeat. Don\'t shrug your shoulders up toward your ears.'];
     const n = ex.name.toLowerCase();
     if (n.includes('pull-up') || n.includes('chin-up')) return S(
       n.includes('assisted') ? 'Set the weight on the machine (more weight means more help) and put your knees on the pad.' : 'Grip the bar ' + (n.includes('chin') || n.includes('reverse') ? 'with palms facing you' : n.includes('neutral') ? 'with palms facing each other' : n.includes('wide') ? 'much wider than your shoulders' : 'a little wider than your shoulders') + '.',
@@ -97,6 +98,7 @@
 
   /* ---------- Legs ---------- */
   function legs(ex) {
+    if (ex.name === 'Sit-to-Stand (Bench)') return ['Sit on the front half of a bench, feet flat and hip-width apart, a little behind your knees.', 'Cross your arms on your chest or hold them straight out in front.', 'Lean your chest slightly forward and push through your whole foot to stand up tall.', 'Squeeze your glutes at the top, then sit back down slowly and with control, touching the bench lightly.', 'Don\'t drop onto the bench or push off with your hands. To make it easier use a higher bench; to make it harder hold a dumbbell.'];
     const n = ex.name.toLowerCase(), one = n.includes('single-leg') || n.includes('pistol');
     const load = n.includes('smith') ? 'Smith machine bar' : n.includes('dumbbell') ? 'dumbbell' : n.includes('kettlebell') ? 'kettlebell' : n.includes('barbell') ? 'barbell' : '';
     if (n.includes('tibialis')) return S('Stand with your back against a wall, feet one or two steps away from it.', 'Keep your heels on the floor and pull your toes up as far as you can.', 'Hold for 1 second at the top and feel the muscle at the front of your shin.', 'Lower your toes slowly, lightly touch the floor and do the next rep.');
@@ -236,6 +238,7 @@
   'Tricep Kickback (Cable)': ['Set the cable low and hold it with a single handle or without one.', 'Bend forward at the waist, upper arm level with your body.', 'Without moving your elbow, straighten your arm back.', 'Squeeze at the back.', 'Bring it back slowly. Then the other arm.'],
   'Seated Dip Machine': ['Sit straight on the machine; set the seat so the handles are near your shoulders.', 'Hold the handles, elbows pointing back.', 'Push the handles down until your arms are straight.', 'Squeeze your triceps at the bottom.', 'Go back up slowly.'],
   'Machine Tricep Extension': ['Set the seat so your elbow lines up with the machine\'s pivot point.', 'Rest your upper arms on the pad and grab the handles.', 'Push the handles and straighten your arms.', 'Squeeze your triceps.', 'Go back slowly.'],
+  'Treadmill Walk (minutes)': ['Step on the treadmill and raise the speed slowly to about 4 to 6 km/h.', 'Stand tall, look ahead, shoulders relaxed.', 'Take normal steps, landing on the heel and rolling to the toes, and let your arms swing.', 'Don\'t hold the handles while walking; touch them lightly only for balance.', 'For the last 1 to 2 minutes, lower the speed and walk slowly to cool down.'],
   'Tricep Dip': ['Grip the parallel bars and lift your body up, arms straight.', 'Keep your body upright; don\'t lean too far forward.', 'Bend your elbows and go down slowly until they reach 90 degrees.', 'Straighten your arms and push back up.', 'Squeeze your triceps at the top.'],
   'Bench Dip': ['Rest your hands on the edge of a bench, fingers pointing forward.', 'Legs straight out in front or knees bent, hips in front of the bench.', 'Bend your elbows and slowly lower your body.', 'Straighten your arms and come back up.', 'Keep your shoulders away from your ears.'],
   'Bench Dip (Weighted)': ['Rest your hands on one bench behind you and put your legs straight on another bench.', 'Have someone place a plate on your thighs.', 'Bend your elbows and slowly lower your body.', 'Straighten your arms and come back up.', 'Keep the plate steady on your thighs and take it off slowly after the set.'],

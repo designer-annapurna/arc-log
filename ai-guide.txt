@@ -105,7 +105,7 @@ Svend Press
 Weighted Push-up
 Wide Push-up
 
-## Back (52)
+## Back (53)
 Assisted Pull-up (Machine)
 Back Extension (Hyperextension)
 Band Pulldown
@@ -144,6 +144,7 @@ Seated Cable Row (Close Grip)
 Seated Cable Row (Mid Grip)
 Seated Cable Row (Wide Grip)
 Seated Cable Row (Zig-zag)
+Shoulder Blade Squeeze
 Single-arm Cable Row
 Single-arm Lat Pulldown
 Smith Machine Row
@@ -159,7 +160,7 @@ Wide-grip Lat Pulldown
 Wide-grip Pull-up
 Yates Row (Underhand)
 
-## Legs (70)
+## Legs (71)
 Back Squat (Barbell)
 Band Lateral Walk
 Barbell Glute Bridge
@@ -217,6 +218,7 @@ Single-leg Leg Extension
 Single-leg Leg Press
 Single-leg Romanian Deadlift
 Sissy Squat
+Sit-to-Stand (Bench)
 Smith Machine Calf Raise
 Smith Machine Split Squat
 Split Squat
@@ -392,7 +394,7 @@ Thruster
 Turkish Get-up
 Wall Ball
 
-## Cardio (14)
+## Cardio (15)
 Assault Bike (minutes)
 Elliptical (minutes)
 High Knees (seconds)
@@ -407,3 +409,4 @@ Stair Climber (minutes)
 Stationary Bike (minutes)
 Swimming (minutes)
 Treadmill Run (minutes)
+Treadmill Walk (minutes)

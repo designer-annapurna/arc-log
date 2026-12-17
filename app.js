@@ -298,7 +298,10 @@ Forearms|Machine Wrist Curl|Machine
 Forearms|Machine Reverse Wrist Curl|Machine
 Shoulders|Shoulder Parallel Bar Dip|Bodyweight
 Shoulders|Shoulder Parallel Bar Dip (Weighted)|Bodyweight
-Chest|Decline Bench Press (Smith Machine)|Smith Machine`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Chest|Decline Bench Press (Smith Machine)|Smith Machine
+Legs|Sit-to-Stand (Bench)|Bodyweight
+Cardio|Treadmill Walk (minutes)|Machine
+Back|Shoulder Blade Squeeze|Bodyweight`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);

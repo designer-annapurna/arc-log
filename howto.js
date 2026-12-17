@@ -61,6 +61,7 @@
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
   function back(ex) {
+    if (ex.name === 'Shoulder Blade Squeeze') return ['Seedhe khade ho ya baitho, haath side me, kandhe dheele.', 'Chest thoda bahar, gardan seedhi.', 'Dono shoulder blades ko peeche aur neeche ki taraf khincho, jaise unke beech ek pencil dabani ho.', '3 se 5 second daba ke rakho.', 'Dheere chhodo aur repeat karo. Kandhe kaan ki taraf upar mat uthao.'];
     const n = ex.name.toLowerCase();
     if (n.includes('pull-up') || n.includes('chin-up')) return S(
       n.includes('assisted') ? 'Machine par wazan set karo (jitna zyada, utni madad) aur ghutne pad par rakho.' : 'Bar ko ' + (n.includes('chin') || n.includes('reverse') ? 'hatheliyan apni taraf karke' : n.includes('neutral') ? 'hatheliyan aamne-saamne karke' : n.includes('wide') ? 'kandhon se kaafi chauda' : 'kandhon se thoda chauda') + ' pakdo.',
@@ -97,6 +98,7 @@
 
   /* ---------- Legs ---------- */
   function legs(ex) {
+    if (ex.name === 'Sit-to-Stand (Bench)') return ['Bench ke aage wale hisse pe baitho, pair zameen pe flat aur hip jitne khule, ghutno se thode peeche.', 'Haath chest pe cross karo ya seedhe aage rakho.', 'Chest thoda aage jhukao aur poore pair se zor lagake seedhe khade ho jao.', 'Upar glutes tight karo, phir dheere-dheere control me wapas baitho, bench ko halka sa chhoo ke.', 'Bench pe dhamm se mat giro aur haathon ka sahara mat lo. Aasaan karna ho to oonchi bench lo, mushkil karna ho to dumbbell pakdo.'];
     const n = ex.name.toLowerCase(), one = n.includes('single-leg') || n.includes('pistol');
     const load = n.includes('smith') ? 'Smith machine ki bar' : n.includes('dumbbell') ? 'dumbbell' : n.includes('kettlebell') ? 'kettlebell' : n.includes('barbell') ? 'barbell' : '';
     if (n.includes('tibialis')) return S('Deewar se peeth lagakar khade ho jao, pair deewar se ek-do kadam aage.', 'Edi zameen par rakho aur panjon ko jitna ho sake upar khincho.', 'Upar 1 second ruko, pindli ke aage ki muscle ko mehsoos karo.', 'Panje dheere neeche lao, zameen ko halka chhu kar agla rep.');
@@ -236,6 +238,7 @@
   'Tricep Kickback (Cable)': ['Cable ko neeche set karo, single handle ya bina handle ke pakdo.', 'Kamar se aage jhuko, upper arm body ke barabar.', 'Kohni hilaye bina haath ko peeche seedha karo.', 'Peeche squeeze karo.', 'Dheere wapas lao. Phir doosra haath.'],
   'Seated Dip Machine': ['Machine par seedhe baitho, seat aisi rakho ki handles kandhe ke paas hon.', 'Handles pakdo, kohniyan peeche ki taraf.', 'Handles ko neeche dhakelo jab tak haath seedhe na ho.', 'Neeche triceps squeeze karo.', 'Dheere upar wapas jao.'],
   'Machine Tricep Extension': ['Seat aisi set karo ki kohni machine ke ghoomne wale point ke saamne ho.', 'Upper arm pad par tika ke handles pakdo.', 'Handles ko dhakel ke haath seedhe karo.', 'Triceps squeeze karo.', 'Dheere wapas jao.'],
+  'Treadmill Walk (minutes)': ['Treadmill par chadho aur speed dheere-dheere 4 se 6 km/h tak badhao.', 'Seedhe khade raho, nazar saamne, kandhe dheele.', 'Normal kadam lo, edi se zameen chhoo ke panje tak aao, haath swing hone do.', 'Handles pakad ke mat chalo, sirf balance ke liye halka chhuo.', 'Khatam karne se pehle 1-2 minute speed kam karke dheere chalo.'],
   'Tricep Dip': ['Parallel bars pakad ke body upar uthao, haath seedhe.', 'Body ko seedha rakho, aage zyada mat jhuko.', 'Kohni mod ke dheere neeche jao jab tak kohni 90 degree na ho.', 'Haath seedhe karte hue wapas upar dhakelo.', 'Upar triceps squeeze karo.'],
   'Bench Dip': ['Bench ke kinare par haath tikao, ungliyan aage ki taraf.', 'Pair aage seedhe ya ghutne mod ke rakho, hips bench ke saamne.', 'Kohni mod ke body ko dheere neeche lao.', 'Haath seedhe karte hue wapas upar aao.', 'Kandhe kaan se door rakho.'],
   'Bench Dip (Weighted)': ['Ek bench par peeche haath tikao aur pair doosre bench par seedhe rakho.', 'Kisi se jaangh par plate rakhwao.', 'Kohni mod ke body ko dheere neeche lao.', 'Haath seedhe karte hue wapas upar aao.', 'Plate ko jaangh par sambhal ke rakho, set ke baad dheere utaro.'],

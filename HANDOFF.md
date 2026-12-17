@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v87**.
+   The current version is **v88**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -393,6 +393,12 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - `matchEx()`: exact name (case / spaces / brackets ignored), then the same name without the bracket (e.g. "Romanian Deadlift (Barbell)" → "Romanian Deadlift", choosing by bracket or equipment), then one clear best search match; otherwise a custom exercise is created on Add. Notes from the link are saved on the plan's exercises.
 - **`ai-guide.txt`** (served at /arc-log/ai-guide.txt) teaches another AI the link format, the rules for writing it, the example, what to reply, and the full exercise list (generated from the library, hidden ones left out). Regenerate the list when the library changes.
 - Tests: `t76`.
+
+### v88: three new exercises with Gemini images
+- **Sit-to-Stand (Bench)** (Legs, Bodyweight, reps), **Treadmill Walk (minutes)** (Cardio, Machine, time in minutes; the old list only had Incline Treadmill Walk), **Shoulder Blade Squeeze** (Back, Bodyweight, reps). Added at the end of `EXTRA` (ids y269–y271).
+- Images made in Gemini in his Chrome (same chat, two reference images: shoulder-parallel-bar-dip and bench-dip), saved as `img/sit-to-stand-bench.webp`, `img/treadmill-walk-minutes.webp`, `img/shoulder-blade-squeeze.webp` and listed in `imgs.js`.
+- How-to steps in both languages: Sit-to-Stand at the top of `legs()`, Shoulder Blade Squeeze at the top of `back()`, Treadmill Walk in the name table (Cardio uses the name table) in `howto.js` / `howto_en.js`.
+- `ai-guide.txt` exercise list regenerated (329 exercises).
 
 ## 9. Ideas for later (from the PT discussion)
 
