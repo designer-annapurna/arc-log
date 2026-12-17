@@ -115,7 +115,10 @@ async function load(user) {
 const WA_DEFAULT = '916375996245';   /* Abhinav's WhatsApp; the admin page can change it (config/app) */
 let accUnsub = null, readOk = false, WA = WA_DEFAULT;
 const isAdminUser = u => (u.email || '').toLowerCase() === ADMIN && u.emailVerified !== false;
-const accFrom = d => ({ status: d.status || 'pending', pt: !!d.isPTClient, ptAt: d.ptAt && d.ptAt.toMillis ? d.ptAt.toMillis() : +d.ptAt || 0, unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', phoneAt: +d.phoneAt || 0, age: d.age || null, gender: d.gender || '', wa: WA });
+/* the admin's email is a normal client in this app (approval, plan, PT, one phone at a time);
+   it only gets a link to the admin app on the More page. The admin work itself happens in the admin app. */
+const adminLink = () => !!auth.currentUser && isAdminUser(auth.currentUser);
+const accFrom = d => ({ adminLink: adminLink(), status: d.status || 'pending', pt: !!d.isPTClient, ptAt: d.ptAt && d.ptAt.toMillis ? d.ptAt.toMillis() : +d.ptAt || 0, unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', phoneAt: +d.phoneAt || 0, age: d.age || null, gender: d.gender || '', wa: WA });
 async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app')); WA = (c.exists() && String(c.data().wa || '').replace(/\D/g, '')) || WA_DEFAULT; } catch (e) { } }
 function afterAccess(user) {
   const m = App.accMode(), canRead = m === 'full' || m === 'ro';
@@ -133,7 +136,6 @@ function freshStart(uid) {
   App.dropData && App.dropData(uid);
 }
 async function accessCheck(user) {
-  if (isAdminUser(user)) { App.setAccess({ admin: true, status: 'active', unlimited: true, wa: '' }); afterAccess(user); return 'same'; }
   const before = App.accMode(), ref = doc(db, 'access', user.uid);
   let snap;
   try { snap = await getDocFromServer(ref); }
@@ -151,7 +153,7 @@ async function accessCheck(user) {
     const p = pendingProfile(user);
     try { await setDoc(ref, { status: 'pending', email: user.email || '', name: p.name, age: p.age, gender: p.gender, phone: p.phone, requestedAt: serverTimestamp() });
       try { localStorage.removeItem('arclog_pending_profile'); } catch (e) { } } catch (e) { }
-    App.setAccess({ status: 'pending', name: p.name, phone: p.phone, age: p.age, gender: p.gender, wa: WA });
+    App.setAccess({ adminLink: adminLink(), status: 'pending', name: p.name, phone: p.phone, age: p.age, gender: p.gender, wa: WA });
   } else { const d = snap.data(); if (d.status === 'deleted') freshStart(user.uid); App.setAccess(accFrom(d)); }
   if (await claimSession(user, snap.exists() ? snap.data() : null) === 'kicked') return 'kicked';
   afterAccess(user);
@@ -170,7 +172,6 @@ function devName() { const u = navigator.userAgent;
 let kicking = false;
 const sameUser = u => !!u && (auth.currentUser || {}).uid === u.uid;
 async function claimSession(user, d) {
-  if (isAdminUser(user)) return 'ok';
   let mine = null; try { mine = localStorage.getItem(SID(user.uid)); } catch (e) { }
   const server = d && d.session && d.session.id;
   if (mine && server && server !== mine) { kickOut(user); return 'kicked'; }
@@ -183,7 +184,7 @@ async function claimSession(user, d) {
 /* the live listener is the fast path; this asks the server directly as a safety net:
    every 90 s while the app is open, whenever it comes back to the screen, and when access changes */
 async function sessionCheck(user) {
-  if (!user || isAdminUser(user) || kicking || !sameUser(user)) return;
+  if (!user || kicking || !sameUser(user)) return;
   let snap; try { snap = await getDocFromServer(doc(db, 'access', user.uid)); } catch (e) { return; }
   if (!sameUser(user) || !snap.exists()) return;
   await claimSession(user, snap.data());
@@ -201,7 +202,7 @@ async function kickOut(user) {
 }
 /* copy profile fields (or just the phone, from the waiting screen) into access/{uid} so the admin page can show them */
 window.cloudProfile = async (p, phoneOnly) => {
-  const u = auth.currentUser; if (!u || isAdminUser(u) || !p) return false;
+  const u = auth.currentUser; if (!u || !p) return false;
   const data = phoneOnly ? { phone: p.phone || '', phoneAt: +p.phoneAt || Date.now() } : { name: String(p.name || '').slice(0, 40), age: p.age || null, gender: String(p.gender || '').slice(0, 20), phone: p.phone || '', phoneAt: +p.phoneAt || 0 };
   try { await updateDoc(doc(db, 'access', u.uid), data); return true; } catch (e) { return false; }
 };
@@ -211,7 +212,7 @@ window.cloudProfile = async (p, phoneOnly) => {
    Writes wait at most a few seconds: offline, Firestore keeps them on the phone and sends them later. */
 const msOf = x => !x ? 0 : typeof x === 'number' ? x : x.toMillis ? x.toMillis() : x.seconds != null ? x.seconds * 1000 : 0;
 const soon = (p, ms = 7000) => Promise.race([p, new Promise(r => setTimeout(() => r('queued'), ms))]);
-const ptUser = () => { const u = auth.currentUser; if (!u || isAdminUser(u)) throw Object.assign(new Error('no user'), { code: 'no-user' }); return u; };
+const ptUser = () => { const u = auth.currentUser; if (!u) throw Object.assign(new Error('no user'), { code: 'no-user' }); return u; };
 window.cloudPT = {
   async get() {
     const u = ptUser(), [d, cs] = await Promise.all([getDoc(doc(db, 'pt', u.uid)), getDocs(collection(db, 'pt', u.uid, 'checkins'))]);
@@ -230,7 +231,6 @@ window.cloudAccessCheck = () => auth.currentUser ? accessCheck(auth.currentUser)
 /* approve / extend / revoke on the admin page shows up here at once */
 function watchAccess(user) {
   if (accUnsub) accUnsub(); accUnsub = null;
-  if (isAdminUser(user)) return;
   let lastStatus = null;
   try { accUnsub = onSnapshot(doc(db, 'access', user.uid), snap => {
     if (!sameUser(user) || (snap.metadata && snap.metadata.fromCache) || !snap.exists()) return;
@@ -281,7 +281,7 @@ window.cloudDelete = () => {
         for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
         uidNow = null; clearTimeout(timer); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
         /* leave a note for the admin: details and plan stay in access/{uid}, shown under Deleted */
-        if (!isAdminUser(u)) try { await updateDoc(doc(db, 'access', uid), { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'self' }); } catch (x) { }
+        try { await updateDoc(doc(db, 'access', uid), { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'self' }); } catch (x) { }
         try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); localStorage.removeItem('arclog_pending_profile'); localStorage.removeItem('arclog_pt_' + uid); } catch (x) { }
         await deleteUser(u); close(); App.toast('Account aur data delete ho gaya');
       } catch (x) { a.disabled = false; err.textContent = msg(x); }

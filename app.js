@@ -453,7 +453,7 @@ function accMode(a = ACC) {
 const LOCKED = () => !['full', 'ro'].includes(accMode());
 const RO = () => accMode() === 'ro';
 function setAccess(a) {
-  ACC = a ? { ...a, exp: tsMs(a.exp) } : null;
+  ACC = a ? { ...a, admin: false, exp: tsMs(a.exp) } : null;   /* the admin's own login is a normal client here (approval, plan, PT, one phone) */
   if (USER && ACC && !['wait', 'offline'].includes(ACC.status)) try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { }
   if (S && USER && phoneAdopt() && tab === 'more') render();
   accRefresh(true);
@@ -2268,7 +2268,7 @@ function vMore() {
       <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>`}
     <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small mute" style="margin:0 0 10px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
       <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>
-    ${ACC && ACC.admin ? `<div class="card"><p class="h" style="margin-top:0">🛠 Admin app</p><p class="small mute" style="margin:0 0 10px">Clients approve karna, plan dena aur exercises badalna. Ise alag app ki tarah install bhi kar sakte ho.</p>
+    ${ACC && ACC.adminLink ? `<div class="card"><p class="h" style="margin-top:0">🛠 Admin app</p><p class="small mute" style="margin:0 0 10px">Clients approve karna, plan dena aur exercises badalna. Ise alag app ki tarah install bhi kar sakte ho.</p>
       <a class="btn alt wide" href="https://designer-annapurna.github.io/arc-admin/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Admin app kholo</a></div>` : ''}
     ${socialCard()}
     ${RO() ? '' : `<div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
@@ -2306,7 +2306,7 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 /* fast start: show the last account's data from this phone while the cloud connects */
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
   const d = last && App.local(last.uid);
-  if (last) ACC = accCached(last.uid);
+  if (last) { ACC = accCached(last.uid); if (ACC && ACC.admin) ACC = null; }   /* an old saved 'admin' copy is checked again with the server */
   if (last && d && !LOCKED()) { USER = last; S = normalize(d); accLast = accMode(); showApp(true); render(); setTimeout(pickResume, 400); setTimeout(profileCheck, 1200); }
   else if (last && ACC) { USER = last; accLast = accMode(); showApp(true); } else { ACC = null; showApp(false); } })();
 addEventListener('cloud-ready', () => setTimeout(openShared, 500));
