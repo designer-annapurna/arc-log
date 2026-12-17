@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v84**.
+   The current version is **v85**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -373,6 +373,12 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **History share sheet:** third option "Saved workouts me jodo" (not on a read-only plan) makes a plan from the done sets (sets count, supersets, notes). If a plan with the same exercises / sets already exists it says so; if the name is taken the date is added, e.g. "Push day (16 Dec)".
 - **PT tab:** "PT chalu hai ✓" pill replaced by a green tick next to "Mera PT".
 - Tests: `t74`; `t70` selectors updated.
+
+### v85: hero fixes
+- **Ring goal was different after a refresh:** the first render after a refresh ran before the PT data was loaded, so it fell back to 4. `weekGoal()` now also reads the PT copy saved on the phone (`ptKey`), so refresh and tab changes show the same goal.
+- **Hero layout:** ring on the left, Last workout card on the right ("Last workout" + a green day chip, name, minutes · sets, round photos of up to 3 exercises + "+N", and a › button), week strip under both. "Workouts this month" was removed from the hero at the owner's request. A new user sees "Start your first workout" text in place of the card.
+- **Progress tiles:** the "i" is a 20 px round badge in the top-right corner of each tile.
+- `t74` checks the goal after tab change / refresh / tab change.
 
 ## 9. Ideas for later (from the PT discussion)
 

@@ -1320,6 +1320,12 @@ function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it 
             return (k ? (f && !f.first ? '<span class="ss-plus" style="color:' + f.col + '"> + </span>' : ' · ') : '') + (f ? `<span style="color:${f.col}">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
         <div class="rc-foot">${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
         ${o.start ? `<button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button>` : ''}</div></div>`; }
+/* weekly goal: own choice, else the PT form's days per week (also from the phone's saved PT copy, so a refresh shows the same number), else 4 */
+function weekGoal() {
+  let d = +S.settings.goal || +(PT && PT.doc && PT.doc.a && PT.doc.a.daysPerWeek) || 0;
+  if (!d && USER) try { const c = JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null'); d = +(c && c.doc && c.doc.a && c.doc.a.daysPerWeek) || 0; } catch (e) { }
+  return Math.max(1, Math.min(7, d || 4));
+}
 function vStart() {
   const last = S.workouts.reduce((a, w) => !a || w.start > a.start ? w : a, null), wk = weekStats();
   const ago = last ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(last.start).setHours(0, 0, 0, 0)) / 864e5) : 0;
@@ -1332,7 +1338,7 @@ function vStart() {
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   const fname = String((S.profile && S.profile.name) || '').trim().split(/\s+/)[0].slice(0, 16);
   /* weekly goal ring: days with a workout this week / goal (own setting, else the PT form's days per week, else 4) */
-  const goal = Math.max(1, Math.min(7, +S.settings.goal || +(PT && PT.doc && PT.doc.a && PT.doc.a.daysPerWeek) || 4)), wDone = done.size, RR = 50, C = 2 * Math.PI * RR;
+  const goal = weekGoal(), wDone = done.size, RR = 50, C = 2 * Math.PI * RR;
   view.innerHTML = `
     <section class="hero hero2">
       <p class="hero-hi">${hello}${fname ? ', ' + esc(fname) : ''} ${S.workouts.length ? '💪' : '👋'}</p>
@@ -1341,8 +1347,12 @@ function vStart() {
           <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${RR}" class="rg-bg"/><circle cx="60" cy="60" r="${RR}" class="rg-fg"${wDone ? '' : ' style="opacity:0"'} stroke-dasharray="${(C * Math.min(1, wDone / goal)).toFixed(1)} ${C.toFixed(1)}"/></svg>
           <span class="rg-in"><b>${wDone}<small>/${goal}</small></b><span>${wDone >= goal ? L('Goal poora 🔥', 'Goal done 🔥') : L('is hafte', 'this week')}</span></span></button>
         <div class="h2-side">${S.workouts.length ? `
-          <div class="h2-month"><b>${monthCount()}</b><span>${L('workouts<br>is mahine', 'workouts<br>this month')}</span></div>
-          ${last ? `<button class="h2-last" data-a="lastW" data-id="${last.id}" type="button" aria-label="${L('Pichhla workout kholo', 'Open last workout')}">${last.items && last.items[0] ? `<span class="h2-th">${thumb(exById(last.items[0].ex), 'sm')}</span>` : ''}<span class="h2-lt"><span class="h2-l1">${L('Pichhla', 'Last')} · ${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : L(`${ago} din pehle`, `${ago} days ago`)}</span><span class="h2-l2">${esc(last.name || 'Workout')}</span><span class="h2-l3">${(m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`)(Math.max(1, Math.round(((last.end || last.start) - last.start) / 60000)))} · ${setsOf(last)} sets</span></span><span class="h2-go" aria-hidden="true">›</span></button>` : ''}`
+          ${last ? `<button class="h2-last" data-a="lastW" data-id="${last.id}" type="button" aria-label="${L('Pichhla workout kholo', 'Open last workout')}">
+            <span class="h2-l1">${L('Pichhla workout', 'Last workout')}<em>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : L(`${ago} din pehle`, `${ago} days ago`)}</em></span>
+            <span class="h2-l2">${esc(last.name || 'Workout')}</span>
+            <span class="h2-l3">${(m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`)(Math.max(1, Math.round(((last.end || last.start) - last.start) / 60000)))} · ${setsOf(last)} sets</span>
+            <span class="h2-foot"><span class="h2-stack">${(xs => xs.slice(0, 3).map(id => thumb(exById(id), 'sm')).join('') + (xs.length > 3 ? `<i class="h2-more">+${xs.length - 3}</i>` : ''))([...new Set((last.items || []).map(it => it.ex))])}</span><span class="h2-go" aria-hidden="true">›</span></span></button>` : ''}
+`
           : `<p class="h2-new"><b>${L('Pehla workout shuru karo', 'Start your first workout')}</b>${L('Neeche <b>Abhi shuru karo</b> dabao. Har set ke baad ✓ lagao, aur ye ring bharti jaegi.', 'Tap <b>Start now</b> below. Tick ✓ after each set and this ring fills up.')}</p>`}</div>
       </div>
       <div class="week h2-week" aria-label="${L('Is hafte ke din', 'Days this week')}">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k > todayI ? 'later' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? L('Workout hua', 'Worked out') : ''}">${d}</span>`).join('')}</div>
@@ -1366,7 +1376,7 @@ function vStart() {
     if (a === 'moreR') { expanded.has(b.dataset.id) ? expanded.delete(b.dataset.id) : expanded.add(b.dataset.id); render(); }
     if (a === 'viewR') { viewing = b.dataset.id; go('workout', 'rview'); }
     if (a === 'lastW') { const w = S.workouts.find(x => x.id === b.dataset.id); if (w) { const d = new Date(w.start); histMonth = new Date(d.getFullYear(), d.getMonth(), 1); } openFromHome(b.dataset.id); }
-    if (a === 'goal') { const cur = Math.max(1, Math.min(7, +S.settings.goal || +(PT && PT.doc && PT.doc.a && PT.doc.a.daysPerWeek) || 4));
+    if (a === 'goal') { const cur = weekGoal();
       return modal(`<p class="h" style="margin:0">${L('Hafte ka goal', 'Weekly goal')}</p><p class="small mute" style="margin:4px 0 12px">${L('Hafte me kitne din workout karna hai? Ring isi se bharti hai.', 'How many days a week do you want to work out? The ring fills up toward this.')}</p>
         <div class="goal-pick">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" data-g="${n}" class="${n === cur ? 'on' : ''}">${n}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0;text-align:center">${L('din / hafta', 'days / week')}</p>`,
         (e, close) => { const g = e.target.closest('[data-g]'); if (!g) return; S.settings.goal = +g.dataset.g; save(); close(); render(); toast(L(`Goal: hafte me ${g.dataset.g} din ✓`, `Goal: ${g.dataset.g} days a week ✓`), 'ok'); }); }
@@ -2345,7 +2355,7 @@ function vProgress() {
   view.innerHTML = `${streakCard()}
     <p class="h">Exercise progress</p>
     <button class="card pg-pick" id="progSel" type="button" aria-haspopup="dialog">${thumb(exById(progEx))}<span class="sp"><b>${esc(exById(progEx).name)}</b><span class="small mute">${esc(MH[exById(progEx).muscle] || exById(progEx).muscle)} · ${L(sess.length + ' baar', sess.length + (sess.length === 1 ? ' time' : ' times'))} · aakhri ${fmtDate(sess.at(-1).t)}</span></span><span class="pg-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
-    <div class="stat pg-stat" style="margin-top:10px"><button type="button" data-pst="pr" aria-label="PR: matlab samjho"><b>${kg(b.w)}</b><span>PR (kg) <i class="pst-i" aria-hidden="true">i</i></span></button><button type="button" data-pst="rm" aria-label="Est. 1RM: matlab samjho"><b>${kg(b.e)}</b><span>Est. 1RM (kg) <i class="pst-i" aria-hidden="true">i</i></span></button><button type="button" data-pst="ss" aria-label="Sessions: matlab samjho"><b>${sess.length}</b><span>Sessions <i class="pst-i" aria-hidden="true">i</i></span></button></div>
+    <div class="stat pg-stat" style="margin-top:10px"><button type="button" class="pst" data-pst="pr" aria-label="PR: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${kg(b.w)}</b><span>PR (kg)</span></button><button type="button" class="pst" data-pst="rm" aria-label="Est. 1RM: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></button><button type="button" class="pst" data-pst="ss" aria-label="Sessions: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${sess.length}</b><span>Sessions</span></button></div>
     <div class="card" style="margin-top:10px"><p class="h" style="margin:0 0 2px;font-size:15px">${hasW ? 'Har baar ka sabse bhaari weight' : 'Har baar ka best'} (${unit})</p>
       <p class="small mute" style="margin:0 0 6px">Jab bhi ye exercise ki, us din ka sabse zyada ${hasW ? 'weight' : unit}. Abhi: <b style="color:var(--ink)">${kg(lastTop)} ${unit}</b> · Best: <b style="color:var(--ok)">${kg(bestTop)} ${unit}</b></p>
       <div class="fig" id="e1Fig"><svg></svg></div>
