@@ -39,6 +39,7 @@ async def main():
       if back: await pg.go_back(); await pg.wait_for_timeout(350)
       return True
     await tryc('[data-thumb]', '07-howto', full=True)
+    await pg.evaluate("(()=>{const a=App.getS().active; if(a){a.ui={...(a.ui||{}),notes:true}; App.render();}})()"); await pg.wait_for_timeout(200)  # v80: Note button is behind the ⋮ toggle
     await tryc('[data-a=note]', '07b-note')
     await tryc('[data-hd]', '07c-info')
     await tryc('.add-fab, [data-a=add]', '07d-picker')

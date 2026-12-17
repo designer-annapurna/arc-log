@@ -39,6 +39,7 @@ async def main():
     await pg.go_back(); await pg.wait_for_timeout(500); await pg.tap('.modal [data-a=save]'); await pg.wait_for_timeout(600); print('E save', await st(), await pg.locator('.rv-name').count())
     await pg.go_back(); await pg.wait_for_timeout(400)
     # search
+    if not await pg.locator('#rQ').count(): await pg.click('[data-a=rSearch]'); await pg.wait_for_timeout(300)  # v80: search opens from the 🔍 button
     await pg.fill('#rQ','pullday'); await pg.dispatch_event('#rQ','input'); await pg.wait_for_timeout(200); print('search', await pg.eval_on_selector_all('#rcList .rc-name','e=>e.map(x=>x.textContent)'))
     await pg.fill('#rQ','zzz'); await pg.dispatch_event('#rQ','input'); await pg.wait_for_timeout(200); print('none', await pg.text_content('#rcList'))
     await pg.fill('#rQ',''); await pg.dispatch_event('#rQ','input')

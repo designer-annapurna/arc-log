@@ -20,6 +20,7 @@ async def main():
     await pg.click('[data-g=det]'); await pg.wait_for_timeout(1500); print('1c app open', await pg.is_hidden('#gate'))
     # 2 note: swipe → confirm; No keeps it, Yes removes it
     await pg.locator('.rcard').first.click(); await pg.wait_for_timeout(300); await pg.click('[data-a=start]'); await pg.wait_for_timeout(500)
+    await pg.evaluate("(()=>{const a=App.getS().active; if(a){a.ui={...(a.ui||{}),notes:true}; App.render();}})()"); await pg.wait_for_timeout(200)  # v80: Note button is behind the ⋮ toggle
     await pg.locator('[data-a=note]').first.click(); await pg.wait_for_timeout(300); await pg.fill('#noteIn','Seat 4 number par'); await pg.click('.modal [data-a=ok]'); await pg.wait_for_timeout(400)
     async def swipe():
       bx=await pg.locator('.note-sw .swipe-card').first.bounding_box(); x=bx['x']+bx['width']-20; y=bx['y']+bx['height']/2

@@ -43,7 +43,7 @@ async def main():
     await pg.mouse.move(x,y); await pg.mouse.down(); await pg.mouse.move(x-60,y,steps=4); await pg.mouse.move(x-200,y,steps=6); await pg.mouse.up(); await pg.wait_for_timeout(400); await pg.screenshot(path=OUT+'/v75-note-swipe.png'); await pg.click('.note-sw .swipe-del'); await pg.wait_for_timeout(500); await pg.click('.modal [data-a=yes]'); await pg.wait_for_timeout(700)  # v77: removing a note asks first
     print('5c removed by swipe', await pg.locator('.ex .note-sw').count(), repr(await pg.evaluate("App.getS().active.items[0].note || ''")))
     # empty note save: quiet
-    await pg.wait_for_timeout(3000); await pg.click('.note-ic[data-i="1"]'); await pg.wait_for_timeout(400); await pg.click('.modal [data-a=ok]'); await pg.wait_for_timeout(300)
+    await pg.wait_for_timeout(3000); await pg.evaluate("(()=>{const a=App.getS().active; if(a){a.ui={...(a.ui||{}),notes:true}; App.render();}})()"); await pg.wait_for_timeout(200); await pg.click('.note-ic[data-i="1"]'); await pg.wait_for_timeout(400); await pg.click('.modal [data-a=ok]'); await pg.wait_for_timeout(300)
     print('5d empty save toast', await pg.locator('.toast').all_inner_texts())
     await pg.screenshot(path=OUT+'/v74-5-active.png')
     print('errors', errs); await b.close()

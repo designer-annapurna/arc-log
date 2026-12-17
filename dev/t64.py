@@ -26,6 +26,7 @@ async def main():
     await pg.click('[data-a=saveH]'); await pg.wait_for_timeout(300); print('4b err', await pg.inner_text('#heErr'))
     await pg.click('.add-fab'); await pg.wait_for_timeout(500); await pg.locator('#pkL .pick').first.click(); await pg.wait_for_timeout(150); await pg.click('#pkOk'); await pg.wait_for_timeout(400)
     await pg.fill('input[data-f=w][data-i="0"][data-s="0"]','40'); await pg.fill('input[data-f=r][data-i="0"][data-s="0"]','10'); await pg.click('[data-a=ck][data-i="0"][data-s="0"]'); await pg.wait_for_timeout(200)
+    await pg.locator('[data-a=more]').first.click(); await pg.wait_for_timeout(300); await pg.click('.modal input[data-t=notes]'); await pg.wait_for_timeout(200); await pg.go_back(); await pg.wait_for_timeout(300)  # v80: Note button is behind the ⋮ toggle
     await pg.click('.note-ic[data-i="0"]'); await pg.wait_for_timeout(400); await pg.fill('#noteIn','Seat 4 number par'); await pg.click('.modal [data-a=ok]'); await pg.wait_for_timeout(300)
     print('4c prev col in history edit', await pg.locator('.sets .pv').count(), await pg.locator('[data-hd=prev]').count())
     await pg.screenshot(path=OUT+'/v73-3-new-workout.png')
