@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=70', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=71', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -138,7 +138,7 @@ const railHtml = r => r.tone === 'pend' || r.tone === 'del' || r.tone === 'off' 
 let PTM = new Map();
 const CICACHE = new Map();   /* uid → check-ins, read when the PT section opens */
 const ptDoc = c => PTM.get(c.id) || null;
-const hasReq = c => !c.isPTClient && !!(ptDoc(c) && ptDoc(c).requestAt);
+const hasReq = c => !c.isPTClient && !!(ptDoc(c) && ptDoc(c).requestAt) && ptDoc(c).requestAt > (tsMs(c.ptAt) || 0);   /* a request older than the last PT on/off is done */
 const inPT = c => c.status !== 'deleted' && (c.isPTClient || hasReq(c));
 const ptBadge = c => c.status === 'deleted' ? '' : c.isPTClient ? `<span class="ptb">${ptDoc(c) && ptDoc(c).submittedAt ? 'PT' : 'PT · form baaki'}</span>` : hasReq(c) ? '<span class="ptb req">PT request</span>' : '';
 const ymdA = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -153,9 +153,15 @@ const PTL = {
   cond: { none: 'None', bp: 'Blood pressure', diabetes: 'Diabetes', thyroid: 'Thyroid', asthma: 'Asthma', heart: 'Heart condition', pcos: 'PCOS / PCOD', other: 'Other' },
   diet: { veg: 'Vegetarian', egg: 'Eggetarian', nonveg: 'Non-vegetarian' },
   job: { desk: 'Desk job (mostly sitting)', active: 'Active job (on feet)' },
+  smoke: { none: 'No', some: 'Occasionally', daily: 'Daily' },
+  alcohol: { none: 'No', some: 'Occasionally (1-2 times a month)', weekly: 'Weekly (1-2 times a week)', often: 'Often (3+ times a week)' },
+  tobacco: { none: 'No', some: 'Occasionally', daily: 'Daily' },
   fb: { easy: 'Too easy', right: 'Just right', hard: 'Too hard', confusing: 'Confusing exercise' }
 };
 const lst = (map, arr) => (arr || []).map(x => map[x] || x).join(', ');
+const goalsOf = a => (a.goals && a.goals.length ? a.goals : a.goal ? [a.goal] : []).map(g => PTL.goal[g] || g);
+const HB_HI = a => a.smoke === 'daily' || a.tobacco === 'daily' || a.alcohol === 'often' || a.alcohol === 'weekly';
+const habitsLine = a => a.smoke ? `Smoking/vape: ${PTL.smoke[a.smoke]} | Alcohol: ${PTL.alcohol[a.alcohol]} | Tobacco (gutka/khaini): ${PTL.tobacco[a.tobacco]}` : 'Not filled';
 const hFmt = cm => { const t = Math.round(cm / 2.54); return `${Math.round(cm)} cm (${Math.floor(t / 12)}'${t % 12}")`; };
 async function loadPT() { const s = await getDocs(collection(db, 'pt')); PTM = new Map(s.docs.map(d => { const x = d.data(); return [d.id, { ...x, submittedAt: tsMs(x.submittedAt), updatedAt: tsMs(x.updatedAt), requestAt: tsMs(x.requestAt) }]; })); }
 async function loadW(c) {
@@ -191,13 +197,14 @@ function profileText(c, a, P) {
 - Age / Gender: ${a.age} / ${a.gender}
 - Height: ${hFmt(a.heightCm)}
 - Current weight: ${k1(a.weightKg)} kg | Target weight: ${k1(a.targetKg)} kg (${a.targetKg < a.weightKg ? 'lose ' + k1(a.weightKg - a.targetKg) : a.targetKg > a.weightKg ? 'gain ' + k1(a.targetKg - a.weightKg) : 'maintain'}${a.targetKg !== a.weightKg ? ' kg' : ''})
-- Main goal: ${PTL.goal[a.goal] || a.goal}
+- Goals (client's priority order): ${goalsOf(a).join(', ')}
 - Training level: ${PTL.level[a.level] || a.level}
 - Availability: ${a.daysPerWeek} days per week, ${a.sessionMin} minutes per session
 - Equipment / setup: ${PTL.setup[a.setup] || a.setup}
 - Injuries / pain: ${inj}${a.injuryNote ? `\n  Client's note: "${a.injuryNote}"` : ''}
 - Medical conditions: ${cond}${a.conditionNote ? `\n  Client's note: "${a.conditionNote}"` : ''}
 - Diet: ${PTL.diet[a.diet] || a.diet} | Sleep: ${a.sleepHrs} hours/night | Job: ${PTL.job[a.job] || a.job}
+- Habits: ${habitsLine(a)}${a.habitNote ? `\n  Client's note: "${a.habitNote}"` : ''}
 - Assessment filled on: ${dt(P.submittedAt)}${P.updatedAt > P.submittedAt + 6e4 ? ` (last updated ${dt(P.updatedAt)})` : ''}`;
 }
 function initPrompt(c, P) {
@@ -215,7 +222,7 @@ RULES FOR THIS WHOLE CHAT
 ${profileText(c, a, P)}
 
 YOUR FIRST REPLY
-1. Acknowledge the profile in 3-4 short lines: the main goal, and the key constraints you will respect (injuries, medical, schedule, equipment).
+1. Acknowledge the profile in 3-4 short lines: the goals (first one is the priority), and the key constraints you will respect (injuries, medical, habits, schedule, equipment).
 2. Then give the full Week 1 plan.`;
 }
 function weekPrompt(c, P, W, L) {
@@ -299,12 +306,13 @@ async function secPT(c, body) {
     <p class="pt-sub">Pichle 7 din</p><div class="stats s4"><div><b class="disp">${last7.days}</b><span>Workout din</span></div><div><b class="disp">${last7.sets}</b><span>Sets</span></div><div><b class="disp">${k1(last7.km)}</b><span>Run km</span></div><div><b class="disp">${L.length}</b><span>Check-ins</span></div></div>
     <div class="card"><h3>Check-ins</h3>${dueNow ? `<p class="alert-s">Sunday ${dts(sunNow.getTime())} ka check-in abhi baaki hai.</p>` : ''}${tl ? `<div class="ci-list">${tl}</div>` : `<p class="meta">Abhi koi check-in nahi. Form ${dt(P.submittedAt)} ko aaya; pehla check-in uske baad wale Sunday.</p>`}</div>
     <div class="card"><h3>Assessment form</h3><p class="meta">${dtt(P.submittedAt)} ko bhara${P.updatedAt > P.submittedAt + 6e4 ? `, ${dtt(P.updatedAt)} ko badla` : ''}.</p>
-      ${flag(a.injuries) || flag(a.conditions) ? `<div class="med"><b>Dhyan rakho</b>${flag(a.injuries) ? `<p>Injury: ${esc(lst(PTL.inj, a.injuries))}${a.injuryNote ? ` — "${esc(a.injuryNote)}"` : ''}</p>` : ''}${flag(a.conditions) ? `<p>Health: ${esc(lst(PTL.cond, a.conditions))}${a.conditionNote ? ` — "${esc(a.conditionNote)}"` : ''}</p>` : ''}</div>` : ''}
+      ${flag(a.injuries) || flag(a.conditions) || HB_HI(a) ? `<div class="med"><b>Dhyan rakho</b>${HB_HI(a) ? `<p>Aadat: ${esc(habitsLine(a))}</p>` : ''}${flag(a.injuries) ? `<p>Injury: ${esc(lst(PTL.inj, a.injuries))}${a.injuryNote ? ` — "${esc(a.injuryNote)}"` : ''}</p>` : ''}${flag(a.conditions) ? `<p>Health: ${esc(lst(PTL.cond, a.conditions))}${a.conditionNote ? ` — "${esc(a.conditionNote)}"` : ''}</p>` : ''}</div>` : ''}
       <dl class="dl"><div><dt>Naam</dt><dd>${esc(a.name)}</dd></div><div><dt>Age / Gender</dt><dd>${a.age} / ${esc(a.gender)}</dd></div><div><dt>Height</dt><dd>${hFmt(a.heightCm)}</dd></div>
-        <div><dt>Weight</dt><dd>${k1(a.weightKg)} kg → target ${k1(a.targetKg)} kg</dd></div><div><dt>Goal</dt><dd>${PTL.goal[a.goal]}</dd></div><div><dt>Level</dt><dd>${PTL.level[a.level]}</dd></div>
+        <div><dt>Weight</dt><dd>${k1(a.weightKg)} kg → target ${k1(a.targetKg)} kg</dd></div><div><dt>Goal</dt><dd>${esc(goalsOf(a).join(', '))}</dd></div><div><dt>Level</dt><dd>${PTL.level[a.level]}</dd></div>
         <div><dt>Schedule</dt><dd>${a.daysPerWeek} din / hafta, ${a.sessionMin} min</dd></div><div><dt>Setup</dt><dd>${PTL.setup[a.setup]}</dd></div>
         <div><dt>Injury</dt><dd>${flag(a.injuries) ? esc(lst(PTL.inj, a.injuries)) : 'Koi nahi'}</dd></div><div><dt>Health</dt><dd>${flag(a.conditions) ? esc(lst(PTL.cond, a.conditions)) : 'Koi nahi'}</dd></div>
-        <div><dt>Diet</dt><dd>${PTL.diet[a.diet]}</dd></div><div><dt>Neend</dt><dd>${a.sleepHrs} ghante</dd></div><div><dt>Kaam</dt><dd>${PTL.job[a.job]}</dd></div></dl></div>`
+        <div><dt>Diet</dt><dd>${PTL.diet[a.diet]}</dd></div><div><dt>Neend</dt><dd>${a.sleepHrs} ghante</dd></div><div><dt>Kaam</dt><dd>${PTL.job[a.job]}</dd></div>
+        <div><dt>Smoking</dt><dd>${a.smoke ? PTL.smoke[a.smoke] : '—'}</dd></div><div><dt>Alcohol</dt><dd>${a.alcohol ? PTL.alcohol[a.alcohol] : '—'}</dd></div><div><dt>Tobacco</dt><dd>${a.tobacco ? PTL.tobacco[a.tobacco] : '—'}</dd></div>${a.habitNote ? `<div><dt>Aadat note</dt><dd>"${esc(a.habitNote)}"</dd></div>` : ''}</dl></div>`
     : `<div class="card"><h3>Assessment form</h3><p class="meta">Client ne abhi form nahi bhara. Form aane ke baad yahan details aur AI prompt ke buttons dikhenge.</p>${c.phone ? `<a class="pill wa" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}?text=${encodeURIComponent('Namaste! Arc Log app me PT tab kholke apna assessment form bhar do. Usi se aapka plan banega.')}" target="_blank" rel="noopener">${I.wa}Form ki yaad dilao</a>` : ''}</div>`);
   wirePT(c, body, W, L);
 }

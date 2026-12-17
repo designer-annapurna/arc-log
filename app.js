@@ -370,6 +370,12 @@ function profileErr(name, age, gender, phone) {
   if (!normPhone(phone)) return PHONE_ERR;
   return '';
 }
+/* gender as four buttons instead of a dropdown; the value sits in a hidden input with the same id, so reading .value works as before */
+const genderPick = (id, val, attr = '') => `<div class="gpick" role="radiogroup" aria-label="Gender" data-gfor="${id}">${GENDERS.map(g => `<button type="button" role="radio" aria-checked="${g === val}" data-gv="${g}">${g}</button>`).join('')}</div><input type="hidden" id="${id}" value="${esc(GENDERS.includes(val) ? val : '')}" ${attr}>`;
+document.addEventListener('click', e => { const b = e.target.closest('.gpick [data-gv]'); if (!b) return; const g = b.parentElement, inp = document.getElementById(g.dataset.gfor); if (!inp) return;
+  inp.value = b.dataset.gv; g.querySelectorAll('[data-gv]').forEach(x => x.setAttribute('aria-checked', x === b)); inp.dispatchEvent(new Event('input', { bubbles: true })); });
+const focusField = el => { if (!el) return; if (el.type === 'hidden') { const b = document.querySelector(`[data-gfor="${el.id}"] [data-gv]`); if (b) b.focus(); } else el.focus(); };
+window.focusField = focusField;
 const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '🙂';
 function profBtn() { const b = $('profBtn'); if (!b) return; if (!S || !USER) { b.hidden = true; return; }
   const p = S.profile; b.hidden = false; b.innerHTML = `<span class="pb-av">${esc(p ? initials(p.name) : '🙂')}</span><span class="pb-nm">${esc(p ? p.name.split(' ')[0] : 'Profile')}</span>`;
@@ -379,15 +385,14 @@ function profileSheet(first) {
   const { m, close } = modal(`<p class="h" style="margin:0">${first ? 'Apni profile banao' : 'Profile edit karo'}</p>
     <p class="small mute" style="margin:4px 0 6px">${first ? (S.profile ? 'Apna mobile number daal do, taaki Abhinav aapse baat kar sakein.' : 'Bas 4 cheezein, phir shuru karte hain.') : ''}</p>
     <label class="l" for="pfN">Naam</label><input class="in" id="pfN" maxlength="40" autocomplete="name" value="${esc(p.name || gName)}">
-    <div class="he-two"><div><label class="l" for="pfA">Age (years)</label><input class="in" id="pfA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${p.age || ''}"></div>
-    <div><label class="l" for="pfG">Gender</label><select class="in" id="pfG"><option value="">Chuno</option>${GENDERS.map(g => `<option ${g === p.gender ? 'selected' : ''}>${g}</option>`).join('')}</select></div></div>
+    <label class="l" for="pfA">Age (years)</label><input class="in" id="pfA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${p.age || ''}"><p class="l">Gender</p>${genderPick('pfG', p.gender)}
     <label class="l" for="pfP">Mobile number</label><input class="in" id="pfP" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210" value="${esc(fmtPhone(p.phone || (ACC && ACC.phone) || ''))}">
     <p class="small" id="pfErr" role="alert" style="color:var(--bad);min-height:1.2em;margin:8px 2px 0"></p>
     <button class="btn wide" data-a="pfSave" type="button" style="margin-top:6px">Save karo</button>${first ? '<button class="btn alt wide" data-a="pfLater" type="button" style="margin-top:8px">Baad me</button>' : ''}`,
     (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return;
       if (a.dataset.a === 'pfLater') { try { sessionStorage.setItem('arc_pf_later', '1'); } catch (x) { } return close(); }
       const n = m.querySelector('#pfN').value, ag = m.querySelector('#pfA').value, g = m.querySelector('#pfG').value, ph = m.querySelector('#pfP').value, er = profileErr(n, ag, g, ph);
-      if (er) { m.querySelector('#pfErr').textContent = er; m.querySelector(er === PHONE_ERR ? '#pfP' : /age/i.test(er) ? '#pfA' : /gender/i.test(er) ? '#pfG' : '#pfN').focus(); return; }
+      if (er) { m.querySelector('#pfErr').textContent = er; focusField(m.querySelector(er === PHONE_ERR ? '#pfP' : /age/i.test(er) ? '#pfA' : /gender/i.test(er) ? '#pfG' : '#pfN')); return; }
       const old = S.profile || {}, np = normPhone(ph);
       S.profile = cleanProfile({ name: n, age: ag, gender: g, phone: ph, phoneAt: np !== old.phone ? Date.now() : old.phoneAt }); save(); profSync(); close(); render(); toast('Profile save ho gayi ✓'); });
   m.oninput = () => { m.querySelector('#pfErr').textContent = ''; };
@@ -490,8 +495,8 @@ const needDetails = () => !!ACC && !ACC.admin && (String(ACC.name || '').trim().
 function detailsForm() { const a = ACC || {};
   return `<div class="g-det" id="gDet"><p class="g-det-h">Apni details bharo</p><p class="small mute" style="margin:0 0 4px">Ye Abhinav ko dikhengi, taaki woh aapko pehchaan kar approve kar sakein.</p>
     <label class="l" for="gdN">Naam</label><input class="in" id="gdN" maxlength="40" autocomplete="name" value="${esc(a.name || '')}">
-    <div class="he-two"><div><label class="l" for="gdA">Age (years)</label><input class="in" id="gdA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${a.age || ''}"></div>
-    <div><label class="l" for="gdG">Gender</label><select class="in" id="gdG"><option value="">Chuno</option>${GENDERS.map(x => `<option ${x === a.gender ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
+    <label class="l" for="gdA">Age (years)</label><input class="in" id="gdA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${a.age || ''}">
+    <p class="l">Gender</p>${genderPick('gdG', a.gender)}
     <label class="l" for="gdP">Mobile number</label><input class="in" id="gdP" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210" value="${esc(fmtPhone(a.phone || ''))}">
     <p class="small g-ph-err" id="gdErr" role="alert"></p><button class="btn wide" data-g="det" type="button">Details save karo</button></div>`; }
 /* full-screen gate: waiting for approval / access band / checking */
@@ -521,7 +526,7 @@ function vGate() {
   g.onclick = async e => { const b = e.target.closest('[data-g]'); if (!b) return;
     if (b.dataset.g === 'out') return window.cloudLogout && window.cloudLogout();
     if (b.dataset.g === 'det') { const n = $('gdN').value, ag = $('gdA').value, gn = $('gdG').value, ph = $('gdP').value, er = profileErr(n, ag, gn, ph);
-      if (er) { $('gdErr').textContent = er; $(er === PHONE_ERR ? 'gdP' : /age/i.test(er) ? 'gdA' : /gender/i.test(er) ? 'gdG' : 'gdN').focus(); return; }
+      if (er) { $('gdErr').textContent = er; focusField($(er === PHONE_ERR ? 'gdP' : /age/i.test(er) ? 'gdA' : /gender/i.test(er) ? 'gdG' : 'gdN')); return; }
       const p = cleanProfile({ name: n, age: ag, gender: gn, phone: ph, phoneAt: Date.now() });
       b.disabled = true; const ok = window.cloudProfile && await window.cloudProfile(p);
       if (!ok) { b.disabled = false; $('gdErr').textContent = 'Save nahi hua. Internet check karke dobara try karo.'; return; }
@@ -900,6 +905,9 @@ const PTO = {
   inj: [['none', 'Koi nahi'], ['knee', 'Knee (ghutna)'], ['back', 'Lower back (kamar)'], ['shoulder', 'Shoulder (kandha)'], ['neck', 'Neck (gardan)'], ['ankle', 'Ankle (takhna)'], ['wrist', 'Wrist (kalai)'], ['hip', 'Hip (kulha)'], ['other', 'Kuch aur']],
   cond: [['none', 'Koi nahi'], ['bp', 'BP'], ['diabetes', 'Diabetes (sugar)'], ['thyroid', 'Thyroid'], ['asthma', 'Asthma'], ['heart', 'Heart'], ['pcos', 'PCOS / PCOD'], ['other', 'Kuch aur']],
   diet: [['veg', 'Veg'], ['egg', 'Eggetarian'], ['nonveg', 'Non-veg']],
+  smoke: [['none', 'Nahi'], ['some', 'Kabhi kabhi'], ['daily', 'Roz']],
+  alcohol: [['none', 'Nahi'], ['some', 'Kabhi kabhi', 'Mahine me 1-2 baar'], ['weekly', 'Har hafte', 'Hafte me 1-2 baar'], ['often', 'Aksar', 'Hafte me 3+ baar']],
+  tobacco: [['none', 'Nahi'], ['some', 'Kabhi kabhi'], ['daily', 'Roz']],
   job: [['desk', 'Desk job (zyada baithna)'], ['active', 'Active job (chalna-phirna)']],
   mins: [20, 30, 45, 60, 75, 90, 120],
   energy: [[1, 'Bahut kam'], [2, 'Kam'], [3, 'Theek'], [4, 'Achhi'], [5, 'Full charge']],
@@ -918,8 +926,8 @@ function ptDraft(kind) {
   let v;
   if (kind === 'form') { const a = (PT && PT.doc && PT.doc.a) || {}, p = S.profile || {};
     v = { name: a.name || p.name || '', age: a.age || p.age || '', gender: a.gender || p.gender || '', hUnit: a.hUnit || 'cm', heightCm: a.heightCm || '', ft: a.heightCm ? ftIn(a.heightCm)[0] : '', inch: a.heightCm ? ftIn(a.heightCm)[1] : '',
-      weightKg: a.weightKg || '', targetKg: a.targetKg || '', goal: a.goal || '', level: a.level || '', daysPerWeek: a.daysPerWeek || 0, sessionMin: a.sessionMin || 0, setup: a.setup || '',
-      injuries: a.injuries || [], injuryNote: a.injuryNote || '', conditions: a.conditions || [], conditionNote: a.conditionNote || '', diet: a.diet || '', sleepHrs: a.sleepHrs || '', job: a.job || '' }; }
+      weightKg: a.weightKg || '', targetKg: a.targetKg || '', goals: a.goals || (a.goal ? [a.goal] : []), level: a.level || '', daysPerWeek: a.daysPerWeek || 0, sessionMin: a.sessionMin || 0, setup: a.setup || '',
+      injuries: a.injuries || [], injuryNote: a.injuryNote || '', conditions: a.conditions || [], conditionNote: a.conditionNote || '', diet: a.diet || '', sleepHrs: a.sleepHrs || '', job: a.job || '', smoke: a.smoke || '', alcohol: a.alcohol || '', tobacco: a.tobacco || '', habitNote: a.habitNote || '' }; }
   else { const c = ptThisCi(), lastW = PT && PT.checks.length ? PT.checks[PT.checks.length - 1].weightKg : PT && PT.doc && PT.doc.a ? PT.doc.a.weightKg : '';
     v = c ? { weightKg: c.weightKg, energy: c.energy, pain: c.pain, painNote: c.painNote || '', feedback: c.feedback, feedbackNote: c.feedbackNote || '', nextDays: c.nextDays, nextNote: c.nextNote || '' }
       : { weightKg: lastW || '', energy: 0, pain: null, painNote: '', feedback: '', feedbackNote: '', nextDays: PT && PT.doc && PT.doc.a ? PT.doc.a.daysPerWeek : null, nextNote: '' }; }
@@ -980,25 +988,25 @@ function vPT() {
 function ptLoading() { view.innerHTML = `<div class="pt-wait"><div class="g-spin" aria-hidden="true"></div><p class="small mute">PT ki details aa rahi hain…</p></div>`; view.onclick = null; }
 /* not a PT client: what PT is, and the request */
 function vPTOpt() {
-  const admin = ACC && ACC.admin, req = PT && PT.doc && PT.doc.requestAt;
+  const admin = ACC && ACC.admin, was = !!(PT && PT.doc && PT.doc.a), req = PT && PT.doc && PT.doc.requestAt && PT.doc.requestAt > ((ACC && ACC.ptAt) || 0) ? PT.doc.requestAt : 0;
   if (!admin && !PT) return ptLoading();
   view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
       <p>Abhinav Vyas aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
-      <li><b>Request bhejo</b><span>Neeche ke button se. Abhinav aapse WhatsApp par baat karenge.</span></li>
+      <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
       <li><b>PT on hoga</b><span>Abhinav aapke account me PT chalu karenge.</span></li>
       <li><b>Assessment form</b><span>Goal, level, injury, diet, neend. Hinglish ya English, jaise chaho likho.</span></li>
       <li><b>Har Sunday check-in</b><span>Weight, energy aur feedback. Usi se agle hafte ka plan.</span></li></ol></div>
     ${admin ? `<div class="card"><p class="small mute" style="margin:0">Aap admin ho. Clients ki PT requests aur forms admin app me dikhte hain.</p></div>`
-      : req ? `<div class="card pt-sent"><p class="h" style="margin-top:0">✓ Request bhej di</p><p class="small mute" style="margin:0 0 10px">${accDate(req)} ko bheji. Abhinav PT on karenge to isi tab me form khul jayega.</p>${waBtn('pt')}</div>`
-      : `<div class="card"><label class="l" for="ptRq" style="margin-top:0">Kuch batana hai? <span class="mute">(zaroori nahi)</span></label>
+      : req ? `<div class="card pt-sent"><p class="h" style="margin-top:0">✓ PT ke liye apply kar diya</p><p class="small mute" style="margin:0 0 10px">${accDate(req)} ko bheji. Abhinav PT on karenge to isi tab me form khul jayega.</p>${waBtn('pt')}</div>`
+      : `<div class="card">${was ? '<p class="small" style="margin:0 0 4px;color:var(--yel)">Aapka PT abhi band hai. Dobara shuru karna ho to apply karo, purana form saath rahega.</p>' : ''}<label class="l" for="ptRq" style="margin-top:0">Kuch batana hai? <span class="mute">(zaroori nahi)</span></label>
         <textarea class="in" id="ptRq" rows="2" maxlength="300" placeholder="Jaise: weight kam karna hai, subah time milta hai"></textarea>
         <p class="small pt-err" id="ptRqErr" role="alert"></p>
-        <button class="btn wide" data-a="ptReq" type="button">PT ke liye request bhejo</button>${waBtn('pt', 'alt')}</div>`}`;
+        <button class="btn wide" data-a="ptReq" type="button">Apply for PT</button>${waBtn('pt', 'alt')}</div>`}`;
   view.onclick = async e => { const b = e.target.closest('[data-a=ptReq]'); if (!b) return;
     const note = ($('ptRq').value || '').trim(); b.disabled = true; b.textContent = 'Bhej rahe hain…';
-    try { await window.cloudPT.request(note, 'app'); PT = { ...(PT || { uid: USER.uid, checks: [] }), at: Date.now(), err: false, doc: { ...((PT && PT.doc) || {}), requestAt: Date.now(), requestNote: note } }; ptKeep(); toast('PT request bhej di ✓'); render(); }
-    catch (x) { b.disabled = false; b.textContent = 'PT ke liye request bhejo'; $('ptRqErr').textContent = 'Request nahi gayi. Internet check karke dobara try karo.'; } };
+    try { await window.cloudPT.request(note, 'app'); PT = { ...(PT || { uid: USER.uid, checks: [] }), at: Date.now(), err: false, doc: { ...((PT && PT.doc) || {}), requestAt: Date.now(), requestNote: note } }; ptKeep(); toast('PT ke liye apply ho gaya ✓'); render(); }
+    catch (x) { b.disabled = false; b.textContent = 'Apply for PT'; $('ptRqErr').textContent = 'Request nahi gayi. Internet check karke dobara try karo.'; } };
 }
 /* PT client: form first, then the check-in, this week and the form summary */
 function vPTHome() {
@@ -1027,11 +1035,12 @@ function vPTHome() {
       <div class="pt-week">${Array.from({ length: Math.max(tgt, done) }, (_, i) => `<span class="${i < done ? 'on' : ''}"></span>`).join('')}</div>
       <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
     <div class="card"><div class="row" style="align-items:center;margin-bottom:6px"><p class="h sp" style="margin:0">Mera form</p>${ro ? '' : '<button class="btn alt sm" data-a="go-form" type="button">Edit</button>'}</div>
-      <dl class="pt-dl"><div><dt>Goal</dt><dd>${esc(ptLab('goal', a.goal))}</dd></div><div><dt>Level</dt><dd>${esc(ptLab('level', a.level))}</dd></div>
+      <dl class="pt-dl"><div><dt>Goal</dt><dd>${esc((a.goals || [a.goal]).map(x => ptLab('goal', x)).join(', '))}</dd></div><div><dt>Level</dt><dd>${esc(ptLab('level', a.level))}</dd></div>
         <div><dt>Schedule</dt><dd>${a.daysPerWeek} din / hafta, ${a.sessionMin} min</dd></div><div><dt>Setup</dt><dd>${esc(ptLab('setup', a.setup))}</dd></div>
         <div><dt>Weight</dt><dd>${kg1(a.weightKg)} kg → ${kg1(a.targetKg)} kg</dd></div><div><dt>Height</dt><dd>${ptH(a.heightCm)}</dd></div>
         <div><dt>Injury</dt><dd>${a.injuries.includes('none') ? 'Koi nahi' : esc(a.injuries.map(x => ptLab('inj', x)).join(', '))}${a.injuryNote ? `<br><span class="mute">${esc(a.injuryNote)}</span>` : ''}</dd></div>
-        <div><dt>Health</dt><dd>${a.conditions.includes('none') ? 'Koi nahi' : esc(a.conditions.map(x => ptLab('cond', x)).join(', '))}${a.conditionNote ? `<br><span class="mute">${esc(a.conditionNote)}</span>` : ''}</dd></div></dl>
+        <div><dt>Health</dt><dd>${a.conditions.includes('none') ? 'Koi nahi' : esc(a.conditions.map(x => ptLab('cond', x)).join(', '))}${a.conditionNote ? `<br><span class="mute">${esc(a.conditionNote)}</span>` : ''}</dd></div>
+        ${a.smoke ? `<div><dt>Aadatein</dt><dd>Smoking: ${esc(ptLab('smoke', a.smoke))} · Alcohol: ${esc(ptLab('alcohol', a.alcohol))} · Tobacco: ${esc(ptLab('tobacco', a.tobacco))}${a.habitNote ? `<br><span class="mute">${esc(a.habitNote)}</span>` : ''}</dd></div>` : ''}</dl>
       <p class="small mute" style="margin:8px 0 0">Bheja: ${accDate(PT.doc.submittedAt)}${PT.doc.updatedAt > PT.doc.submittedAt + 6e4 ? ' · Badla: ' + accDate(PT.doc.updatedAt) : ''}</p></div>
     <div class="card"><p class="h" style="margin-top:0">Check-ins</p>${hist.length ? `<div class="pt-tl">${hist.map((c, i) => { const prev = hist[i + 1], dw = prev ? c.weightKg - prev.weightKg : null;
       return `<div class="pt-tl-i"><span class="pt-tl-d"><b>${ptDay(c.id)}</b><small>Week ${c.week || PT.checks.indexOf(c) + 1}</small></span><span class="sp"><b>${kg1(c.weightKg)} kg</b>${dw ? ` <span class="small ${dw < 0 ? 'down' : 'up'}">${dw > 0 ? '+' : ''}${kg1(dw)}</span>` : ''}
@@ -1040,7 +1049,7 @@ function vPTHome() {
 }
 /* chip rows: one choice (radio) or many (checkbox) */
 const chips = (k, opts, val, multi, cls = '') => `<div class="pt-chips ${cls}" role="${multi ? 'group' : 'radiogroup'}" data-k="${k}">${opts.map(o => { const v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o, sub2 = Array.isArray(o) && o[2];
-  const on = multi ? val.includes(v) : val === v; return `<button type="button" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${on}" data-v="${v}">${esc(t)}${sub2 ? `<small>${esc(sub2)}</small>` : ''}</button>`; }).join('')}</div>`;
+  const on = multi ? val.includes(v) : val === v; return `<button type="button" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${on}" data-v="${v}"${multi && on && val.length > 1 ? ` data-n="${val.indexOf(v) + 1}"` : ''}>${esc(t)}${sub2 ? `<small>${esc(sub2)}</small>` : ''}</button>`; }).join('')}</div>`;
 const fErr = (k) => `<p class="small pt-err" id="pe_${k}" role="alert">${esc((PTD.err || {})[k] || '')}</p>`;
 function vPTForm() {
   if (!PT) return ptLoading();
@@ -1050,15 +1059,15 @@ function vPTForm() {
     <form class="pt-form" id="ptF" novalidate>
     <fieldset class="card"><legend class="h">Aapke baare me</legend>
       <label class="l" for="ptN">Naam</label><input class="in" id="ptN" data-f="name" maxlength="40" autocomplete="name" value="${esc(v.name)}">${fErr('name')}
-      <div class="he-two"><div><label class="l" for="ptAge">Age (years)</label><input class="in" id="ptAge" data-f="age" type="number" inputmode="numeric" min="10" max="100" value="${esc(v.age)}"></div>
-        <div><label class="l" for="ptG">Gender</label><select class="in" id="ptG" data-f="gender"><option value="">Chuno</option>${GENDERS.map(g => `<option ${g === v.gender ? 'selected' : ''}>${g}</option>`).join('')}</select></div></div>${fErr('age')}${fErr('gender')}
+      <label class="l" for="ptAge">Age (years)</label><input class="in" id="ptAge" data-f="age" type="number" inputmode="numeric" min="10" max="100" value="${esc(v.age)}">${fErr('age')}
+      <p class="l">Gender</p>${genderPick('ptG', v.gender, 'data-f="gender"')}${fErr('gender')}
       <div class="row" style="align-items:flex-end;justify-content:space-between"><label class="l">Height</label>${chips('hUnit', [['cm', 'cm'], ['ft', 'feet']], v.hUnit, false, 'mini')}</div>
       ${v.hUnit === 'cm' ? `<input class="in" id="ptHc" data-f="heightCm" type="number" inputmode="decimal" min="100" max="230" placeholder="Jaise 170" aria-label="Height cm me" value="${esc(v.heightCm)}">`
         : `<div class="he-two"><input class="in" id="ptHf" data-f="ft" type="number" inputmode="numeric" min="3" max="7" placeholder="Feet (5)" aria-label="Feet" value="${esc(v.ft)}"><input class="in" id="ptHi" data-f="inch" type="number" inputmode="numeric" min="0" max="11" placeholder="Inch (7)" aria-label="Inch" value="${esc(v.inch)}"></div>`}${fErr('height')}
       <div class="he-two"><div><label class="l" for="ptW">Abhi ka weight (kg)</label><input class="in" id="ptW" data-f="weightKg" type="number" inputmode="decimal" min="25" max="250" step="0.1" value="${esc(v.weightKg)}"></div>
         <div><label class="l" for="ptT">Target weight (kg)</label><input class="in" id="ptT" data-f="targetKg" type="number" inputmode="decimal" min="25" max="250" step="0.1" value="${esc(v.targetKg)}"></div></div>${fErr('weightKg')}${fErr('targetKg')}</fieldset>
     <fieldset class="card"><legend class="h">Goal aur level</legend>
-      <p class="l">Main goal kya hai?</p>${chips('goal', PTO.goal, v.goal, false, 'col')}${fErr('goal')}
+      <p class="l">Goal kya hai? <span class="mute small">(ek se zyada chun sakte ho, sabse zaroori pehle)</span></p>${chips('goals', PTO.goal, v.goals, true, 'col goals')}${fErr('goals')}
       <p class="l">Training ka level</p>${chips('level', PTO.level, v.level, false, 'col')}${fErr('level')}</fieldset>
     <fieldset class="card"><legend class="h">Schedule aur setup</legend>
       <p class="l">Hafte me kitne din train kar sakte ho?</p>${chips('daysPerWeek', [1, 2, 3, 4, 5, 6, 7], v.daysPerWeek, false, 'num')}${fErr('daysPerWeek')}
@@ -1073,6 +1082,12 @@ function vPTForm() {
       <p class="l">Diet</p>${chips('diet', PTO.diet, v.diet)}${fErr('diet')}
       <label class="l" for="ptSl">Roz kitne ghante sote ho?</label><input class="in" id="ptSl" data-f="sleepHrs" type="number" inputmode="decimal" min="3" max="12" step="0.5" placeholder="Jaise 7" value="${esc(v.sleepHrs)}">${fErr('sleepHrs')}
       <p class="l">Kaam kaisa hai?</p>${chips('job', PTO.job, v.job, false, 'col')}${fErr('job')}</fieldset>
+    <fieldset class="card"><legend class="h">Aadatein</legend><p class="small mute" style="margin:0">Sach batao, ye sirf Abhinav dekhenge. Isse plan aur recovery sahi banti hai.</p>
+      <p class="l">Smoking / vape</p>${chips('smoke', PTO.smoke, v.smoke)}${fErr('smoke')}
+      <p class="l">Sharab / alcohol</p>${chips('alcohol', PTO.alcohol, v.alcohol, false, 'col')}${fErr('alcohol')}
+      <p class="l">Gutka / khaini / tobacco</p>${chips('tobacco', PTO.tobacco, v.tobacco)}${fErr('tobacco')}
+      <label class="l" for="ptHb">Detail likho <span class="mute small">(zaroori nahi)</span></label>
+      <textarea class="in" id="ptHb" data-f="habitNote" rows="3" maxlength="500" placeholder="Jaise: din me 5 cigarette, weekend pe 2-3 peg, din me 4 chai, chhodna chahta hoon…">${esc(v.habitNote)}</textarea></fieldset>
     <button class="btn wide pt-cta" data-a="ptSave" type="button">${edit ? 'Changes save karo' : 'Form bhejo'}</button></form>`;
   ptWire();
 }
@@ -1107,7 +1122,7 @@ function ptWire() {
     const g = c.parentElement, k = g.dataset.k, multi = g.getAttribute('role') === 'group', raw = c.dataset.v, val = raw === 'true' ? true : raw === 'false' ? false : /^\d+$/.test(raw) ? +raw : raw;
     if (multi) { let arr = v[k].includes(val) ? v[k].filter(x => x !== val) : [...v[k], val];
       if (val === 'none' && arr.includes('none')) arr = ['none']; else arr = arr.filter(x => x !== 'none'); v[k] = arr;
-      g.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-checked', arr.includes(b.dataset.v))); }
+      g.querySelectorAll('[data-v]').forEach(b => { b.setAttribute('aria-checked', arr.includes(b.dataset.v)); if (arr.length > 1 && arr.includes(b.dataset.v)) b.dataset.n = arr.indexOf(b.dataset.v) + 1; else delete b.dataset.n; }); }
     else { v[k] = val; g.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-checked', b === c)); }
     if (PTD.err[k]) { PTD.err[k] = ''; const p = $('pe_' + k); if (p) p.textContent = ''; }
     if (k === 'hUnit') { if (val === 'ft' && +v.heightCm) { [v.ft, v.inch] = ftIn(+v.heightCm); } if (val === 'cm' && +v.ft) v.heightCm = Math.round((+v.ft * 12 + (+v.inch || 0)) * 2.54); keepScroll(); }
@@ -1128,7 +1143,8 @@ function ptCheck() {
     const w = num(v.weightKg), t = num(v.targetKg);
     if (!(w >= 25 && w <= 250)) E.weightKg = 'Weight 25 se 250 kg ke beech likho.';
     if (!(t >= 25 && t <= 250)) E.targetKg = 'Target weight 25 se 250 kg ke beech likho.';
-    for (const [k, m] of [['goal', 'Goal chuno.'], ['level', 'Level chuno.'], ['daysPerWeek', 'Din chuno.'], ['sessionMin', 'Session ka time chuno.'], ['setup', 'Kahan train karoge, ye chuno.'], ['diet', 'Diet chuno.'], ['job', 'Kaam kaisa hai, ye chuno.']]) if (!v[k]) E[k] = m;
+    if (!v.goals.length) E.goals = 'Kam se kam ek goal chuno.';
+    for (const [k, m] of [['smoke', 'Smoking ke liye kuch chuno.'], ['alcohol', 'Alcohol ke liye kuch chuno.'], ['tobacco', 'Tobacco ke liye kuch chuno.'], ['level', 'Level chuno.'], ['daysPerWeek', 'Din chuno.'], ['sessionMin', 'Session ka time chuno.'], ['setup', 'Kahan train karoge, ye chuno.'], ['diet', 'Diet chuno.'], ['job', 'Kaam kaisa hai, ye chuno.']]) if (!v[k]) E[k] = m;
     if (!v.injuries.length) E.injuries = 'Koi injury nahi hai to "Koi nahi" chuno.'; else if (v.injuries.includes('other') && String(v.injuryNote).trim().length < 3) E.injuries = '"Kuch aur" chuna hai to note me likho kya injury hai.';
     if (!v.conditions.length) E.conditions = 'Koi condition nahi hai to "Koi nahi" chuno.'; else if (v.conditions.includes('other') && String(v.conditionNote).trim().length < 3) E.conditions = '"Kuch aur" chuna hai to note me likho kya condition hai.';
     const sl = num(v.sleepHrs); if (!(sl >= 3 && sl <= 12)) E.sleepHrs = 'Neend 3 se 12 ghante ke beech likho.';
@@ -1153,8 +1169,8 @@ async function ptSave(noNav) {
     if (PTD.kind === 'form') {
       const cm = v.hUnit === 'cm' ? ptNum(v.heightCm) : (ptNum(v.ft) * 12 + (+v.inch || 0)) * 2.54, first = !ptSubmitted();
       const a = { name: clip(v.name, 40).replace(/\s+/g, ' '), age: +v.age, gender: v.gender, hUnit: v.hUnit, heightCm: Math.round(cm * 10) / 10, weightKg: kg1(ptNum(v.weightKg)), targetKg: kg1(ptNum(v.targetKg)),
-        goal: v.goal, level: v.level, daysPerWeek: +v.daysPerWeek, sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 9), injuryNote: clip(v.injuryNote, 500),
-        conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job };
+        goals: v.goals.slice(0, 5), level: v.level, daysPerWeek: +v.daysPerWeek, sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 9), injuryNote: clip(v.injuryNote, 500),
+        conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job, smoke: v.smoke, alcohol: v.alcohol, tobacco: v.tobacco, habitNote: clip(v.habitNote, 500) };
       const r = await window.cloudPT.saveA(a, first);
       PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null;
       toast(r === 'queued' ? 'Phone me save hua, net aate hi Abhinav ko chala jayega' : first ? 'Form Abhinav ko chala gaya ✓' : 'Form save ho gaya ✓');

@@ -174,6 +174,16 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-chips.energy button small{font-size:10.5px;line-height:1.15}
 .pt-hint{background:#16210f;border:1px solid #2f4a1c;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4;margin:0 0 14px}
 .g-pt{color:var(--ok);max-width:34ch;margin:10px auto}
+
+/* gender: four buttons in one row */
+.gpick{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#0f1115;border:1px solid var(--line);border-radius:14px;padding:4px}
+.gpick button{border:0;background:none;border-radius:10px;min-height:42px;padding:4px 2px;font-size:14px;font-weight:700;color:var(--mute);line-height:1.15;transition:background .15s,color .15s}
+.gpick button[aria-checked=true]{background:var(--ok);color:#10140c}
+.gpick button:focus-visible{outline:2px solid var(--ok);outline-offset:1px}
+.a-gp{margin-bottom:10px}
+.pt-chips button{position:relative}
+.pt-chips.goals button[data-n]{padding-right:44px}
+.pt-chips.goals button[data-n]::after{content:attr(data-n);position:absolute;right:12px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:var(--ok);color:#10140c;font-size:13px;font-weight:800;display:grid;place-items:center}
 </style>
 </head>
 <body>
@@ -204,8 +214,9 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
       <div id="aProfile" hidden>
         <div class="fld"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
           <input id="aName" type="text" autocomplete="name" maxlength="40" placeholder="Aapka naam" aria-label="Naam"></div>
-        <div class="a-two"><div class="fld"><input id="aAge" type="number" inputmode="numeric" min="10" max="100" step="1" placeholder="Age (years)" aria-label="Age"></div>
-          <div class="fld"><select id="aGender" aria-label="Gender"><option value="">Gender</option><option>Male</option><option>Female</option><option>Other</option><option>Batana nahi</option></select></div></div>
+        <div class="fld"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+          <input id="aAge" type="number" inputmode="numeric" min="10" max="100" step="1" placeholder="Age (years)" aria-label="Age"></div>
+        <div class="gpick a-gp" role="radiogroup" aria-label="Gender" data-gfor="aGender"><button type="button" role="radio" aria-checked="false" data-gv="Male">Male</button><button type="button" role="radio" aria-checked="false" data-gv="Female">Female</button><button type="button" role="radio" aria-checked="false" data-gv="Other">Other</button><button type="button" role="radio" aria-checked="false" data-gv="Batana nahi">Batana nahi</button></div><input type="hidden" id="aGender" value="">
         <div class="fld"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>
           <input id="aPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="Mobile number" aria-label="Mobile number"></div>
       </div>
@@ -649,9 +660,9 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .tr-banner{background:#3a1519;border:1px solid #a33a44;color:#ffd6d9;border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;margin:6px 0 12px}
 </style>
 
-<script src="imgs.js?v=70"></script>
-<script src="howto.js?v=70"></script>
-<script src="app.js?v=70"></script>
-<script type="module" src="cloud.js?v=70"></script>
+<script src="imgs.js?v=71"></script>
+<script src="howto.js?v=71"></script>
+<script src="app.js?v=71"></script>
+<script type="module" src="cloud.js?v=71"></script>
 </body>
 </html>

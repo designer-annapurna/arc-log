@@ -1,5 +1,5 @@
 rules_version = '2';
-// Arc Log: Firestore rules (v70). Copy of what is published in Firebase console → Firestore → Rules.
+// Arc Log: Firestore rules (v71). Copy of what is published in Firebase console → Firestore → Rules.
 // Client access: access/{uid} decides who may use the app. Only the admin can change it.
 //   status 'active' + (unlimited OR expiresAt in the future)  → read and write own data
 //   status 'active' + expiresAt passed                        → read only (history dikhti hai, naya logging band)
@@ -76,9 +76,10 @@ service cloud.firestore {
       let a = d.a;
       return changed().hasOnly(['a', 'submittedAt', 'updatedAt']) && d.updatedAt == request.time
         && (!changed().hasAny(['submittedAt']) || d.submittedAt == request.time)
-        && a is map && a.keys().hasOnly(['name', 'age', 'gender', 'hUnit', 'heightCm', 'weightKg', 'targetKg', 'goal', 'level', 'daysPerWeek', 'sessionMin', 'setup',
-             'injuries', 'injuryNote', 'conditions', 'conditionNote', 'diet', 'sleepHrs', 'job'])
-        && str(a, 'name', 40) && str(a, 'gender', 20) && str(a, 'injuryNote', 500) && str(a, 'conditionNote', 500)
+        && a is map && a.keys().hasOnly(['name', 'age', 'gender', 'hUnit', 'heightCm', 'weightKg', 'targetKg', 'goal', 'goals', 'level', 'daysPerWeek', 'sessionMin', 'setup',
+             'injuries', 'injuryNote', 'conditions', 'conditionNote', 'diet', 'sleepHrs', 'job', 'smoke', 'alcohol', 'tobacco', 'habitNote'])
+        && str(a, 'name', 40) && str(a, 'gender', 20) && str(a, 'injuryNote', 500) && str(a, 'conditionNote', 500) && str(a, 'habitNote', 500)
+        && (!('goals' in a) || (a.goals is list && a.goals.size() <= 5))
         && a.weightKg is number && a.weightKg >= 20 && a.weightKg <= 300 && a.targetKg is number && a.heightCm is number
         && a.daysPerWeek is int && a.daysPerWeek >= 1 && a.daysPerWeek <= 7
         && a.injuries is list && a.injuries.size() <= 10 && a.conditions is list && a.conditions.size() <= 10

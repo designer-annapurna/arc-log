@@ -115,7 +115,7 @@ async function load(user) {
 const WA_DEFAULT = '916375996245';   /* Abhinav's WhatsApp; the admin page can change it (config/app) */
 let accUnsub = null, readOk = false, WA = WA_DEFAULT;
 const isAdminUser = u => (u.email || '').toLowerCase() === ADMIN && u.emailVerified !== false;
-const accFrom = d => ({ status: d.status || 'pending', pt: !!d.isPTClient, unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', phoneAt: +d.phoneAt || 0, age: d.age || null, gender: d.gender || '', wa: WA });
+const accFrom = d => ({ status: d.status || 'pending', pt: !!d.isPTClient, ptAt: d.ptAt && d.ptAt.toMillis ? d.ptAt.toMillis() : +d.ptAt || 0, unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', phoneAt: +d.phoneAt || 0, age: d.age || null, gender: d.gender || '', wa: WA });
 async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app')); WA = (c.exists() && String(c.data().wa || '').replace(/\D/g, '')) || WA_DEFAULT; } catch (e) { } }
 function afterAccess(user) {
   const m = App.accMode(), canRead = m === 'full' || m === 'ro';
@@ -364,7 +364,7 @@ $('authForm').onsubmit = async e => {
   if (mode === 'signup' && pw.length < 6) { err.textContent = 'Password kam se kam 6 akshar ka rakho.'; $('aPw').focus(); return; }
   if (mode === 'signup' && pw.length > 128) { err.textContent = 'Password 128 akshar se chhota rakho.'; $('aPw').focus(); return; }
   if (mode === 'signup') { const pe = App.profileErr($('aName').value, $('aAge').value, $('aGender').value, $('aPhone').value);
-    if (pe) { err.textContent = pe; (/naam/i.test(pe) ? $('aName') : /age/i.test(pe) ? $('aAge') : /gender/i.test(pe) ? $('aGender') : $('aPhone')).focus(); return; }
+    if (pe) { err.textContent = pe; window.focusField(/naam/i.test(pe) ? $('aName') : /age/i.test(pe) ? $('aAge') : /gender/i.test(pe) ? $('aGender') : $('aPhone')); return; }
     try { localStorage.setItem('arclog_pending_profile', JSON.stringify({ email, name: $('aName').value, age: $('aAge').value, gender: $('aGender').value, phone: App.normPhone($('aPhone').value), at: Date.now() })); } catch (x) { } }
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Ruko…';
   try {
