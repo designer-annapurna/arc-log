@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v76**.
+   The current version is **v77**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -305,6 +305,18 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Scroll jump:** `history.scrollRestoration = 'manual'`, so the browser no longer shows the top first and then jumps down.
 - **Drag to reorder:** the ⠿ handle must be held ~0.23 s (it lights up, `.grip.arming`); moving more than 10 px before that cancels it, so a scroll does not start a drag.
 - Tests: `t66` (tab memory, scroll, drag), `t67` (English everywhere, switch). Older tests run in Hinglish: `t50.route` adds `arclog_lang='hi'` unless `ARC_LANG=en`; tests with their own route add it with `add_init_script`.
+
+### v77: admin name fixed, new profile page, PT home look, note remove check, reps up to 1500, dips
+- **Admin name:** the name in "Aapke liye naam" is always saved at approval (`admin_notes/{uid}.name`), even if it is the client's own name, so a later change of the client's profile name no longer changes it. On load, `freezeNames()` saves the current name for approved clients who had none. The client's own name still shows under it ("Client ne likha") when different.
+- **Profile page (gate):** drawn avatar that shows the initials as the name is typed (no emoji, which looked blurry on Android), fields with icons like the login form, age and mobile side by side, one card. Gate icons are SVG too (`GIC`).
+- **PT:** Apply card buttons have a gap (`.pt-acts`). PT home: "Mera form" = weight / height / schedule tiles, goal and setup tags, health rows with a green / yellow dot (`ptFormCard`); "Check-ins" = weight line + one row per Sunday with date tile, weight change (green when it moves toward the target), energy bars, feedback, pain (`ptCiCard`).
+- **Assessment answers are English** in both languages (`PTO` labels, pain Yes/No, gender "Prefer not to say" shown for the stored value "Batana nahi"). Questions still follow the language.
+- **Notes:** removing a note asks "Ye note hatana hai?" first; No closes the swipe. The strip is now opaque while swiping (the red no longer shows through), slides out, then the gap folds shut.
+- **Reps:** limit 1 to 1500. Ticking a set with more than 100 reps asks first (`toggleSet(i, si, sure)`).
+- **History:** "+ Workout jodo" moved into a ⋮ menu next to "Is mahine ke workouts" (`histMenu`).
+- **Progress picker:** the muscle chips row no longer gets squashed by a long list. Graph title translated in English.
+- **Library:** "Chest Dip" → "Chest Parallel Bar Dip", "Weighted Dip" → "Chest Parallel Bar Dip (Weighted)" (same ids, `imgName` keeps the photo and steps). New: "Shoulder Parallel Bar Dip" and "Shoulder Parallel Bar Dip (Weighted)" (no photo yet; steps in both how-to files). Weighted ones carry `k:'wr'`; admin `autoType` respects `k`. "Dumbbell Shoulder Press" photo removed from `PHOTOS` (it was the seated one).
+- Tests: `t68` (user app), `t69` (admin name); `t64`, `t65`, `t67` updated.
 
 ## 9. Ideas for later (from the PT discussion)
 

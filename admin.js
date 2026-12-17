@@ -32,14 +32,14 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=76', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=77', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
 const EQUIP = [...new Set(LIB.map(e => e.equip))].sort();
 const TYPES = [['wr', 'Weight × Reps (kg aur reps)'], ['r', 'Sirf Reps (bodyweight)'], ['sec', 'Time (seconds)'], ['min', 'Time (minutes)'], ['d', 'Distance (meter)'], ['wd', 'Weight × Distance (kg aur meter)']];
 const TLAB = Object.fromEntries(TYPES.map(([k, t]) => [k, t.split(' (')[0]]));
-function autoType(e) { const n = e.name.toLowerCase();
+function autoType(e) { if (e.k) return e.k; const n = e.name.toLowerCase();
   if (n.includes('(seconds)')) return 'sec'; if (n.includes('(minutes)')) return 'min';
   if (n.includes('(meters)')) return e.equip === 'Bodyweight' || e.equip === 'Other' && !/walk|sled/.test(n) ? 'd' : 'wd';
   if (e.equip === 'Bodyweight' && !n.startsWith('weighted')) return 'r'; return 'wr'; }
@@ -117,6 +117,7 @@ async function loadCl() {
     WA = (c && c.exists() && String(c.data().wa || '')) || WA_DEFAULT;
     NOTES = new Map(n ? n.docs.map(d => [d.id, d.data()]) : []);
   } catch (x) { CL = []; clErr = x && x.code === 'permission-denied' ? 'Clients padhne ki permission nahi mili. Firebase console me naye rules publish karo.' : 'Clients load nahi hue. Internet check karke ↻ dabao.'; }
+  freezeNames();
   const p = CL.filter(c => c.status === 'pending').length, b = $('pendN'); if (b) { b.hidden = !p; b.textContent = p; }
 }
 /* the plan as a strip: how much of it is used up, and what to say about it */
@@ -382,10 +383,16 @@ async function setAcc(c, patch, action, extra = {}) {
 const planPatch = (days, from, start) => days === 'unl' ? { status: 'active', unlimited: true, expiresAt: null, plan: 'Unlimited', planFrom: Timestamp.fromMillis(start || now()) }
   : { status: 'active', unlimited: false, expiresAt: Timestamp.fromMillis(from + days * DAY), plan: Math.round((from + days * DAY - (start || from)) / DAY) + ' din', planFrom: Timestamp.fromMillis(start || from) };
 const planLine = c => c.unlimited ? 'Unlimited' : c.plan ? `${esc(c.plan)}${c.exp ? ', ' + dt(c.exp) + ' tak' : ''}` : c.exp ? dt(c.exp) + ' tak' : 'Koi plan nahi';
+/* clients approved before v77 had no saved name, so their name followed their own profile: keep the name they have now */
+async function freezeNames() {
+  for (const c of CL) { if (c.status === 'pending' || c.status === 'deleted' || !c.approvedAt || !c.name || adminName(c)) continue;
+    try { await setDoc(doc(db, 'admin_notes', c.id), { name: String(c.name).slice(0, 40), at: serverTimestamp(), by: USER.email }, { merge: true }); NOTES.set(c.id, { ...(NOTES.get(c.id) || {}), name: String(c.name).slice(0, 40) }); } catch (e) { } }
+}
 async function saveAdminName(c, name) {
   name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (name === adminName(c)) return false;
-  if (!name || name === c.name && !adminName(c)) { if (!adminName(c)) return false; const n = NOTES.get(c.id) || {};
+  /* the name saved here stays fixed for the admin, even when the client later changes their own profile name */
+  if (!name) { if (!adminName(c)) return false; const n = NOTES.get(c.id) || {};
     if (n.aiChatUrl || n.aiInitAt || n.aiWeekAt) await setDoc(doc(db, 'admin_notes', c.id), { name: '', at: serverTimestamp(), by: USER.email }, { merge: true }); else await deleteDoc(doc(db, 'admin_notes', c.id)); }
   else await setDoc(doc(db, 'admin_notes', c.id), { name, at: serverTimestamp(), by: USER.email }, { merge: true });
   await addDoc(collection(db, 'access_log'), { uid: c.id, email: c.email || '', name: c.name || '', action: 'name', to: name || null, by: USER.email, at: serverTimestamp() });

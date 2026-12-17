@@ -348,7 +348,7 @@
     "{} kaise karein":"How to do {}",
     "Nahi mila. Upar naam likhkar \"Nayi exercise\" banao.":"Not found. Type the name above and create a \"New exercise\".",
     "Sab":"All",
-    "Exercise chuno":"Choose exercises",
+    "Exercise chuno":"Choose exercise",
     "+ Nayi exercise banao":"+ Create a new exercise",
     "Jodo":"Add",
     "Exercise jodne me dikkat aayi, dobara try karo":"Something went wrong adding the exercise, try again",
@@ -649,7 +649,16 @@
     "Sabse lambi (km)":"Longest (km)",
     "Password (6+ akshar)":"Password (6+ characters)",
     "Agla check-in: Sunday, {}":"Next check-in: Sunday, {}",
-    "+ {}":"+ {}"};
+    "+ {}":"+ {}",
+    "Har baar ka sabse bhaari weight ({})":"Heaviest weight each time ({})",
+    "Har baar ka best ({})":"Best each time ({})",
+    "Workout jodo":"Add workout",
+    "Jo workout app ke bina kiya, use date aur time ke saath likho":"Log a workout you did without the app, with its date and time",
+    "Apni profile poori karo":"Complete your profile",
+    "Ye bharte hi app khul jayegi.":"The app opens as soon as you fill this in.",
+    "Save karke aage badho":"Save and continue",
+    "Ye details sirf Abhinav ko dikhengi.":"Only Abhinav sees these details.",
+    "Week {}":"Week {}"};
 
   const norm = s => s.replace(/\s+/g, ' ').trim();
   const esc = s => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
