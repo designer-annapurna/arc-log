@@ -573,7 +573,7 @@ function planCard() {
     ${!ACC.admin && !ACC.unlimited ? waBtn('renew', 'alt') : ''}</div>`;
 }
 /* while the plan is over, buttons that change data open the "plan khatam" sheet instead */
-const RO_BLOCK = new Set(['again', 'hedit', 'del', 'delH', 'addRun', 'delRun', 'pfEdit', 'killAll', 'reset', 'shareList', 'trash', 'startR', 'start', 'newR', 'new']);
+const RO_BLOCK = new Set(['again', 'hedit', 'del', 'delH', 'addRun', 'delRun', 'pfEdit', 'killAll', 'reset', 'shareList', 'trash', 'startR', 'start', 'newR', 'new', 'dup', 'newW']);
 $('view').addEventListener('click', e => { if (!RO()) return; const b = e.target.closest('[data-a],[data-res],[data-rest]'); if (!b) return;
   if (b.dataset.res || b.dataset.rest || RO_BLOCK.has(b.dataset.a)) { e.stopPropagation(); e.preventDefault(); planOverSheet(); } }, true);
 /* how a set is logged: wr = kg × reps, r = reps only, t = time, wd = kg + meters, d = meters */
@@ -763,10 +763,10 @@ function guard() { try { const st = history.state || ROOT; if (!st.g && !st.m &&
    so every tap on the Workout page leaves one fresh guard entry in place.
    A sheet that opened by itself (shared-workout link, after login) got its entry without a tap too:
    the first tap inside it makes that entry again, so the phone's back button closes the sheet instead of the app. */
-addEventListener('pointerdown', () => { try { const st = history.state || ROOT;
+addEventListener('click', () => { try { const st = history.state || ROOT;
   const um = histModals().filter(x => x.dataset.unsafe);
   if (um.length && st.m) { um.forEach(x => delete x.dataset.unsafe); history.replaceState({ ...st, m: st.m - 1 }, ''); history.pushState(st, ''); return; }
-  if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });
+  if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });   /* on click (not pointerdown): only then does the browser count it as a tap */
 /* scroll place per page: back returns to where you were, a tab opens where you left it, a new inner page starts at the top */
 const SCROLL = {};
 const pageKey = () => tab + '|' + (sub || '');
@@ -1432,6 +1432,13 @@ async function openShared2() {
       normGroups(r.items);
       S.routines.unshift(r); save(); close(); tab = 'workout'; sub = null; render(); toast(`"${r.name}" aapke workouts me jud gaya ✓`); });
   m.classList.add('shared');
+  /* opened from a link, so there was no tap yet and Chrome skips its history entry: the phone's back button would close the app.
+     A CloseWatcher catches that first back press instead (Android Chrome 120+): the sheet closes and the Workout page shows. */
+  if ('CloseWatcher' in window) try {
+    const cw = new CloseWatcher();
+    cw.onclose = () => { if (m.isConnected) { m.remove(); clearTimeout(modalBackT); } tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (x) { } render(); guard(); };
+    const mo = new MutationObserver(() => { if (!m.isConnected) { mo.disconnect(); try { cw.destroy(); } catch (x) { } } }); mo.observe(document.body, { childList: true });
+  } catch (x) { }
 }
 addEventListener('hashchange', () => { const h = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1];
   if (!h) return; try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
@@ -1442,19 +1449,31 @@ let SIV = [];
 function vRoutineView() {
   const r = S.routines.find(x => x.id === viewing); if (!r) return go('workout');
   const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
-  view.innerHTML = `<div class="rv-head"><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>${ssBadge(new Set(r.items.filter(x => x.g).map(x => x.g)).size)}
+  view.innerHTML = `<div class="rv-head"><button class="rv-dup" data-a="dup" type="button" aria-label="Is workout ki copy banao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>${ssBadge(new Set(r.items.filter(x => x.g).map(x => x.g)).size)}
       <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Date created: ${madeOn(r)}` : ''}</p>
       <div class="rv-actions rv-dock"><button class="icon-btn danger" data-a="delV" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="btn wide" data-a="start" type="button">▶ Shuru karo</button></div></div>
-    ${r.items.length ? `<ol class="rv-list">${(SIV = ssInfo(normGroups(r.items))) && r.items.map((it, k) => { const e = exById(it.ex), p = lastSets(it.ex);
-      return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span>${p ? `<br><span class="small mute">Pichhli baar: ${p.map(x => fmtSet(e, x)).join(', ')}</span>` : ''}</span><b class="rv-sets">${it.sets}<small> sets</small></b></li>`; }).join('')}</ol>`
+    ${r.items.length ? `<ol class="rv-list">${(SIV = ssInfo(normGroups(r.items))) && r.items.map((it, k) => { const e = exById(it.ex);
+      return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span>${noteStrip(it)}</span><b class="rv-sets">${it.sets}<small> sets</small></b></li>`; }).join('')}</ol>`
       : '<div class="empty-r">Is workout me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'start') startWorkout(r);
     if (b.dataset.a === 'edit') { editing = r.id; go('workout', 'routine'); }
     if (b.dataset.a === 'share') shareRoutine(r);
+    if (b.dataset.a === 'dup') return dupRoutine(r);
     if (b.dataset.a === 'delV') ask(`"${r.name || 'Ye workout'}" workout delete karna hai?`, () => { trashPut('routine', r); S.routines = S.routines.filter(x => x !== r); viewing = null; keepSel(); save(); go('workout'); trashToast(); }, true); };
 }
 
+/* copy of a saved workout, right below it; the editor opens on the copy so it can be renamed or changed */
+function dupRoutine(r) {
+  if (RO()) return planOverSheet();
+  const base = String(r.name || 'Workout').replace(/\s*\(copy( \d+)?\)$/i, '');
+  let n = 1, name = `${base} (copy)`; while (S.routines.some(x => x.name === name)) name = `${base} (copy ${++n})`;
+  if (name.length > 40) name = base.slice(0, 40 - (name.length - base.length)).trimEnd() + name.slice(base.length);
+  const c = JSON.parse(JSON.stringify(r)); c.id = uid(); c.created = Date.now(); c.name = name; delete c.share;
+  S.routines.splice(S.routines.indexOf(r) + 1, 0, c); save();
+  viewing = c.id; editing = c.id; keepSel(); try { history.replaceState({ ...(history.state || ROOT), s: 'rview' }, ''); } catch (e) { }
+  go('workout', 'routine'); toast(`"${name}" ban gaya. Naam ya exercises badal lo.`);
+}
 /* ---------- routine editor ---------- */
 let editing = null;
 /* remember which saved workout is open, so a page refresh lands on the same page */
@@ -1472,10 +1491,10 @@ function vRoutineEdit() {
     ${r.items.length > 1 ? '<p class="small mute" style="margin:-4px 0 8px">⛓ Superset dabakar 2 exercise ko bina rest ke ek ke baad ek karo.</p>' : ''}
     <div id="exList">${r.items.map((it, i) => `<div class="swipe srow ri-wrap${SI[i] && !SI[i].last ? ' ss-join' : ''}" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card ri swipe-card${ssCls(SI[i])}">
       <button class="grip" type="button" aria-label="${esc(exById(it.ex).name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
-      ${thumb(exById(it.ex), 'sm')}<b class="sp">${esc(exById(it.ex).name)}</b>
+      ${thumb(exById(it.ex), 'sm')}<b class="sp">${esc(exById(it.ex).name)}</b>${noteIcon(it, i)}
       
       <div class="ss-line ri-bot">${r.items.length > 1 || it.g ? ssChip(SI[i], i) : '<span></span>'}<div class="setsL small mute"><span>Sets</span><button class="stp" data-a="setsDn" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set kam karo" ${+it.sets <= 1 ? 'disabled' : ''}>−</button><input class="setsIn" type="number" inputmode="numeric" min="1" max="12" step="1" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"><button class="stp" data-a="setsUp" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set badhao" ${+it.sets >= 12 ? 'disabled' : ''}>+</button></div></div>
-      ${noteBox(it, i) || `<button class="linkb ri-note" data-a="note" data-i="${i}" type="button">📝 Note jodo</button>`}
+      ${noteStrip(it, i)}
       </div></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
     <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Workout delete</button>${editSnap.isNew ? '<button class="btn sp" data-a="done" type="button">Save</button>' : `<button class="btn sp upd ${editDirty() ? '' : 'off'}" data-a="done" type="button">Update</button>`}</div>
     <div class="fab-space" aria-hidden="true"></div>${ADD_FAB('add')}`;
@@ -1489,7 +1508,7 @@ function vRoutineEdit() {
     if (v == null || v < 1 || v > 12 || !Number.isInteger(v)) toast('Sets 1 se 12 ke beech rakho'); it.sets = Math.max(1, Math.min(12, Math.round(v || it.sets || 3))); t.value = it.sets; t.classList.remove('bad'); save(); const bx = t.parentNode; bx.querySelector('[data-a=setsDn]').disabled = it.sets <= 1; bx.querySelector('[data-a=setsUp]').disabled = it.sets >= 12; };
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises({ kind: 'routine', id: r.id });
-    if (a === 'note') { NOTE_OPEN.add(r.items[i]); render(); const t = view.querySelector(`[data-note="${i}"]`); if (t) t.focus(); return; }
+    if (a === 'note') return r.items[i] && noteSheet(r.items[i], () => { save(); render(); });
     if (a === 'setsUp' || a === 'setsDn') { const it = r.items[i]; if (!it) return; const v = Math.max(1, Math.min(12, (Math.round(+it.sets) || 3) + (a === 'setsUp' ? 1 : -1)));
       it.sets = v; save(); const box = b.parentNode, inp = box.querySelector('.setsIn'); inp.value = v; inp.classList.remove('bad');
       box.querySelector('[data-a=setsDn]').disabled = v <= 1; box.querySelector('[data-a=setsUp]').disabled = v >= 12; return; }
@@ -1761,7 +1780,7 @@ function wkBind(A, extraClick) {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, si = +b.dataset.s;
     if (a === 'ss') return ssMenu(A.items, i, () => { save(); render(); });
     if (a === 'more') return exMenu(i);
-    if (a === 'note') { NOTE_OPEN.add(A.items[i]); render(); const t = view.querySelector(`[data-note="${i}"]`); if (t) t.focus(); return; }
+    if (a === 'note') return A.items[i] && noteSheet(A.items[i], () => { save(); render(); });
     if (a === 'addSet') { const ss = A.items[i].sets; if (ss.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); ss.push({ w: null, r: null, done: false }); save(); return render(); }
     if (a === 'rmSet') { A.items[i].sets.splice(si, 1); if (!A.items[i].sets.length) A.items.splice(i, 1); normGroups(A.items); save(); return render(); }
     if (a === 'rmEx') return ask(`${exById(A.items[i].ex).name} hatana hai?`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); }, true);
@@ -1833,27 +1852,47 @@ function updBtn() {
 }
 ['input', 'change'].forEach(ev => document.addEventListener(ev, () => setTimeout(updBtn, 0)));
 document.addEventListener('click', () => setTimeout(updBtn, 0));
-/* a note per exercise (seat height, grip, how it felt); the box opens with "+ Note" or when there is text */
-const NOTE_OPEN = new WeakSet();
-const noteBox = (it, i) => it.note || NOTE_OPEN.has(it) ? `<textarea class="in ex-note" data-note="${i}" rows="2" maxlength="300" placeholder="Note likho: jaise seat 4 number, grip wide, kandhe me khinchav" aria-label="${esc(exById(it.ex).name)}: note">${esc(it.note || '')}</textarea>` : '';
-const noteBtn = (it, i) => it.note || NOTE_OPEN.has(it) ? '' : `<button class="btn alt sm" data-a="note" data-i="${i}" type="button">📝 Note</button>`;
+/* a note per exercise (seat height, grip, how it felt): a note icon on the exercise opens a sheet to write it;
+   a saved note shows as a yellow strip under the name (tap it to change). Read-only strips on the description pages. */
+const NOTE_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+const noteIcon = (it, i) => `<button class="kebab note-ic ${it.note ? 'on' : ''}" data-a="note" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ${it.note ? 'note badlo' : 'note likho'}">${NOTE_IC}</button>`;
+const noteStrip = (it, i) => it.note ? (i == null ? `<p class="note-strip">${NOTE_IC}<span>${esc(it.note)}</span></p>`
+  : `<button class="note-strip" data-a="note" data-i="${i}" type="button" aria-label="Note badlo: ${esc(it.note)}">${NOTE_IC}<span>${esc(it.note)}</span></button>`) : '';
+const NOTE_TAGS = ['Seat / machine setting', 'Grip', 'Tempo', 'Form cue', 'Dard / khinchav'];
+function noteSheet(it, done) {
+  const name = exById(it.ex).name;
+  const { m, close } = modal(`<p class="h" style="margin:0">Note</p><p class="small mute" style="margin:2px 0 10px">${esc(name)}</p>
+    <div class="note-tags">${NOTE_TAGS.map(t => `<button type="button" class="chip-b" data-tag="${t}">+ ${t}</button>`).join('')}</div>
+    <textarea class="in note-in" id="noteIn" rows="4" maxlength="300" placeholder="Jaise: seat 4 number, grip shoulder se thoda wide, 3 sec neeche">${esc(it.note || '')}</textarea>
+    <p class="small mute note-cnt" id="noteCnt">${(it.note || '').length}/300</p>
+    <button class="btn wide" data-a="ok" type="button">Note save karo</button>
+    ${it.note ? '<button class="btn alt wide" data-a="rm" type="button" style="margin-top:8px">Note hatao</button>' : ''}`,
+    (e, close) => { const tg = e.target.closest('[data-tag]'), a = e.target.closest('[data-a]'), ta = m.querySelector('#noteIn');
+      if (tg) { const v = ta.value.trimEnd(); ta.value = (v ? v + (/[.,;:]$/.test(v) ? ' ' : ', ') : '') + tg.dataset.tag + ': '; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); m.querySelector('#noteCnt').textContent = ta.value.length + '/300'; return; }
+      if (!a) return;
+      const v = a.dataset.a === 'rm' ? '' : ta.value.replace(/\s+$/, '').replace(/[,:]\s*$/, '').trim().slice(0, 300);
+      if (v) it.note = v; else delete it.note;
+      close(); done(); toast(v ? 'Note save ho gaya ✓' : 'Note hata diya'); });
+  const ta = m.querySelector('#noteIn'); ta.oninput = () => { m.querySelector('#noteCnt').textContent = ta.value.length + '/300'; };
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 250);
+}
 function exCard(it, i) {
-  const ex = exById(it.ex), prev = lastSets(it.ex, CUR && CUR._before || Infinity), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
+  const ex = exById(it.ex), showPrev = CURMODE === 'active', prev = showPrev ? lastSets(it.ex, CUR && CUR._before || Infinity) : null, T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
   const inf = SIA[i];
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
-    <button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
-    ${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
-    <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'}"><div class="set-h">${[['set', 'Set'], ['prev', 'Pichhla'], ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
+    ${noteIcon(it, i)}<button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
+    ${noteStrip(it, i)}${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
+    <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'} ${showPrev ? '' : 'noprev'}"><div class="set-h">${[['set', 'Set'], ...(showPrev ? [['prev', 'Pichhla']] : []), ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
-      <div class="n">${j + 1}</div><div class="pv">${p ? fmtSet(ex, p) : '–'}</div>
+      <div class="n">${j + 1}</div>${showPrev ? `<div class="pv">${p ? fmtSet(ex, p) : '–'}</div>` : ''}
       ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.25" min="0.5" max="500" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
       <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}"></div>
       <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div></div>`; }).join('')}
-    </div>${noteBox(it, i)}<div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button>${noteBtn(it, i)}<span class="ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</span></div></div></div>`;
+    </div><div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button><span class="ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</span></div></div></div>`;
 }
 function toggleSet(i, si) {
-  const it = CUR.items[i], s = it.sets[si], p = prevAt(lastSets(it.ex, CUR._before || Infinity), it.sets.length, si);
+  const it = CUR.items[i], s = it.sets[si], p = CURMODE === 'active' ? prevAt(lastSets(it.ex, CUR._before || Infinity), it.sets.length, si) : null;
   const T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
   const mark = f => { const el = view.querySelector(`input[data-f="${f}"][data-i="${i}"][data-s="${si}"]`); if (el) { el.classList.add('bad'); el.focus(); } };
   if (!s.done) { if (s.w == null && p && hasW) s.w = p.w; if (s.r == null && p) s.r = p.r; if (!hasW) s.w = null;
@@ -1995,7 +2034,7 @@ function vDetail() {
     <div class="det-list">${(SID = ssInfo(w.items)) && w.items.map((it, k) => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
       const key = s => T.k === 'wr' || T.k === 'wd' ? (s.w || 0) * 1000 + (s.r || 0) : (s.r || 0), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b>${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
-        ${it.note ? `<p class="det-note">📝 ${esc(it.note)}</p>` : ''}<div class="det-sets">${it.sets.map((s, j) => `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n">${j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${s === best && done.length > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`).join('')}</div></div>`; }).join('')}</div>
+        ${noteStrip(it)}<div class="det-sets">${it.sets.map((s, j) => `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n">${j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${s === best && done.length > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`).join('')}</div></div>`; }).join('')}</div>
     ${RO() ? '<p class="small mute ro-note">🔒 Plan khatam: ye workout sirf dekh sakte ho.</p>' : `<div class="rv-actions rv-dock"><button class="btn wide" data-a="again" type="button">↻ Dobara karo</button><button class="btn alt" data-a="hedit" type="button">Edit</button><button class="icon-btn danger" data-a="del" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'back') history.back();
