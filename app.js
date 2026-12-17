@@ -301,7 +301,11 @@ Shoulders|Shoulder Parallel Bar Dip (Weighted)|Bodyweight
 Chest|Decline Bench Press (Smith Machine)|Smith Machine
 Legs|Sit-to-Stand (Bench)|Bodyweight
 Cardio|Treadmill Walk (minutes)|Machine
-Back|Shoulder Blade Squeeze|Bodyweight`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Back|Shoulder Blade Squeeze|Bodyweight
+Cardio|Slow Walk (minutes)|Bodyweight
+Legs|Quad Stretch (seconds)|Bodyweight
+Legs|Hamstring Stretch (seconds)|Bodyweight
+Legs|Calf Stretch (seconds)|Bodyweight`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);

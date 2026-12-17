@@ -43,7 +43,7 @@ write a short clear name: the app adds it as a new exercise for that client (no 
 How sets are logged in the app:
 - Weight exercises: kg × reps. Put the target reps in the note: ~8-10 reps
 - Bodyweight exercises: reps only.
-- Exercises ending in "(minutes)" or holds like Plank: time. Put the time in the note: ~20 min easy, ~45 sec hold
+- Exercises ending in "(minutes)" or "(seconds)" (holds and stretches like Plank, Quad Stretch): time. Put the time in the note: ~20 min easy, ~30 sec each leg
 
 ## 4. Example
 
@@ -160,7 +160,7 @@ Wide-grip Lat Pulldown
 Wide-grip Pull-up
 Yates Row (Underhand)
 
-## Legs (71)
+## Legs (74)
 Back Squat (Barbell)
 Band Lateral Walk
 Barbell Glute Bridge
@@ -176,6 +176,7 @@ Cable Glute Kickback
 Cable Hip Abduction
 Cable Pull-through
 Calf Press (Leg Press)
+Calf Stretch (seconds)
 Curtsy Lunge
 Donkey Calf Raise
 Dumbbell Squat
@@ -187,6 +188,7 @@ Glute Ham Raise
 Glute Kickback (Machine)
 Goblet Squat
 Hack Squat
+Hamstring Stretch (seconds)
 Hip Abduction (Machine)
 Hip Adduction (Machine)
 Hip Thrust
@@ -204,6 +206,7 @@ Overhead Squat
 Pause Squat
 Pendulum Squat
 Pistol Squat
+Quad Stretch (seconds)
 Reverse Hack Squat
 Reverse Lunge
 Romanian Deadlift
@@ -394,7 +397,7 @@ Thruster
 Turkish Get-up
 Wall Ball
 
-## Cardio (15)
+## Cardio (16)
 Assault Bike (minutes)
 Elliptical (minutes)
 High Knees (seconds)
@@ -403,6 +406,7 @@ Jump Rope (minutes)
 Jumping Jacks
 Rowing Machine (minutes)
 Ski Erg (minutes)
+Slow Walk (minutes)
 Spin Bike (minutes)
 Sprint (meters)
 Stair Climber (minutes)

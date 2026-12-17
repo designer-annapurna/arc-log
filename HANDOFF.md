@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v88**.
+   The current version is **v89**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -399,6 +399,11 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - Images made in Gemini in his Chrome (same chat, two reference images: shoulder-parallel-bar-dip and bench-dip), saved as `img/sit-to-stand-bench.webp`, `img/treadmill-walk-minutes.webp`, `img/shoulder-blade-squeeze.webp` and listed in `imgs.js`.
 - How-to steps in both languages: Sit-to-Stand at the top of `legs()`, Shoulder Blade Squeeze at the top of `back()`, Treadmill Walk in the name table (Cardio uses the name table) in `howto.js` / `howto_en.js`.
 - `ai-guide.txt` exercise list regenerated (329 exercises).
+
+### v89: slow walk and three leg stretches
+- **Slow Walk (minutes)** (Cardio, Bodyweight, minutes), **Quad Stretch (seconds)**, **Hamstring Stretch (seconds)**, **Calf Stretch (seconds)** (Legs, Bodyweight, seconds). Added at the end of `EXTRA` (y272–y275). Gemini images (same chat as v88), how-to steps in both languages (stretches at the top of `legs()`, Slow Walk in the name table).
+- **Shoulder Blade Squeeze** image replaced with the one the owner sent (back view with arrows).
+- `ai-guide.txt`: list regenerated (333 exercises); the time rule now mentions "(seconds)" stretches.
 
 ## 9. Ideas for later (from the PT discussion)
 
