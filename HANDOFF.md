@@ -1,0 +1,317 @@
+# Arc Log: handoff notes for the next Claude
+
+Read this file fully before you change anything. It is everything the previous Claude session knew about this project.
+
+## 1. Who you are working with
+
+- **Owner:** Abhinav Vyas. He is a fitness creator (Instagram @the_abhinav_arc, YouTube @The_Abhinav_Arc) and a personal trainer.
+- **Language for replies:** reply to him in **Roman Hinglish** (Hindi in English letters). Do this even when he writes in Devanagari.
+- **Language for the app:** the app UI is Hinglish. Body-part names stay in English (Chest, Back, Biceps…).
+- **How he works:** he tests on his Android phone and reports bugs in short Hinglish messages, usually several points at once.
+  - Do every point he lists.
+  - Reply with a short summary per point, plus screenshots of what changed.
+- **His standing rule for app pages:** check the basics while designing each page, without waiting for him to point them out:
+  - back-button behaviour;
+  - a save/discard warning when leaving with unsaved changes;
+  - input checks: no 0 kg, no empty names, number limits;
+  - nothing hidden behind the bottom bar or docks;
+  - toasts not covering buttons.
+- **Images:**
+  - All exercise images so far were made by his **Antigravity** app (Google's agent app on his Windows PC). They are saved in `C:\Users\adv12\Documents\arc-log-img\<slug>.png`.
+  - Ask Antigravity for new images only when he asks for it. He once said explicitly not to.
+  - Every image must be an original illustration. Never copy another app (he once asked to clone Hevy; the answer was to build his own app instead).
+- **Copying:** never copy another app's design, text or images.
+
+## 2. What the app is
+
+- **What:** Arc Log, a Hinglish workout and running tracker. It is a PWA, installable on Android and iPhone.
+- **Live site:** https://designer-annapurna.github.io/arc-log/
+- **Admin app:** https://designer-annapurna.github.io/arc-admin/ (v64: its own repo `designer-annapurna/arc-admin`, GitHub Pages from `main` root, its own PWA scope `/arc-admin/`, icon and Install button). The old links `/arc-log/admin.html` and `/arc-log/admin/` only redirect there.
+- **Repository:** GitHub `designer-annapurna/arc-log`, public. It is served by GitHub Pages from branch `main`, repository root. It has no build step.
+- **Backend:** Firebase project `arc-log-3f700` (Auth plus Cloud Firestore), on the free Spark plan. The Firebase console belongs to his Google account **adv12rocks@gmail.com**.
+- **Admin:** the only admin is adv12rocks@gmail.com.
+- **Code:** vanilla JavaScript with no framework. The Firebase JS SDK 13.5.1 is loaded from gstatic.
+
+### Files
+| File | What it holds |
+|---|---|
+| `index.html` | All CSS, the app shell, the auth screen, script tags with `?v=N` |
+| `app.js` | The whole UI: state `S`, the exercise library, routing and history, every page (`vStart`, `vRoutineView`, `vRoutineEdit`, `vActive`, `vHistory`, `vDetail`, `vHEdit`, `vProgress`, `vRun`, `vMore`, `vShareList`, `vTrash`, `vTrashItem`), picker, modals, toasts |
+| `cloud.js` | ES module: Firebase Auth (email/password + Google), Firestore sync, sharing links, catalog loading. It talks to app.js through `window.App` |
+| `imgs.js` | `PHOTOS` set (slugs that have a webp in `img/`), `SAME` alias map (an exercise reuses another's image), `exPhoto()` and thumbnails |
+| `howto.js` | Hinglish "kaise karna hai" steps for every exercise (`exSteps`). Covers Chest, Back, Legs, Shoulders, and the `ARMS` map (Biceps, Triceps, Forearms) |
+| `howto_en.js` | The same steps in English (`exStepsEn`), used when the language is English |
+| `i18n.js` | English / Hinglish switch: Hinglish→English dictionary `D`, on-screen translator, `L()` / `T()` helpers (see v76) |
+| `admin.js` | Admin app code. The page itself lives in the **arc-admin** repo (`index.html` with `<base href="/arc-log/">`, `admin.webmanifest`, `admin-icon-192/512.png`, its own `sw.js`, README). The page sets `window.ADMIN_SW = '/arc-admin/sw.js'` and loads `admin.js?v=N` and `imgs.js?v=N` from `/arc-log/`; `admin.js` fetches `app.js?v=N` for the library. In arc-log, `admin.html` and `admin/index.html` are redirects. | **Clients** tab (default): approve / extend / revoke client access, stored in `access`, log in `access_log`, WhatsApp number in `config/app`. **Exercises** tab: rename, add or hide exercises, stored in `catalog`, with a log in `catalog_log` |
+| `firestore.rules` | Copy of the published Firestore rules (the console is the real source; keep both the same) |
+| `sw.js` | Service worker: network-first, keeps the shell cached for offline |
+| `img/*.webp` | 258 exercise images, 320px wide, webp quality 80 |
+| `dev/` | Test harness: a mock Firebase and Playwright scripts (see section 6) |
+
+## 3. Data model
+
+Firestore (rules are below):
+- `users/{uid}`: the "meta" document. It holds `v`, `settings` (for example the rest timer), `routines` (saved workouts / plans), `custom` (the user's own exercises), `active` (the running workout), `trash` (deleted routines and workouts, kept 30 days), `profile` (`{name, age, gender}`) and `updated`.
+- `users/{uid}/workouts/{id}`: one document per finished workout, `{id, name, start, end, items:[{ex, g?, sets:[{w, r, done}]}]}`.
+- `users/{uid}/runs/{id}`: one document per run.
+- `shares/{id}`: a shared workout plan, read by link. It holds `{...plan, by, created, adds}`.
+- `catalog/{id}`: admin overrides for the exercise library.
+- `catalog_log/{id}`: the admin action log.
+- `access/{uid}`: client access (v61). `{status: pending|active|revoked|rejected, unlimited, expiresAt (Timestamp), plan, name, email, age, gender, phone, requestedAt, approvedAt, updatedAt, by}`. The user creates only their own `pending` record on first login and may later update only `name/age/gender/phone` (v62); everything else is admin-only. The admin cannot read `users/{uid}`, so this is where the admin page gets client details.
+- `access_log/{id}`: admin log of approve / extend / unlimited / revoke / reject / renew / resume.
+- `config/app`: `{wa}` = Abhinav's WhatsApp number (digits with country code), shown to clients as a WhatsApp button.
+
+In `app.js`, the state `S` mirrors this. `normalize()` cleans anything loaded. `save()` writes to localStorage and calls `cloudSave()`, which pushes after 800 ms and only sends what changed.
+
+Other details:
+- **Exercise ids:** the built-in library is `LIB` (it ends at the comment `/* end of library */`; admin.js reads up to that point).
+- **Supersets:** exercises with the same `g` value sit next to each other.
+- **Set types:** weight × reps, time, or distance. `ex.k` overrides the type. Limits are in `LIM`.
+
+Firestore rules: the full text is in `firestore.rules` in the repository (v61). Summary:
+- `users/{uid}/**`: read only if `access/{uid}.status == 'active'` (even after expiry → history read-only); create/update only while the plan runs (`unlimited` or `expiresAt > request.time`, server time); delete always (account delete). The admin always passes.
+- `access/{uid}`: own record readable; user may create only a `pending` record with fixed keys; admin writes everything. `access_log`: admin only. `config`: read signed-in, write admin.
+- `shares/{id}`: `get` by anyone, create only with a running plan, `adds` +1 by any signed-in user.
+- `catalog`: read all, write admin. `catalog_log`: admin.
+- Each access check is one `get()`; a batched write may do at most 20, so `cloud.js` sends writes in batches of 20.
+If you change rules, give him the full rules text to paste in the console under Firestore → Rules → Publish. You cannot reach the console yourself unless he lets you drive his browser.
+
+## 4. Routing and the back button (be careful here)
+
+Android's back button must never close the app by surprise.
+- **History state:** each history entry has a state of the form `{t: tab, s: sub-page, d: depth, m: number of open sheets, g: guard}`, with root `ROOT = {t:'workout', s:null, d:0}`.
+- **`go(t, s)`:** pushes or replaces entries. `histBack(n)` goes back n entries and tells the popstate handler (`ignorePop`) to ignore that move.
+- **Sheets and modals:** each modal opened with `modal(html, onClick, noHist)` gets its own history entry. `state.m` equals the number of open sheets, so back closes them one by one (fixed in v60).
+- **Leave warnings:** these are `noHist` sheets with class `.nohist`. Pressing back while one is showing only hides it, then calls `history.go(1)` to stay on the editor.
+- **Chrome quirk:** Chrome skips history entries that were created without a user gesture. Never `pushState` inside the popstate handler.
+- **Unsaved changes:**
+  - For a saved workout being edited, `editSnap` plus `askLeave` warn before leaving.
+  - For a history workout being edited (`vHEdit`, sub `e:<id>`), `hDraft` plus `askLeaveH` do the same.
+  - Tab clicks and the profile button also ask first.
+- **Exercise picker:** `pickExercises(ctx|fn)` keeps its selection in sessionStorage `arc_pick`. That way the selection survives Android killing the tab or a cloud reload; `pickResume` restores it.
+
+The running workout and the history editor share the same card code: `wkCardsHtml(A)`, `wkBind(A, hooks)` and `openSetsBlock(A, verb)`. Finishing or saving is blocked while any set is unticked; those sets get a red outline. The rest timer runs only in the running workout (`CURMODE === 'active'`).
+
+## 5. How to deploy (the method used so far)
+
+There is no git push from the sandbox. Files were uploaded through GitHub's web upload page in his Chrome, using the "Claude in Chrome" extension:
+1. Bump the version **everywhere**:
+   - `?v=N` in `index.html` (6 scripts: imgs, howto, howto_en, i18n, app, cloud);
+   - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
+   - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
+
+   The current version is **v76**.
+2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
+3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
+4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
+5. Upload at most 15 images per commit.
+6. Type a short commit message and click Commit.
+7. Wait about 40 s for Pages to rebuild. Then verify on the live site with `fetch(file, {cache:'no-store'})` to check that the new code is there.
+
+He can also upload files himself on that same GitHub page if you send them to him.
+
+Adding images:
+1. Stage the PNGs from his PC: `C:\Users\adv12\Documents\arc-log-img`.
+2. Convert each to 320px webp (quality 80) named `img/<slug>.webp`.
+3. Add the slug to `PHOTOS` in imgs.js.
+4. The slug is the exercise name in lowercase with non-alphanumerics turned into `-`. Use `imgName` if the exercise was renamed.
+
+Image style used for every image: a realistic 3D anatomical illustration of an athletic man.
+- Smooth light-grey matte body, with the worked muscles highlighted in bright red-orange.
+- Black shorts.
+- Equipment in dark grey or black, with no brands or logos.
+- Pure white background, whole body centered.
+- No text, square 1:1.
+
+## 6. Testing
+
+`dev/` has `fb-app.js`, `fb-auth.js` and `fb-fs.js`, an in-memory mock of the Firebase SDK, and Playwright scripts.
+
+How the scripts work:
+- Each script routes `gstatic.com/firebasejs/*` to the mocks and serves the repository files from disk as `http://app.test/`.
+- It signs up through the real auth screen (fields `#aEmail #aPw #aName #aAge #aGender`, button `#aGo`), clicks through the app and prints state such as `history.state`, open `.modal` count, and `App.getS()`.
+- `App.lib()` exposes the exercise library for checks.
+
+Set `ROOT` in a script to the repository folder. Run the relevant old scripts after big changes to catch regressions. Main scripts:
+
+| Script | What it covers |
+|---|---|
+| `t41` | Picker |
+| `t42` | Picker after reload |
+| `t44` | Leave warnings, search, month picker |
+| `t45` | History edit and trash |
+| `t47` | History edit like the running workout |
+| `t48` | More page, profile, toast, delete in history edit |
+| `t49` | Nested sheets and back, sets stepper, detail buttons |
+| `t50` | Client access: pending gate, live approve, 7-day strip, plan khatam (read-only), revoke; admin Clients tab |
+| `t52` | Mobile number (signup, Google waiting screen, profile sync to `access`), admin app at `admin/` (redirect, manifest, phone in rows/sheet, Call/WhatsApp, search by number) |
+
+Mock notes (v61): `fb-fs.js` auto-approves a new `pending` access record as Unlimited so the old scripts keep working; set `localStorage.mockNoAuto = '1'` to test the gate. `onSnapshot`, `Timestamp` and `__fire(path)` (push a change to listeners) are mocked. `localStorage.mockGoogle` sets the email of the mock Google login (use the admin email for the admin page). After signup, wait about 1.6 s (the access check adds a server round trip).
+
+## 7. Features done so far (short)
+
+- Login with email/password and Google.
+- Signup asks for name, age (years) and gender. A profile button sits in the header, with a profile page and Logout.
+- Account delete is the last item on the profile page.
+- Workouts:
+  - Plans ("Mere workouts") with search, swipe-left delete and drag to reorder.
+  - Supersets.
+  - Sets stepper (− / +) in the plan editor.
+  - Share by link, and a share list page.
+- Running workout:
+  - Ticks, rest timer, set types.
+  - Swipe-left on a set to delete it.
+  - ⋮ menu (superset edit, reorder).
+  - PR line next to + Set, previous sets aligned to the end.
+  - Exercise info sheet with steps.
+- History:
+  - Calendar plus month/year picker, start time on cards.
+  - Detail page with edit and delete.
+  - The history editor works exactly like the running workout.
+- Trash: 30 days, separate sections for saved workouts and history, restore, swipe to delete for good.
+- Progress: weekly streak and a graph of each exercise's top weight.
+- More page: rest timer, share workouts, deleted items, "Mujhe follow karo" (YouTube, Instagram, Facebook links + "Made by Abhinav Vyas"), and an install guide for Android and iPhone (last).
+- Exercise library:
+  - Chest, Back, Legs, Shoulders, Biceps, Triceps, Forearms.
+  - Every built-in exercise has an image and Hinglish steps.
+  - Forgiving search with synonyms, word boundaries and fuzzy matching.
+
+## 8. Personal-training client access (built in v61)
+
+Decisions Abhinav took:
+1. **Approval:** open signup, then admin approves (no invite list).
+2. **Days count** from the approval moment (`expiresAt = now + days`). Extend adds on top of the current end date.
+3. **After expiry:** history and progress stay readable; new logging is off. Data is never deleted.
+4. **Existing users:** not answered yet. As built, they get a `pending` record the next time they open the app and must be approved from the Clients tab. Ask him if he wants something else (for example auto 30 days for old users).
+
+How it works:
+- `cloud.js`: after login, `accessCheck()` reads `access/{uid}` from the server (creates the pending record if missing, with the sign-up name/age/gender), then `onSnapshot` keeps it live, so approve/revoke shows at once. Data is loaded (`load()`) only when the mode allows reading. The admin email (verified) skips all of this.
+- `app.js`: `ACC`, `accMode()` → `full` | `ro` | `pending` | `revoked` | `rejected` | `wait` | `offline`. Cached per user in `arclog_acc_<uid>` so offline start works till the last known expiry. `showApp()` shows the `#gate` screen when locked. `ro`: Workout tab shows `vPlanOver`, detail page has no edit/delete dock, More page hides rest timer / share / trash, profile hides edit/restore/reset, `save()` and `cloudSave` do nothing, and `RO_BLOCK` catches any leftover buttons. `planBar()` shows on the Workout page in the last 7 days (red in the last 3). "Mera plan" card on the profile page. A 1-minute timer flips the screen the moment a plan ends.
+- Admin Clients tab: Pending / Active (fewest days first, red under 7) / Khatam / Band / Log, search, plan chips 30/90/180/365/Unlimited or custom 1–3650 days, Extend, Unlimited, Revoke (confirm), Reject (confirm), resume a revoked plan, WhatsApp number setting. Admin sheets now close on the phone's back button.
+- Free-plan limit stays: Firebase cannot block sign-in itself, so a pending client can log in but only sees the gate screen.
+- If Abhinav logs in to the app with email/password (unverified email) he is treated like a client: approve his own record as Unlimited from the Clients tab.
+
+### v62: mobile number + admin app
+- Signup asks for a mobile number (`#aPhone`), required. `normPhone()` in app.js stores `+91XXXXXXXXXX` (10-digit Indian numbers starting 6–9, also `0…`/`91…`), or `+` with 8–15 digits for other countries. Shown as `+91 98765 43210`.
+- Profile (`S.profile.phone`), profile sheet field `#pfP`, shown on the profile page. Users with no number are asked once per session (Baad me allowed; the admin account is not asked).
+- `profSync()` copies name/age/gender/phone to `access/{uid}` through `window.cloudProfile()` whenever they differ.
+- Google sign-ups have no number: the waiting screen shows a number field (`#gPh`) that saves straight to `access/{uid}`; after approval it fills the profile.
+- Admin Clients rows show the number (or "Number nahi diya"); the client sheet has Call (`tel:`) and WhatsApp buttons; search matches numbers.
+- When a sheet opens, any toast already on screen moves to the top.
+- Deploy note (v61/v62): the `file_upload` tool rejected sandbox paths, so files were rebuilt inside the GitHub upload page from the repo's current files plus line patches, checked by SHA-256, and attached with a `DataTransfer` on the file input. Rules were set in the console's CodeMirror 6 editor via `document.querySelector('.cm-content').cmView.view.dispatch(...)`, then Publish.
+
+### v63: admin adds / edits client numbers
+- Client sheet in the admin app: ✎ next to the number, or "+ Number daalo" when there is none. Writes `access/{uid}.phone`, `phoneAt` (ms) and `phoneBy`, and logs `phone` (with the old number) in `access_log`.
+- The admin cannot write `users/{uid}`, so the client app takes the number over: `phoneAdopt()` copies `ACC.phone` into the profile when `ACC.phoneAt` is newer than `profile.phoneAt` (or the profile has none). `profSync()` never pushes an older number over a newer admin one. A later edit by the client sets a newer `phoneAt` and wins. Rules allow the client to write `phoneAt` too.
+- Test: `t53`.
+
+### v64: admin app in its own repo (fixed: admin opened inside the user app)
+The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`, so Android opened the admin inside the installed user app. The admin page now lives in the repo `arc-admin` (`/arc-admin/`, outside that scope) with its own manifest (`id`/`start_url`/`scope` = `/arc-admin/`), icons and service worker (`arcadmin-v1` cache). The user app's More page links there with `target="_blank"`. Changing the user app's own scope was rejected because it can break already-installed user apps. Tests serve both sites: `/arc-log/…` → this repo, `/arc-admin/…` → `ADMIN_ROOT` (default `../arc-admin`). Note: Pages caches files for ~10 min, so a browser that loaded `admin.js?v=N` before a deploy can keep the old copy for a while.
+
+### v65: one phone at a time + admin login kept apart
+- **One phone per client account:** on login a phone writes a random id to `access/{uid}.session = {id, at, dev}` and keeps it in localStorage `arclog_sid_<uid>`. `claimSession()` (in `accessCheck`) and the `onSnapshot` watcher log a phone out (`kickOut()`) when the server id is not its own: it first pushes waiting changes (waits up to 4 s for `pending`), clears its id and signs out; the login screen then says why (`sessionStorage arc_kicked`). A normal Logout also clears the id. The admin account is exempt. Rules let the owner write only `session` (`sessionOk`) besides the profile fields. The admin client sheet shows "📱 Login: Android · Chrome · time".
+- Limits: this is enforced by the app plus the server-side record; Firestore rules do not tie every read/write to the session id (that would risk losing offline edits), so a modified client could ignore it.
+- **Admin login separate from the user app:** both sites share the origin `designer-annapurna.github.io`, so Firebase Auth shared one saved login. `admin.js` now uses `initializeApp(config, 'arc-admin')`, which gives the admin its own saved login. The admin had to log in once more after v65.
+- Mock: `fb-app.js` keeps the app name; `fb-auth.js` keeps one saved login per app name (`mockCur`, `mockCur:arc-admin`) and returns the same user object like the real SDK. Test: `t55`.
+
+### v66: one-phone rule made sturdier (bug: after approval both phones stayed logged in until refresh)
+- The live `onSnapshot` watcher is no longer the only guard. `sessionCheck()` reads `access/{uid}` straight from the server and runs `claimSession()`: every 90 s while the app is open, when the app comes back to the screen, when the phone comes online, when the access status changes (for example approval), and whenever either side has no session id. A failed session write is retried by the next check.
+- The watcher re-attaches itself 5 s after an error, and user checks compare `uid` instead of the user object.
+- Logout (normal or kicked) now closes any open sheet. Before, a "profile banao" sheet could stay on top of the login screen and block the Login button.
+- A phone with no saved profile now takes name/age/gender/phone from `access/{uid}` (saved at sign-up) instead of asking again.
+- Test `t56` uses two browser contexts as two phones (pending → second login → approve → re-login → a phone that gets no live event is still logged out when it comes back to the screen).
+
+### v67: login loading screen, fresh start after login, Logout in More
+- `showLoading(text)` (in the `#gate` place, class `.g-load`) shows a spinner from the moment Firebase reports the login (`App.setUser`) until the app or the gate screen appears ("Login ho raha hai…", then "Aapka data aa raha hai…"); after 12 s it adds an internet hint and a Logout link.
+- Bug fixed: the history state of the page open at logout (for example More → Profile) stayed, so a refresh after the next login opened that page. `loggedOut()` and a fresh `setS()` now reset history to `ROOT` and the tab to Workout. After logout the login form always switches to Login mode (it stayed on Sign up).
+- More page order: Rest timer, Share, **Account (email + Logout)**, Admin app (admin only), Follow, **Delete kiye hue**, Install guide (last). In plan-khatam mode the trash card stays hidden.
+- Test: `t57`.
+
+### v68: deleted accounts, admin delete, refresh
+- **Client deletes own account:** before the login is removed, the app sets `access/{uid}` to `status: 'deleted', deletedAt, deletedBy: 'self'` (rules allow exactly that for the owner). Name, age, gender, phone and plan fields stay. Workout data is deleted as before.
+- **Admin deletes a client:** only from the client sheet when the client is in Khatam or Band ("🗑 User delete karo", with a confirm). The admin app deletes `users/{uid}` and its `workouts` / `runs` (rules now let the admin read and delete them), then sets `status: 'deleted', deletedBy: 'admin'` and logs `delete`. The client's Firebase login cannot be removed on the free plan; if they log in, the app shows the "Account hata diya gaya" screen (`accMode` = `deleted`).
+- **Deleted tab** in the admin Clients list (chips wrap onto two lines): details, plan line, approval / sign-up dates, who deleted and when. "Hamesha ke liye hatao" deletes the `access` record itself (confirm, logs `purge`). If that person signs up again they come in as a new Pending request.
+- **↻ Refresh** button in the admin header reloads clients, log and exercises; the lists also reload quietly when the admin app comes back to the screen. The email in the header is hidden on narrow screens.
+- Test: `t58`.
+
+### v69: fresh start after delete, admin client page, admin redesign
+- **Bug fixed:** when the admin deleted a client (their login stays) and later removed the record, the phone still had `arclog_v1_<uid>`; with no data on the server the app loaded that old copy (old name, profile, workouts). Now `accessCheck()` calls `freshStart(uid)` (drops the phone copy and `S` via `App.dropData`) whenever the server has no `access` record or its status is `deleted`. `arclog_pending_profile` now carries `at` and is ignored after 1 day, and it is removed once the pending record is created.
+- **Waiting screen asks for details** (`needDetails()` / `detailsForm()` in app.js) when the pending record lacks name, age, gender or phone (new start, Google sign-up). Saved through `cloudProfile()`. After approval the profile comes from `access/{uid}`, so the client is not asked again.
+- **Admin's own name for a client:** `admin_notes/{uid} = {name, at, by}` (rules: admin only, so the client cannot read it). The admin types it on the Plan tab while approving, or with ✎ on the client page. Lists and the page show it big; the client's own name is shown small ("Client ne likha: …"). Purge deletes the note too. Log action `name`.
+- **Client page instead of a sheet:** `openClient(id)` pushes `{pg:'c', id, sec}`; `routeFromState()` handles back (sheets first, then page → list) and reloads. Tabs: **Plan** (approve / give / extend / unlimited / resume, then reject / access band / delete user), **Details** (all fields, number and name edit, login phone, this client's log), **Workouts** (read-only: totals, last 30 days, last workout, run km, each workout opens to show exercises and sets; read on demand into `WCACHE`, cleared by ↻). Deleted clients get **Details** and **Record** (purge).
+- `planFrom` is stored with each plan; the "plan runway" bar (list rows and the page) shows how much of the plan has passed. Extending keeps `planFrom` and the plan label becomes the total days.
+- **New admin look** (arc-admin/index.html holds all admin CSS): Anton for screen titles, client names and numbers; amber = admin / pending, green = active, red = khatam, sky = unlimited. Bottom nav (Clients · Exercises · Record) with the pending count; icon buttons in the header (↻, Install, Logout with a confirm); an alert strip when plans end within 7 days; filter pills with counts; search; WhatsApp number setting at the bottom of the list. On the client page the nav is hidden and toasts show at the top.
+- Deploy note: the workspace was reset once; it was rebuilt from `arc-log-handoff.zip` plus the last `arc-vNN.zip`. Big patches were sent to the GitHub upload page as gzip+base64 in three localStorage chunks, unpacked with `DecompressionStream`, applied and SHA-checked before upload. raw.githubusercontent.com can serve a stale copy for a few minutes after a commit; check with the contents API instead. The Chrome extension was not allowed to open github.io this time, so the live site was checked only through the successful Pages builds.
+- Tests: `t59` (new), old admin tests adapted to the page (`L(ad)` goes back to the list).
+
+### v70: PT onboarding and Sunday check-in
+- **Who gets PT:** approval stays for everyone as before. PT is opt-in and only for clients the admin turns on: `access/{uid}.isPTClient` (+ `ptAt`, `ptBy`; admin only, rules stop the client from setting it). The admin turns it on with the "PT client bhi banao" box while approving, or later with the switch on the client page's **PT** tab. `accFrom()` passes it to the app as `ACC.pt`.
+- **Data:** `pt/{uid} = { a: assessment, submittedAt, updatedAt, requestAt, requestNote, source: app|link }` and `pt/{uid}/checkins/{Sunday YYYY-MM-DD} = { week, at, updatedAt, weightKg, energy 1-5, pain, painNote, feedback easy|right|hard|confusing, feedbackNote, nextDays 0-7, nextNote }`. Read: the client and the admin only. Client writes: the request fields any time while pending/active; the form and check-ins only with PT on and a running plan. The assessment keys: name, age, gender, hUnit, heightCm, weightKg, targetKg, goal (fatloss|muscle|stamina|marathon|general), level, daysPerWeek, sessionMin, setup (gym|home_none|home_db|run_only), injuries[], injuryNote, conditions[], conditionNote, diet (veg|egg|nonveg), sleepHrs, job (desk|active). Self-delete and admin delete remove `pt/{uid}` and its check-ins; purge removes `pt/{uid}` too.
+- **User app:** a 5th bottom tab **PT** between History and Progress (`vPT()` in app.js, the "PT" block). Not PT → "Opt for PT" page (how it works, request with an optional note, WhatsApp). PT on → assessment form first (`sub='form'`, chip choices, cm/feet, checks with messages under each field), then "Mera PT" (this week's check-in card, workout days this week vs target, form summary with Edit, check-in list). The **Sunday check-in** (`sub='ci'`) is due from Sunday until filled, for weeks whose Sunday came after the form; a strip on the Workout page asks for it (or for the form) with "Baad me" for the day. Unsaved form/check-in → the same save / chhod do / bharte raho warning on tabs, profile button and the phone back button (`ptDirty()`, `askLeavePT()`). A phone copy sits in `arclog_pt_<uid>`.
+- **Link `?mode=pt`:** the app strips it, keeps `sessionStorage.arc_go_pt`, shows a PT note on the login screen, sends a PT request (source `link`) as soon as the account exists (even while pending), says so on the waiting screen, and opens the PT tab once the app is ready. Share: `https://designer-annapurna.github.io/arc-log/?mode=pt`.
+- **Admin:** PT filter pill and a green "PT requests" strip on the list, badges (PT / PT · form baaki / PT request), the PT tab on the client page: switch, request info, **AI coach** card (Copy Initial AI prompt, Copy Weekly AI update, both open a preview sheet; the copy time and the client's AI chat link are kept in `admin_notes/{uid}` as `aiInitAt`, `aiWeekAt`, `aiChatUrl`), last-7-day numbers, the check-in timeline (each week with that week's workouts vs target and run km, pain in red), and the form with injuries and health shown in a red "Dhyan rakho" box. Clearing the admin's own name keeps the note doc when it has the AI link. Log actions `pt_on`, `pt_off`; approve logs `pt: true`.
+- **Prompts** (`initPrompt`, `weekPrompt` in admin.js): English instructions, the AI writes plans in simple Hinglish with English exercise names, keeps the profile and medical limits for the whole chat; the weekly one has last 7 days vs the 7 before (days vs planned, sets, volume, sessions with sets, PRs, runs with pace) and the latest check-in with weight change vs previous, start and target.
+- Mock `serverTimestamp()` now returns `Date.now()`. Tests: `t60` (user PT), `t61` (admin PT).
+
+### v71: PT tab for everyone, many goals, habits, gender buttons
+- The PT tab was already shown to every client; the opt-in page now says **Apply for PT**. `access.ptAt` (the last PT on/off time) is passed to the app as `ACC.ptAt`: a request older than that counts as done, so after the admin turns PT off the client can apply again (with a note that the old form stays), and the admin list does not show the old request as new (`hasReq()`).
+- Assessment: `goals` is now a list (one or more, in the order picked; the chips show 1, 2, 3). Old forms with a single `goal` still read fine (`goalsOf()` in admin.js). New **Aadatein** section: `smoke` none|some|daily, `alcohol` none|some|weekly|often, `tobacco` none|some|daily (all required) and `habitNote` (optional, 500 chars). Admin shows them in the form, in the red "Dhyan rakho" box when daily / weekly / often, and in the initial AI prompt ("Goals (client's priority order)", "Habits").
+- Gender is now four buttons in one row (`genderPick(id, value)` in app.js: a hidden input with the old id keeps `.value` working) on sign-up, the waiting-screen details form, the profile sheet and the PT form. Tests click `[data-gfor=ID] [data-gv="Male"]` instead of `select_option`.
+- Rules: the form may hold `goals` (list, max 5), `smoke`, `alcohol`, `tobacco`, `habitNote`. Test: `t62`.
+
+### v72: the admin's email is a normal client in the user app
+- Before, `adv12rocks@gmail.com` in the user app skipped everything (`admin: true`, always Unlimited, no session, no profile copy, no PT). Now it goes the same way as every client: pending record, details on the waiting screen, approval in the admin app (it appears in the admin list like anyone), plan days, one phone at a time, profile in `access/{uid}`, PT apply / form / check-in, self-delete note.
+- The only difference left: `ACC.adminLink` (from `adminLink()` in cloud.js) shows the "Admin app" card on the More page. `setAccess()` forces `admin: false`, and an old saved copy with `admin: true` is ignored at start.
+- The rules still let the admin email read and write everything (needed by the admin app), so in the user app the screens, not the rules, keep this account to its plan. Test: `t63`.
+
+### v73: profile first, exercise notes, fixed add button, Update button, History "+ Workout jodo", scroll, back button
+- **Profile required:** `profNeed()` (plan running or ended, `needDetails()` true and the phone's profile incomplete) makes `LOCKED()` true, so the gate shows "Pehle apni profile poori karo" with the details form (naam, age, gender buttons, mobile). Saving it writes `access/{uid}` and `S.profile`, then the app opens. The old "Baad me" profile popup after login is gone.
+- **Exercise notes:** every exercise in a running workout, History edit and the saved-workout editor can have a note (`it.note`, 300 chars; v74 changed how it is written, see below). Notes go into the finished workout, show on the History detail page, carry over from a saved workout and "Dobara karo", show in the admin workout list and go into the weekly AI update.
+- **"+ Exercise jodo"** is a fixed button at the bottom (`ADD_FAB()`, `.add-fab`) in a running workout, the saved-workout editor and History edit (above the dock there). It moves up when the rest timer shows (`body.resting`) and hides while the phone keyboard is up (`body.typing`: a field has focus and the visual viewport got 150px+ shorter). Toasts sit above it.
+- **Update button:** History edit and editing an existing saved workout show "Update" instead of "Save". Grey (`.upd.off`) while nothing changed: tapping it just leaves edit mode. Green after any change: tapping saves and leaves. `updBtn()` runs after every input / change / click. New items still say "Save karo" / "Save".
+- **History → "+ Workout jodo":** `go('history', 'e:new')` opens the History editor with an empty draft (`newWorkoutDraft()`, today, an hour long). No delete button; `hSave(null)` creates the workout.
+- **Scroll:** `SCROLL` keeps each page's place (`tab|sub`). Back returns to the same place; switching tabs returns to where that tab was left; a new inner page, or tapping the tab you are on, starts at the top.
+- **Back button:** a sheet that opened by itself (shared-workout link, etc.) got its history entry without a tap, and Chrome skips such entries, so back closed the app. Such sheets are marked `data-unsafe`; the first tap inside one makes the entry again (in the `pointerdown` listener, which also moved out of `go()` where it was added again on every call).
+- **More (profile page):** "Saara data mitao" is now its own card below the social links and above "Account delete karo".
+- **PT form:** new required `train` (gym | run | both: "Kya karna chahte ho?"), shown in admin and in the initial AI prompt ("Wants to do"). Rules allow `train`.
+- **Update banner:** both apps check for a newer version when they come back to the screen (and every 15 min); if there is one, a top banner offers "Update karo" (reload). An admin app left open on v70 had shown an empty goal, because v70 read only the old single `goal`.
+- Test: `t64`.
+
+### v74: note sheet, "Pichhla" only while working out, copy a saved workout, back on a shared link
+- **Notes, new look:** a pencil icon on each exercise (yellow when there is a note) opens a sheet (`noteSheet()`): quick tags (Seat / machine setting, Grip, Tempo, Form cue, Dard / khinchav) that start a line, a 300-character box with a counter, "Note save karo" and "Note hatao". A saved note shows as a yellow strip under the exercise name (`noteStrip()`); tap it to change. Read-only strips on the saved-workout page and the History detail page. The inline note boxes of v73 are gone.
+- **"Pichhla" (last time) only in a running workout:** History edit has no Pichhla column or last-time placeholders (`showPrev` in `exCard()`, `.sets.noprev`), and the saved-workout page shows the note instead of "Pichhli baar".
+- **Copy a saved workout:** "Copy" button at the top of a saved workout's page (`dupRoutine()`): "Name (copy)" (or "(copy 2)" …) right below the original, then its editor opens. Blocked when the plan has ended.
+- **Back on a shared-workout link:** the sheet gets a `CloseWatcher` (Android Chrome 120+), so the first back press closes it and shows the Workout page instead of leaving the app. The history-entry fixes now run on `click` (not `pointerdown`), because a touch only counts as a tap for Chrome once the finger lifts.
+- Test: `t65`.
+
+### v75: keyboard-safe add button, note swipe, labelled icons, Duplicate with a name
+- **Keyboard:** `kbCheck()` sets `--kb` (keyboard height drawn over the page, from `visualViewport`) and `body.kbover`; the "+ Exercise jodo" button then sits just above the keyboard instead of hiding.
+- **Notes:** the note button is a notepad icon with the word "Note" under it. A note is removed like a set: swipe its yellow strip left and tap the red delete (`noteSwipes()`); the sheet has no "Note hatao". Saving an empty or unchanged note closes quietly. `swipeable()` now ignores a swipe that starts inside an inner swipe row (note strip inside a saved-workout row).
+- **Where notes show:** saved-workout page (a full-width strip under the row, not squeezed beside the image), History detail, and the Workout page card when "Sab dikhao" is open (`.rc-note`).
+- **Running workout top:** the Share and rename icons carry labels ("Share", "Naam"); the hint line explains Note, swipe and ⋮.
+- **Saved workout page:** ⋮ (top right) → "Duplicate workout" → a sheet asks the name (the original's name filled in, selected) with "Save karo" (back to the list) or "Save karke aur exercise jodo" (opens the editor). The copy goes to the **top** of the list (`S.routines.unshift`). Same names are allowed.
+- Test: `t65` (updated).
+
+### v76: English + Hinglish, tab remembers its page, no scroll jump, drag needs a hold
+- **Two languages.** The app is still written in Hinglish. **English is the default.** The choice is the first card on More ("Language": English | Hinglish), stored in `localStorage 'arclog_lang'` (`en` / `hi`). Switching reloads the page. The login screen follows it too. The admin app stays Hinglish.
+- **How English works (`i18n.js`, loaded after `howto_en.js`, before `app.js`):**
+  - A `MutationObserver` swaps Hinglish for English on screen: text nodes plus `placeholder` / `aria-label` / `title` / `alt`. Typed text in inputs and textareas, and anything inside `[data-noi18n]`, is left alone.
+  - `D` maps Hinglish to English. `{}` in a key is a changing part (name, number); the part itself is translated again if it is a key.
+  - For sentences built from several pieces of markup (bold words in the middle), `app.js` uses `L(hinglish, english)` instead (install steps, plan bar, running-workout hint, streak label, picker button, share image text, note tags). `window.LANG`, `window.L`, `window.T(text)` and `window.setLang(l)` are global.
+  - **When you add Hinglish text to `app.js` or `cloud.js`, add its English to `D` in `i18n.js`** (or use `L()`), or it shows in Hinglish in English mode. `dev/t67.py` scans the main screens for left-over Hinglish.
+  - Exercise steps: `howto_en.js` is an English copy of `howto.js` (same logic, `window.exStepsEn`). Keep both in step when adding exercises. Steps typed in the admin app show as typed.
+  - WhatsApp messages to Abhinav stay Hinglish on purpose.
+- **Tab memory:** each bottom tab remembers the inner page it was left on (`TABSUB`): a saved workout's page, a History workout, a More page (profile, trash, share). Coming back from another tab opens it again; tapping the same tab again goes to the main page. Not remembered: the editor (`routine`, `e:...`) and the PT form / check-in.
+- **Scroll jump:** `history.scrollRestoration = 'manual'`, so the browser no longer shows the top first and then jumps down.
+- **Drag to reorder:** the ⠿ handle must be held ~0.23 s (it lights up, `.grip.arming`); moving more than 10 px before that cancels it, so a scroll does not start a drag.
+- Tests: `t66` (tab memory, scroll, drag), `t67` (English everywhere, switch). Older tests run in Hinglish: `t50.route` adds `arclog_lang='hi'` unless `ARC_LANG=en`; tests with their own route add it with `add_init_script`.
+
+## 9. Ideas for later (from the PT discussion)
+
+Suggested in phases (access is done):
+- **Phase 1:** access plus timer, a client dashboard (last workout, days this week, inactive-client alert), assigning plans to clients.
+- **Phase 2:** coach feedback notes on workouts, body measurements and progress photos, a payment record (weekly check-in done in v70).
+- **Phase 3:** form-check videos, a monthly shareable report, a client challenge with a leaderboard, push reminders.
+- **Paid plan:** push notifications on a schedule, blocking before login and heavy video storage need the Blaze plan.
+
+Health data (injuries, measurements, photos) must be visible only to that client and the admin.

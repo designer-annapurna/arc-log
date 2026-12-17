@@ -549,7 +549,7 @@ function vGate() {
 /* Workout tab after the plan ends: history stays, new logging is off */
 function vPlanOver() {
   view.innerHTML = `<section class="plan-over"><div class="g-ic" aria-hidden="true">⌛</div><h2>Aapka plan khatam ho gaya</h2>
-    <p class="mute">${ACC && ACC.exp ? accDate(ACC.exp) + ' ko plan khatam hua. ' : ''}Purani history aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.</p>
+    <p class="mute">${L(`${ACC && ACC.exp ? accDate(ACC.exp) + ' ko plan khatam hua. ' : ''}Purani history aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.`, `${ACC && ACC.exp ? 'Your plan ended on ' + accDate(ACC.exp) + '. ' : ''}You can still see your old history and progress. Renew your plan to log new workouts.`)}</p>
     ${waBtn('renew') || '<p class="small mute">Renew ke liye Abhinav Vyas se contact karo.</p>'}
     <button class="btn alt wide" data-a="toHist" type="button">📅 History dekho</button></section>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'toHist') go('history'); };
@@ -562,7 +562,7 @@ function planOverSheet() {
 function planBar() {
   const d = daysLeft(); if (d == null || d > 7 || d <= 0) return '';
   const when = d < 1 ? 'aaj' : Math.ceil(d) === 1 ? 'kal' : Math.ceil(d) + ' din me';
-  return `<div class="plan-bar ${d <= 3 ? 'red' : ''}" role="status"><span class="sp">⏳ Aapka plan <b>${when}</b> khatam ho jayega (${accDate(ACC.exp)}).</span>${ACC.wa ? `<a href="https://wa.me/${esc(ACC.wa)}?text=${encodeURIComponent('Namaste Abhinav, mera Arc Log plan renew karna hai.')}" target="_blank" rel="noopener">Renew</a>` : ''}</div>`;
+  return `<div class="plan-bar ${d <= 3 ? 'red' : ''}" role="status"><span class="sp">${L(`⏳ Aapka plan <b>${when}</b> khatam ho jayega (${accDate(ACC.exp)}).`, `⏳ Your plan ends <b>${d < 1 ? 'today' : Math.ceil(d) === 1 ? 'tomorrow' : 'in ' + Math.ceil(d) + ' days'}</b> (${accDate(ACC.exp)}).`)}</span>${ACC.wa ? `<a href="https://wa.me/${esc(ACC.wa)}?text=${encodeURIComponent('Namaste Abhinav, mera Arc Log plan renew karna hai.')}" target="_blank" rel="noopener">Renew</a>` : ''}</div>`;
 }
 /* "Mera plan" card on the profile page */
 function planCard() {
@@ -769,12 +769,13 @@ addEventListener('click', () => { try { const st = history.state || ROOT;
   if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });   /* on click (not pointerdown): only then does the browser count it as a tap */
 /* scroll place per page: back returns to where you were, a tab opens where you left it, a new inner page starts at the top */
 const SCROLL = {};
+try { history.scrollRestoration = 'manual'; } catch (e) { }
 const pageKey = () => tab + '|' + (sub || '');
 const keepPos = () => { SCROLL[pageKey()] = scrollY; };
 const restorePos = () => { const y = SCROLL[pageKey()] || 0; scrollTo(0, y); requestAnimationFrame(() => scrollTo(0, y)); setTimeout(() => { if (Math.abs(scrollY - y) > 4) scrollTo(0, y); }, 120); };
-function go(t, s = null) {
+function go(t, s = null, back = false) {
   const same = t === tab && s === sub; keepPos();
-  keepSel(); tab = t; sub = s; render(); if (s || same) { delete SCROLL[pageKey()]; scrollTo(0, 0); } else restorePos(); setTimeout(guard, 0);
+  keepSel(); tab = t; sub = s; render(); if ((s && !back) || same) { delete SCROLL[pageKey()]; scrollTo(0, 0); } else restorePos(); setTimeout(guard, 0);
   clearTimeout(modalBackT);
   const st = history.state || ROOT, m = st.m || 0, d = st.d || 0;
   const want = { t, s, d: 0 };
@@ -815,13 +816,26 @@ $('view').addEventListener('click', e => { const t = e.target.closest('[data-thu
 $('profBtn').addEventListener('click', () => { if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go('more', 'profile'));
   if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go('more', 'profile'));
   if (ptDirty()) return askLeavePT(() => go('more', 'profile')); go('more', 'profile'); });
+/* each tab keeps the page you were on: coming back by the bottom bar opens it again (tap the tab once more for its main page).
+   Editors are not kept: leaving them already asks to save or drop. */
+const TABSUB = {};
+const keepableSub = (t, s) => !!s && !(t === 'workout' && s === 'routine') && !(t === 'history' && String(s).startsWith('e:')) && !(t === 'pt' && (s === 'form' || s === 'ci'));
+function tabSubOk(t, s) {
+  if (!S || !keepableSub(t, s)) return false;
+  if (t === 'workout') return s === 'rview' && !S.active && S.routines.some(r => r.id === viewing);
+  if (t === 'history') return S.workouts.some(w => w.id === s);
+  return t === 'more';
+}
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go(b.dataset.tab));
   if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go(b.dataset.tab));
   if (ptDirty()) return askLeavePT(() => go(b.dataset.tab));
   if (tab === 'history' && String(sub).startsWith('e:')) hDraft = null;
   if (tab === 'workout' && sub === 'routine') { dropEmpty(); editSnap = null; keepSnap(); }
-  go(b.dataset.tab); });
+  const t = b.dataset.tab, back = t !== tab && TABSUB[t];
+  if (t !== tab) TABSUB[tab] = keepableSub(tab, sub) ? sub : null;
+  if (back && tabSubOk(t, back)) return go(t, back, true);
+  TABSUB[t] = null; go(t); });
 setTimeout(guard, 0);
 
 const histModals = () => [...document.querySelectorAll('.modal:not(.nohist)')];
@@ -1182,7 +1196,7 @@ async function ptSave(noNav) {
   const E = ptCheck(); PTD.err = E; const keys = Object.keys(E);
   view.querySelectorAll('.pt-err[id^=pe_]').forEach(p => { p.textContent = E[p.id.slice(3)] || ''; });
   if (keys.length) { const p = view.querySelector('.pt-err[id^=pe_]:not(:empty)'); if (p) { p.scrollIntoView({ block: 'center', behavior: 'smooth' }); const f = p.previousElementSibling && p.previousElementSibling.matches('input,select,textarea') ? p.previousElementSibling : null; if (f) setTimeout(() => f.focus({ preventScroll: true }), 300); }
-    toast(keys.length === 1 ? 'Ek cheez baaki hai, laal likha dekho' : keys.length + ' cheezein baaki hain, laal likha dekho', 'bad'); return false; }
+    toast(keys.length === 1 ? L('Ek cheez baaki hai, laal likha dekho', '1 thing is missing, see the red text') : L(keys.length + ' cheezein baaki hain, laal likha dekho', keys.length + ' things are missing, see the red text'), 'bad'); return false; }
   const v = PTD.v, btn = view.querySelector('[data-a=ptSave]'), txt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Save ho raha hai…'; }
   const clip = (s, n) => String(s || '').trim().slice(0, n);
   try {
@@ -1335,7 +1349,7 @@ function shareRoutine(r) {
     async (e) => { const a = e.target.closest('[data-a]'); if (!a) return; const msg = m.querySelector('#shMsg');
       if (a.dataset.a === 'link') { a.disabled = true; msg.textContent = 'Link ban raha hai…';
         try { const url = await shareLink(r); msg.textContent = '';
-          await shareOut({ title: r.name || 'Workout', text: `Mera "${r.name || 'Workout'}" workout dekho Arc Log par 💪`, url }, () => { msg.style.color = 'var(--ok)'; msg.textContent = 'Link copy ho gaya: ' + url; });
+          await shareOut({ title: r.name || 'Workout', text: L(`Mera "${r.name || 'Workout'}" workout dekho Arc Log par 💪`, `Check out my "${r.name || 'Workout'}" workout on Arc Log 💪`), url }, () => { msg.style.color = 'var(--ok)'; msg.textContent = 'Link copy ho gaya: ' + url; });
         } catch (x) { msg.style.color = 'var(--bad)'; msg.textContent = navigator.onLine ? 'Link nahi bana. Dobara try karo.' : 'Link banane ke liye internet chahiye.'; }
         a.disabled = false; }
       if (a.dataset.a === 'img') { a.disabled = true; msg.textContent = 'Image ban rahi hai…';
@@ -1368,7 +1382,7 @@ async function storyImage(r) {
   const rr = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
   g.textBaseline = 'alphabetic';
   g.font = '64px Anton, Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText('ARC', 80, 170); const aw = g.measureText('ARC ').width; g.fillStyle = '#8ef14a'; g.fillText('LOG', 80 + aw, 170);
-  g.font = '600 34px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText('MERA WORKOUT', 80, 270);
+  g.font = '600 34px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText(L('MERA WORKOUT', 'MY WORKOUT'), 80, 270);
   const name = (r.name || 'Workout').toUpperCase(); let fs = 120; g.font = `${fs}px Anton, Impact, sans-serif`;
   while (g.measureText(name).width > W - 160 && fs > 64) { fs -= 6; g.font = `${fs}px Anton, Impact, sans-serif`; }
   g.fillStyle = '#fff'; g.fillText(name, 80, 270 + fs + 10);
@@ -1391,9 +1405,9 @@ async function storyImage(r) {
     g.font = '30px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText(MH[e.muscle] || e.muscle || '', tx + ts * 1.25 + 28, y + (rowH - 16) / 2 + 40);
     g.font = '44px Anton, Impact, sans-serif'; g.fillStyle = '#8ef14a'; g.textAlign = 'right'; g.fillText(`${n}×`, W - 110, y + (rowH - 16) / 2 + 16); g.textAlign = 'left';
   }
-  if (ex.length > maxRows) { g.font = '600 34px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText(`+ ${ex.length - maxRows} aur exercises`, 100, top + rows.length * rowH + 40); }
+  if (ex.length > maxRows) { g.font = '600 34px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText(L(`+ ${ex.length - maxRows} aur exercises`, `+ ${ex.length - maxRows} more exercises`), 100, top + rows.length * rowH + 40); }
   rr(80, H - 230, W - 160, 140, 34); g.fillStyle = '#8ef14a'; g.fill();
-  g.fillStyle = '#10140c'; g.font = '44px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('ARC LOG PAR TRACK KARO', W / 2, H - 165);
+  g.fillStyle = '#10140c'; g.font = '44px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText(L('ARC LOG PAR TRACK KARO', 'TRACK IT ON ARC LOG'), W / 2, H - 165);
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('designer-annapurna.github.io/arc-log', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
@@ -1574,9 +1588,19 @@ function sortable(list, onMove, rowSel = '.ri-wrap') {
   list.addEventListener('keydown', e => { const g = e.target.closest('.grip'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault(); const i = +g.closest(rowSel).dataset.i, j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= rows().length) return;
     onMove(i, j); const ng = $('exList') && $('exList').querySelectorAll('.grip')[j]; if (ng) ng.focus(); });
+  /* the drag starts only after the handle is held for a moment, so a passing touch does not move a card by mistake */
   list.addEventListener('pointerdown', e => {
     const g = e.target.closest('.grip'); if (!g || (e.pointerType === 'mouse' && e.button) || document.querySelector('.srow.ghost')) return;
-    e.preventDefault(); g.setPointerCapture(e.pointerId);
+    e.preventDefault(); const x0 = e.clientX, y00 = e.clientY, pid = e.pointerId; try { g.setPointerCapture(pid); } catch (x) { }
+    g.classList.add('arming');
+    const stop = () => { clearTimeout(t); g.classList.remove('arming'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', stop); g.removeEventListener('pointercancel', stop); };
+    const mv = ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y00) > 10) stop(); };
+    const t = setTimeout(() => { stop(); if (document.querySelector('.srow.ghost') || !g.isConnected) return; begin({ target: g, clientX: x0, clientY: y00, pointerId: pid, pointerType: e.pointerType, button: 0, preventDefault() { } }); }, 230);
+    g.addEventListener('pointermove', mv); g.addEventListener('pointerup', stop); g.addEventListener('pointercancel', stop);
+  });
+  const begin = e => {
+    const g = e.target.closest('.grip');
+    try { g.setPointerCapture(e.pointerId); } catch (x) { }
     const row = g.closest(rowSel), all = rows(), from = all.indexOf(row);
     const rects = all.map(el => el.getBoundingClientRect()), rb = rects[from];
     const gap = all.length > 1 ? (from + 1 < all.length ? rects[from + 1].top - rb.bottom : rb.top - rects[from - 1].bottom) : 0;
@@ -1625,7 +1649,7 @@ function sortable(list, onMove, rowSel = '.ri-wrap') {
     };
     g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
     try { navigator.vibrate && navigator.vibrate(10); } catch (x) { }
-  });
+  };
 }
 
 /* ---------- exercise picker ---------- */
@@ -1668,7 +1692,7 @@ function pickExercises(ctx, restore) {
       if (f) { pinned = new Set(sel); mus = f.dataset.m; setTimeout(keep, 0); for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
       if (a && a.dataset.a === 'ok') { if (done) return; done = true; pickSave(null); const ids = [...sel]; close(); try { cb(ids); } catch (x) { console.error(x); toast('Exercise jodne me dikkat aayi, dobara try karo'); } }
       if (a && a.dataset.a === 'new') { done = true; pickSave(null); close(); newExercise(q, id => cb([id])); } });
-  const upd = () => { const n = sel.size; m.querySelector('#pkAdd').hidden = !n; m.querySelector('#pkOk').textContent = n === 1 ? '1 exercise jodo' : n + ' exercises jodo'; m.querySelector('#pkScroll').classList.toggle('has-add', !!n); };
+  const upd = () => { const n = sel.size; m.querySelector('#pkAdd').hidden = !n; m.querySelector('#pkOk').textContent = n === 1 ? L('1 exercise jodo', 'Add 1 exercise') : L(n + ' exercises jodo', 'Add ' + n + ' exercises'); m.querySelector('#pkScroll').classList.toggle('has-add', !!n); };
   m.querySelector('#pkL').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pick, [data-info]')) { e.preventDefault(); e.target.click(); } });
   m.querySelector('.sheet').classList.add('pk-sheet');
   /* picker closed without adding (back, tap outside, drag down): forget it */
@@ -1777,7 +1801,7 @@ function exMenu(i) {
   m.addEventListener('change', e => { const t = e.target.dataset.t; if (!t) return; UI()[t] = e.target.checked; save(); render(); });
 }
 /* exercise cards shared by the running workout and History edit: same look, same actions */
-function wkCardsHtml(A) { return `${A.items.length ? `<p class="small mute wk-hint" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}<b>Note</b> se exercise ka note likho. Set ya note hatane ke liye use left swipe karo. <b>⋮</b> se aur options.</p>` : ''}
+function wkCardsHtml(A) { return `${A.items.length ? `<p class="small mute wk-hint" style="margin:-4px 0 8px">${UI().move ? L('⠿ pakad kar order badlo. ', 'Hold ⠿ to change the order. ') : ''}${L('<b>Note</b> se exercise ka note likho. Set ya note hatane ke liye use left swipe karo. <b>⋮</b> se aur options.', 'Tap <b>Note</b> to write a note for the exercise. Swipe a set or note left to remove it. <b>⋮</b> for more options.')}</p>` : ''}
     <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>`; }
 function wkBind(A, extraClick) {
   view.oninput = e => { const t = e.target;
@@ -1883,7 +1907,7 @@ function noteSwipes(items, after) {
   view.querySelectorAll('.note-sw').forEach(w => swipeable(w, () => { const it = items[+w.dataset.i]; if (!it || document.querySelector('.modal')) return;
     w.classList.add('gone'); setTimeout(() => { delete it.note; after(); toast('Note hata diya ✓'); }, 180); }));
 }
-const NOTE_TAGS = ['Seat / machine setting', 'Grip', 'Tempo', 'Form cue', 'Dard / khinchav'];
+const NOTE_TAGS = ['Seat / machine setting', 'Grip', 'Tempo', 'Form cue', L('Dard / khinchav', 'Pain / strain')];
 function noteSheet(it, done) {
   const name = exById(it.ex).name;
   const { m, close } = modal(`<p class="h" style="margin:0">Note</p><p class="small mute" style="margin:2px 0 10px">${esc(name)}</p>
@@ -2104,7 +2128,7 @@ function streakCard() {
   const thisWeek = cnt[0] || 0, N = 10;
   const dots = Array.from({ length: N }, (_, j) => { const w = N - 1 - j, n = cnt[w] || 0, d = new Date(mon); d.setDate(d.getDate() - 7 * w);
     return `<div class="sk-w ${n ? 'on' : w === 0 ? 'now' : ''}" title="${d.getDate()}/${d.getMonth() + 1} wala hafta: ${n} workouts"><i>${n || ''}</i><span>${w === 0 ? 'Ye' : d.getDate() + '/' + (d.getMonth() + 1)}</span></div>`; }).join('');
-  return `<section class="streak-card"><div class="sk-top"><div class="sk-fire" aria-hidden="true">🔥</div><div class="sp"><b class="sk-num">${cur}</b><span class="sk-lab"> ${cur === 1 ? 'hafte' : 'hafton'} ki streak</span>
+  return `<section class="streak-card"><div class="sk-top"><div class="sk-fire" aria-hidden="true">🔥</div><div class="sp"><b class="sk-num">${cur}</b><span class="sk-lab"> ${L(`${cur === 1 ? 'hafte' : 'hafton'} ki streak`, 'week streak')}</span>
       <p class="small mute" style="margin:2px 0 0">${thisWeek ? `Is hafte ${thisWeek} workout ho gaye ✓` : cur ? 'Is hafte ek workout karo, streak bachao!' : 'Is hafte workout karke streak shuru karo'}</p></div>
       <div class="sk-best"><b>${best}</b><span>Best</span></div></div>
     <div class="sk-row">${dots}</div></section>`;
@@ -2334,6 +2358,10 @@ function socialCard() {
     <div class="soc-list">${SOCIAL.map(x => `<a class="soc soc-${x.k}" href="${x.url}" target="_blank" rel="noopener noreferrer"><span class="soc-ic">${x.ic}</span><span class="sp"><b>${x.name}</b><span class="small mute">${esc(x.handle)}</span></span><span class="soc-go" aria-hidden="true">↗</span></a>`).join('')}</div>
     <p class="credit">Made by <b>Abhinav Vyas</b></p></div>`;
 }
+function langCard() {
+  const b = (l, t) => `<button type="button" role="radio" aria-checked="${LANG === l}" data-a="lang" data-l="${l}">${t}</button>`;
+  return `<div class="card lang-card" data-noi18n><p class="h" style="margin-top:0">${L('Bhasha (Language)', 'Language')}</p><div class="gpick lang-pick" role="radiogroup" aria-label="${L('Bhasha', 'Language')}">${b('en', 'English')}${b('hi', 'Hinglish')}</div></div>`;
+}
 function installCard() {
   const inApp = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2344,18 +2372,18 @@ function installCard() {
     ${window.__instP ? '<button class="btn wide" data-a="instNow" type="button" style="margin-bottom:12px">⬇ Abhi install karo</button>' : ''}
     <div class="ins-tabs" role="tablist"><button type="button" role="tab" data-os="and" class="${ios ? '' : 'on'}" aria-selected="${!ios}">Android</button><button type="button" role="tab" data-os="ios" class="${ios ? 'on' : ''}" aria-selected="${ios}">iPhone</button></div>
     <ol class="ins-steps" data-for="and" ${ios ? 'hidden' : ''}>
-      ${step(1, 'Ye link <b>Google Chrome</b> me kholo (Instagram ya WhatsApp ke andar wale browser me install nahi hota; wahan ⋮ dabake "Open in Chrome" chuno).')}
-      ${step(2, 'Upar right corner me <b>⋮</b> (teen dots) dabao.')}
-      ${step(3, '<b>"Install app"</b> ya <b>"Add to Home screen"</b> dabao.')}
-      ${step(4, 'Agar "Add to Home screen" aaye to <b>"Install"</b> chuno (shortcut nahi).')}
-      ${step(5, 'Popup me phir se <b>"Install"</b> dabao.')}
-      ${step(6, 'Home screen par <b>Arc Log</b> ka icon aa jayega. Ab app wahi se kholo.')}</ol>
+      ${step(1, L('Ye link <b>Google Chrome</b> me kholo (Instagram ya WhatsApp ke andar wale browser me install nahi hota; wahan ⋮ dabake "Open in Chrome" chuno).', 'Open this link in <b>Google Chrome</b> (it can\'t be installed from the browser inside Instagram or WhatsApp; there, tap ⋮ and choose "Open in Chrome").'))}
+      ${step(2, L('Upar right corner me <b>⋮</b> (teen dots) dabao.', 'Tap <b>⋮</b> (three dots) in the top right corner.'))}
+      ${step(3, L('<b>"Install app"</b> ya <b>"Add to Home screen"</b> dabao.', 'Tap <b>"Install app"</b> or <b>"Add to Home screen"</b>.'))}
+      ${step(4, L('Agar "Add to Home screen" aaye to <b>"Install"</b> chuno (shortcut nahi).', 'If you see "Add to Home screen", choose <b>"Install"</b> (not shortcut).'))}
+      ${step(5, L('Popup me phir se <b>"Install"</b> dabao.', 'In the popup, tap <b>"Install"</b> again.'))}
+      ${step(6, L('Home screen par <b>Arc Log</b> ka icon aa jayega. Ab app wahi se kholo.', 'The <b>Arc Log</b> icon will appear on your home screen. Open the app from there.'))}</ol>
     <ol class="ins-steps" data-for="ios" ${ios ? '' : 'hidden'}>
-      ${step(1, 'Ye link <b>Safari</b> me kholo (Instagram ya WhatsApp ke andar se nahi; wahan ••• dabake "Open in Safari" chuno).')}
-      ${step(2, 'Neeche beech me <b>Share</b> button dabao (dabba jisme upar teer bana hai). iPad par ye upar right me hota hai.')}
-      ${step(3, 'List ko thoda upar scroll karo aur <b>"Add to Home Screen"</b> dabao. Na dikhe to neeche "Edit Actions" se jod lo.')}
-      ${step(4, '"Open as Web App" on rehne do aur upar right me <b>"Add"</b> dabao.')}
-      ${step(5, 'Home screen par <b>Arc Log</b> ka icon aa jayega. Ab app wahi se kholo.')}</ol>
+      ${step(1, L('Ye link <b>Safari</b> me kholo (Instagram ya WhatsApp ke andar se nahi; wahan ••• dabake "Open in Safari" chuno).', 'Open this link in <b>Safari</b> (not inside Instagram or WhatsApp; there, tap ••• and choose "Open in Safari").'))}
+      ${step(2, L('Neeche beech me <b>Share</b> button dabao (dabba jisme upar teer bana hai). iPad par ye upar right me hota hai.', 'Tap the <b>Share</b> button at the bottom centre (the box with an arrow pointing up). On iPad it\'s at the top right.'))}
+      ${step(3, L('List ko thoda upar scroll karo aur <b>"Add to Home Screen"</b> dabao. Na dikhe to neeche "Edit Actions" se jod lo.', 'Scroll the list up a little and tap <b>"Add to Home Screen"</b>. If you don\'t see it, add it from "Edit Actions" at the bottom.'))}
+      ${step(4, L('"Open as Web App" on rehne do aur upar right me <b>"Add"</b> dabao.', 'Keep "Open as Web App" on and tap <b>"Add"</b> at the top right.'))}
+      ${step(5, L('Home screen par <b>Arc Log</b> ka icon aa jayega. Ab app wahi se kholo.', 'The <b>Arc Log</b> icon will appear on your home screen. Open the app from there.'))}</ol>
     <p class="small mute" style="margin:8px 0 0">Data aapke account me online save rehta hai, isliye app me wahi email se login karo jisse abhi kiya hai.</p></div>`;
 }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__instP = e; if (typeof tab !== 'undefined' && tab === 'more' && !sub) render(); });
@@ -2376,7 +2404,7 @@ function vMore() {
     ${socialCard()}
     ${RO() ? '' : '<div class="card acc-del"><p class="h" style="margin-top:0">Saara data mitao</p><p class="small mute" style="margin:0 0 10px">Workouts, history aur apni exercises mit jayengi. Account aur login rahega.</p><button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>'}
     <div class="card acc-del"><p class="h" style="margin-top:0">Account delete karo</p><p class="small mute" style="margin:0 0 10px">Aapka account aur saara online data hamesha ke liye mit jayega.</p>
-      <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `${RO() ? `<div class="card plan-over-card"><p class="h" style="margin-top:0">⌛ Plan khatam ho gaya</p><p class="small mute" style="margin:0 0 10px">History aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.</p>${waBtn('renew')}</div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
+      <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `${langCard()}${RO() ? `<div class="card plan-over-card"><p class="h" style="margin-top:0">⌛ Plan khatam ho gaya</p><p class="small mute" style="margin:0 0 10px">History aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.</p>${waBtn('renew')}</div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
         <input type="checkbox" id="restOn" role="switch" ${S.settings.restOn === false ? '' : 'checked'}><span class="sw" aria-hidden="true"></span></label>
       <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
@@ -2392,6 +2420,7 @@ function vMore() {
       <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
     ${installCard()}`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a],[data-os]'); if (!b) return;
+    if (b.dataset.a === 'lang') { if (b.dataset.l !== LANG) window.setLang(b.dataset.l); return; }
     if (b.dataset.a === 'shareList') return go('more', 'share');
     if (b.dataset.a === 'trash') return go('more', 'trash');
     if (b.dataset.a === 'back') return history.back();
