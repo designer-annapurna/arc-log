@@ -21,7 +21,7 @@ async def main():
     print('3 order', await pg.evaluate("[...document.querySelectorAll('#view .card .h, #view .soc-h, #view .card h3')].map(x=>x.textContent.trim().slice(0,22)).join(' | ')"))
     await pg.screenshot(path=OUT+'/v73-2-more.png', full_page=True)
     # History: new workout from zero
-    await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(300); await pg.click('[data-a=newW]'); await pg.wait_for_timeout(300)
+    await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(300); await pg.click('[data-a=histMenu]'); await pg.wait_for_timeout(300); await pg.click('.modal [data-a=newW]'); await pg.wait_for_timeout(300)
     print('4 new', await pg.inner_text('#view .h'), 'fab', await pg.locator('.add-fab.over-dock').count(), 'del', await pg.locator('[data-a=delH]').count(), 'btn', await pg.inner_text('[data-a=saveH]'))
     await pg.click('[data-a=saveH]'); await pg.wait_for_timeout(300); print('4b err', await pg.inner_text('#heErr'))
     await pg.click('.add-fab'); await pg.wait_for_timeout(500); await pg.locator('#pkL .pick').first.click(); await pg.wait_for_timeout(150); await pg.click('#pkOk'); await pg.wait_for_timeout(400)
