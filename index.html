@@ -184,6 +184,22 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-chips button{position:relative}
 .pt-chips.goals button[data-n]{padding-right:44px}
 .pt-chips.goals button[data-n]::after{content:attr(data-n);position:absolute;right:12px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:var(--ok);color:#10140c;font-size:13px;font-weight:800;display:grid;place-items:center}
+
+/* v73: fixed "+ Exercise jodo", Update button, exercise notes, History "+ Workout jodo" */
+.add-fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh,64px) + 14px);z-index:5;display:inline-flex;align-items:center;gap:8px;padding:0 24px;height:50px;border-radius:999px;border:1.5px solid var(--ok);background:#18230f;color:var(--ok);font-weight:800;font-size:16px;box-shadow:0 10px 26px rgba(0,0,0,.55),0 0 0 5px rgba(12,13,16,.92);white-space:nowrap;cursor:pointer}
+.add-fab span{font-size:24px;line-height:1;margin-top:-2px}
+.add-fab:active{transform:translateX(-50%) scale(.97)}
+.add-fab:focus-visible{outline:2px solid var(--ok);outline-offset:4px}
+.add-fab.over-dock,body.resting .add-fab{bottom:calc(var(--tabh,64px) + 86px)}
+body.typing .add-fab{display:none}
+.fab-space{height:84px}.fab-space.dock{height:156px}
+.btn.upd.off{background:var(--card2);color:var(--mute);border:1px solid var(--line);box-shadow:none}
+.ex-note{margin:10px 0 0;font-size:14px;line-height:1.4;resize:vertical;min-height:0}
+.ex-foot{flex-wrap:wrap;gap:8px}
+.ri-note{display:inline-block;font-size:13px;padding:6px 2px 0}
+.ri-wrap .ex-note{margin-top:8px}
+.det-note{margin:-2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--card2);font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.hist-mrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.hist-mrow .hist-month{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -658,11 +674,12 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .tr-res{width:38px;height:38px;border-radius:12px;border:1px solid #4f8a2a;background:#1b2117;color:var(--ok);font-size:19px;font-weight:900}
 .tr-empty{border:1px dashed var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--mute);font-size:13px}
 .tr-banner{background:#3a1519;border:1px solid #a33a44;color:#ffd6d9;border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;margin:6px 0 12px}
+.ver-bar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:80;max-width:700px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#18230f;border:1px solid #3b5a22;box-shadow:0 10px 26px rgba(0,0,0,.55)}.ver-bar b{display:block}.ver-bar .sp span{font-size:13px;opacity:.75}
 </style>
 
-<script src="imgs.js?v=72"></script>
-<script src="howto.js?v=72"></script>
-<script src="app.js?v=72"></script>
-<script type="module" src="cloud.js?v=72"></script>
+<script src="imgs.js?v=73"></script>
+<script src="howto.js?v=73"></script>
+<script src="app.js?v=73"></script>
+<script type="module" src="cloud.js?v=73"></script>
 </body>
 </html>

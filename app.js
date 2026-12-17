@@ -406,7 +406,7 @@ function profileCheck() {
   phoneAdopt();
   profSync();
   let later = false; try { later = !!sessionStorage.getItem('arc_pf_later'); } catch (e) { }
-  if ((!S.profile || (!S.profile.phone && !(ACC && ACC.admin))) && !later && !document.querySelector('.modal')) profileSheet(true);
+  if (profNeed()) accRefresh(true);
 }
 /* the admin sees name / age / gender / mobile from access/{uid}, so keep that copy in step with the profile */
 /* a number the admin added or changed (or one given on the waiting screen) comes into the profile;
@@ -450,7 +450,10 @@ function accMode(a = ACC) {
   if (a.status === 'active') return a.unlimited || (a.exp && a.exp > Date.now()) ? 'full' : 'ro';
   return ['revoked', 'rejected', 'deleted', 'offline', 'wait'].includes(a.status) ? a.status : 'pending';
 }
-const LOCKED = () => !['full', 'ro'].includes(accMode());
+/* after login the profile (naam, age, gender, mobile) must be complete before anything else opens */
+const profOk = p => !!p && String(p.name || '').trim().length >= 2 && !!p.age && GENDERS.includes(p.gender) && !!normPhone(p.phone);
+const profNeed = () => !!USER && ['full', 'ro'].includes(accMode()) && needDetails() && !(S && profOk(S.profile));
+const LOCKED = () => !['full', 'ro'].includes(accMode()) || profNeed();
 const RO = () => accMode() === 'ro';
 function setAccess(a) {
   ACC = a ? { ...a, admin: false, exp: tsMs(a.exp) } : null;   /* the admin's own login is a normal client here (approval, plan, PT, one phone) */
@@ -462,7 +465,7 @@ function setAccess(a) {
 function accCached(uid) { try { const a = JSON.parse(localStorage.getItem(accKey(uid)) || 'null'); return a && a.status ? a : null; } catch (e) { return null; } }
 /* called on access change, and every minute (so the screen changes the moment a plan ends) */
 function accRefresh(force) {
-  const m = accMode(); if (!force && m === accLast) return; accLast = m;
+  const m = accMode() + (profNeed() ? '+p' : ''); if (!force && m === accLast) return; accLast = m;
   if (!USER) return;
   if (LOCKED()) showApp(true); else if (S) { showApp(true); render(); } else showLoading('Aapka data aa raha hai…');
 }
@@ -492,7 +495,7 @@ function showLoading(text) {
 }
 /* a request without full details (new start, Google sign-up): ask all of them while waiting, so the admin knows who it is */
 const needDetails = () => !!ACC && !ACC.admin && (String(ACC.name || '').trim().length < 2 || !ACC.age || !GENDERS.includes(ACC.gender) || !normPhone(ACC.phone));
-function detailsForm() { const a = ACC || {};
+function detailsForm() { const sp = (S && S.profile) || {}, c = ACC || {}, a = { name: c.name || sp.name, age: c.age || sp.age, gender: GENDERS.includes(c.gender) ? c.gender : sp.gender, phone: c.phone || sp.phone };
   return `<div class="g-det" id="gDet"><p class="g-det-h">Apni details bharo</p><p class="small mute" style="margin:0 0 4px">Ye Abhinav ko dikhengi, taaki woh aapko pehchaan kar approve kar sakein.</p>
     <label class="l" for="gdN">Naam</label><input class="in" id="gdN" maxlength="40" autocomplete="name" value="${esc(a.name || '')}">
     <label class="l" for="gdA">Age (years)</label><input class="in" id="gdA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${a.age || ''}">
@@ -501,25 +504,26 @@ function detailsForm() { const a = ACC || {};
     <p class="small g-ph-err" id="gdErr" role="alert"></p><button class="btn wide" data-g="det" type="button">Details save karo</button></div>`; }
 /* full-screen gate: waiting for approval / access band / checking */
 function vGate() {
-  const m = accMode(), g = $('gate'), mail = USER ? esc(USER.email || '') : '';
+  const m = profNeed() ? 'profile' : accMode(), g = $('gate'), mail = USER ? esc(USER.email || '') : '';
   const T = {
     pending: ['⏳', 'Approval ka intezaar', 'Aapka account ban gaya hai. Abhinav approve karenge, uske baad app khul jayegi.', 'pending'],
     revoked: ['🔒', 'Access band hai', 'Abhi aapka access band hai. Aapka data safe hai, mita nahi hai.', 'revoked'],
     deleted: ['🗑', 'Account hata diya gaya', 'Ye account ab chalu nahi hai. Dobara shuru karna ho to Abhinav se baat karo.', 'revoked'],
     rejected: ['🙏', 'Request approve nahi hui', 'Aapki request abhi approve nahi hui. Koi sawaal ho to Abhinav se baat karo.', 'pending'],
     offline: ['📶', 'Internet chahiye', 'Access check karne ke liye internet chahiye. Net on karke "Dobara check karo" dabao.', ''],
+    profile: ['👤', 'Pehle apni profile poori karo', 'Naam, age, gender aur mobile number bharne ke baad hi app khulegi.', ''],
     wait: ['', 'Login ho raha hai…', '', '']
   }[m] || ['', '', '', ''];
   g.innerHTML = `<div class="gate-in">${m === 'wait' ? '<div class="g-spin" aria-hidden="true"></div>' : `<div class="g-ic" aria-hidden="true">${T[0]}</div>`}
     <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
     ${mail ? `<p class="g-mail small">${mail}</p>` : ''}
-    ${m === 'pending' && needDetails() ? detailsForm()
+    ${(m === 'pending' || m === 'profile') && needDetails() ? detailsForm()
       : ['pending', 'revoked', 'rejected', 'deleted'].includes(m) && ACC && !ACC.phone ? `<div class="g-ph"><label class="l" for="gPh">Apna mobile number daalo, taaki Abhinav aapse baat kar sakein</label>
       <div class="g-ph-row"><input class="in" id="gPh" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210"><button class="btn" data-g="ph" type="button">Save</button></div><p class="small g-ph-err" id="gPhErr" role="alert"></p></div>`
       : ACC && ACC.phone && m !== 'wait' ? `<p class="small mute">📞 ${esc(fmtPhone(ACC.phone))}</p>` : ''}
     ${m === 'pending' && ptFlag() ? '<p class="g-pt small">🏋️ PT ki request bhi Abhinav ko chali gayi. Approve hone ke baad PT tab me aapka assessment form khulega.</p>' : ''}
     ${T[3] ? waBtn(T[3]) || '<p class="small mute">Abhinav Vyas se contact karo.</p>' : ''}
-    ${m !== 'wait' ? '<button class="btn alt wide" data-g="check" type="button">↻ Dobara check karo</button>' : ''}
+    ${m !== 'wait' && m !== 'profile' ? '<button class="btn alt wide" data-g="check" type="button">↻ Dobara check karo</button>' : ''}
     <button class="linkb" data-g="out" type="button">Logout</button></div>`;
   const gp = $('gPh'); if (gp) gp.oninput = () => { $('gPhErr').textContent = ''; };
   const gd = $('gDet'); if (gd) gd.oninput = () => { $('gdErr').textContent = ''; };
@@ -531,6 +535,8 @@ function vGate() {
       b.disabled = true; const ok = window.cloudProfile && await window.cloudProfile(p);
       if (!ok) { b.disabled = false; $('gdErr').textContent = 'Save nahi hua. Internet check karke dobara try karo.'; return; }
       Object.assign(ACC, { name: p.name, age: p.age, gender: p.gender, phone: p.phone, phoneAt: p.phoneAt }); try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (x) { }
+      if (S) { S.profile = p; save(); }
+      if (m === 'profile') { toast('Profile save ho gayi ✓'); accRefresh(true); setTimeout(openShared, 300); return; }
       vGate(); toast('Details save ho gayi ✓'); return; }
     if (b.dataset.g === 'ph') { const ph = normPhone($('gPh').value); if (!ph) { $('gPhErr').textContent = PHONE_ERR; $('gPh').focus(); return; }
       b.disabled = true; const at = Date.now(), ok = window.cloudProfile && await window.cloudProfile({ phone: ph, phoneAt: at }, true);
@@ -741,7 +747,7 @@ function toastKind(m) {
 function toast(msg, kind) { document.querySelectorAll('.toast').forEach(t => t.remove());
   const d = document.createElement('div'), k = kind || toastKind(msg); d.className = 'toast t-' + k; d.setAttribute('role', k === 'bad' ? 'alert' : 'status');
   d.innerHTML = `<span class="t-ic" aria-hidden="true">${k === 'ok' ? '✓' : k === 'bad' ? '!' : 'i'}</span><span>${esc(k === 'ok' ? String(msg).replace(/\s*✓\s*$/, '') : msg)}</span>`;
-  const sheet = [...document.querySelectorAll('.modal .sheet')].pop(), dock = [...document.querySelectorAll('.rv-dock, .start-row')].find(x => x.offsetParent);
+  const sheet = [...document.querySelectorAll('.modal .sheet')].pop(), dock = [...document.querySelectorAll('.add-fab, #rest, .rv-dock, .start-row')].filter(x => x.getClientRects().length && getComputedStyle(x).display !== 'none').sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
   if (sheet) { d.style.bottom = 'auto'; d.style.top = 'calc(12px + env(safe-area-inset-top))'; }
   else if (dock) { const r = dock.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > innerHeight * .55) d.style.bottom = Math.round(innerHeight - r.top + 18) + 'px'; }
   document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
@@ -753,11 +759,22 @@ let modalBackT = null, ignorePop = 0, ignoreT = null;
 function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); history.go(-n); }
 /* an extra history entry always sits on top of the Workout page, so the phone's back button never closes the app */
 function guard() { try { const st = history.state || ROOT; if (!st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
-function go(t, s = null) {
-  keepSel(); tab = t; sub = s; render(); window.scrollTo(0, 0); setTimeout(guard, 0);
 /* browsers may skip history entries that were added without a tap (on load, or right after back),
-   so every tap on the Workout page leaves one fresh guard entry in place */
-addEventListener('pointerdown', () => { try { const st = history.state || ROOT; if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });
+   so every tap on the Workout page leaves one fresh guard entry in place.
+   A sheet that opened by itself (shared-workout link, after login) got its entry without a tap too:
+   the first tap inside it makes that entry again, so the phone's back button closes the sheet instead of the app. */
+addEventListener('pointerdown', () => { try { const st = history.state || ROOT;
+  const um = histModals().filter(x => x.dataset.unsafe);
+  if (um.length && st.m) { um.forEach(x => delete x.dataset.unsafe); history.replaceState({ ...st, m: st.m - 1 }, ''); history.pushState(st, ''); return; }
+  if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });
+/* scroll place per page: back returns to where you were, a tab opens where you left it, a new inner page starts at the top */
+const SCROLL = {};
+const pageKey = () => tab + '|' + (sub || '');
+const keepPos = () => { SCROLL[pageKey()] = scrollY; };
+const restorePos = () => { const y = SCROLL[pageKey()] || 0; scrollTo(0, y); requestAnimationFrame(() => scrollTo(0, y)); setTimeout(() => { if (Math.abs(scrollY - y) > 4) scrollTo(0, y); }, 120); };
+function go(t, s = null) {
+  const same = t === tab && s === sub; keepPos();
+  keepSel(); tab = t; sub = s; render(); if (s || same) { delete SCROLL[pageKey()]; scrollTo(0, 0); } else restorePos(); setTimeout(guard, 0);
   clearTimeout(modalBackT);
   const st = history.state || ROOT, m = st.m || 0, d = st.d || 0;
   const want = { t, s, d: 0 };
@@ -791,7 +808,7 @@ addEventListener('popstate', e => {
   if (tab === 'workout' && sub === 'routine' && !stayEd && dropEmpty()) { editSnap = null; keepSnap(); history.replaceState(ROOT, ''); tab = 'workout'; sub = null; render(); window.scrollTo(0, 0); guard(); return; }
   if (tab === 'workout' && sub === 'routine' && !stayEd && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
   if (sub === 'routine' && !stayEd) { editSnap = null; keepSnap(); }
-  const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; render(); window.scrollTo(0, 0); guard();
+  keepPos(); const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; render(); restorePos(); guard();
 });
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 $('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb]'); if (t && !t.closest('.srow.ghost')) { e.stopPropagation(); exInfo(exById(t.dataset.thumb)); } }, true);
@@ -815,7 +832,7 @@ function modal(html, onClick, noHist) {
   const close = () => { if (!m.isConnected) return; sheetOut(m); m.remove(); clearTimeout(modalBackT);
     modalBackT = setTimeout(() => { const cur = (history.state && history.state.m) || 0, n = histModals().length; if (cur > n) histBack(cur - n); }, 0); };
   clearTimeout(modalBackT);
-  if (!noHist) { const cur = (history.state && history.state.m) || 0, n = histModals().length + 1; if (cur < n) history.pushState({ ...(history.state || ROOT), m: n }, ''); }
+  if (!noHist) { const cur = (history.state && history.state.m) || 0, n = histModals().length + 1; if (cur < n) { history.pushState({ ...(history.state || ROOT), m: n }, ''); if (navigator.userActivation && !navigator.userActivation.isActive) m.dataset.unsafe = '1'; } }
   document.body.appendChild(m); sheetIn(m, close);
   /* a toast that was already showing moves to the top, so it never covers the sheet's fields or buttons */
   document.querySelectorAll('.toast').forEach(t => { t.style.bottom = 'auto'; t.style.top = 'calc(12px + env(safe-area-inset-top))'; });
@@ -861,7 +878,7 @@ function render() {
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
   if (RO() && (tab === 'workout' || tab === 'run')) { vPlanOver(); profBtn(); return; }
-  if (RO() && tab === 'history' && String(sub).startsWith('e:')) { hDraft = null; sub = sub.slice(2); }
+  if (RO() && tab === 'history' && String(sub).startsWith('e:')) { hDraft = null; sub = sub === 'e:new' ? null : sub.slice(2); }
   if (RO() && tab === 'more' && sub && sub !== 'profile') sub = null;
   ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, pt: vPT, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
   profBtn();
@@ -899,6 +916,7 @@ const ptKeep = () => { if (PT && USER) try { localStorage.setItem(ptKey(USER.uid
 
 /* the choices on the form; labels mix Hinglish and English, the stored values stay short English keys */
 const PTO = {
+  train: [['gym', 'Gym', 'Weights aur strength'], ['run', 'Running', 'Sirf daudna'], ['both', 'Dono', 'Gym + running']],
   goal: [['fatloss', 'Fat loss', 'Charbi kam karna'], ['muscle', 'Muscle gain', 'Body aur strength banana'], ['stamina', 'Running stamina', 'Lamba aur aaram se daudna'], ['marathon', 'Marathon prep', 'Race ki taiyari'], ['general', 'General fitness', 'Fit aur active rehna']],
   level: [['beginner', 'Beginner', 'Abhi shuru kiya / 6 mahine se kam'], ['intermediate', 'Intermediate', '6 mahine – 2 saal regular'], ['advanced', 'Advanced', '2 saal se zyada, form pakka']],
   setup: [['gym', 'Commercial gym'], ['home_none', 'Ghar par, bina equipment'], ['home_db', 'Ghar par, dumbbells / bands'], ['run_only', 'Sirf running (track ya road)']],
@@ -926,7 +944,7 @@ function ptDraft(kind) {
   let v;
   if (kind === 'form') { const a = (PT && PT.doc && PT.doc.a) || {}, p = S.profile || {};
     v = { name: a.name || p.name || '', age: a.age || p.age || '', gender: a.gender || p.gender || '', hUnit: a.hUnit || 'cm', heightCm: a.heightCm || '', ft: a.heightCm ? ftIn(a.heightCm)[0] : '', inch: a.heightCm ? ftIn(a.heightCm)[1] : '',
-      weightKg: a.weightKg || '', targetKg: a.targetKg || '', goals: a.goals || (a.goal ? [a.goal] : []), level: a.level || '', daysPerWeek: a.daysPerWeek || 0, sessionMin: a.sessionMin || 0, setup: a.setup || '',
+      weightKg: a.weightKg || '', targetKg: a.targetKg || '', train: a.train || '', goals: a.goals || (a.goal ? [a.goal] : []), level: a.level || '', daysPerWeek: a.daysPerWeek || 0, sessionMin: a.sessionMin || 0, setup: a.setup || '',
       injuries: a.injuries || [], injuryNote: a.injuryNote || '', conditions: a.conditions || [], conditionNote: a.conditionNote || '', diet: a.diet || '', sleepHrs: a.sleepHrs || '', job: a.job || '', smoke: a.smoke || '', alcohol: a.alcohol || '', tobacco: a.tobacco || '', habitNote: a.habitNote || '' }; }
   else { const c = ptThisCi(), lastW = PT && PT.checks.length ? PT.checks[PT.checks.length - 1].weightKg : PT && PT.doc && PT.doc.a ? PT.doc.a.weightKg : '';
     v = c ? { weightKg: c.weightKg, energy: c.energy, pain: c.pain, painNote: c.painNote || '', feedback: c.feedback, feedbackNote: c.feedbackNote || '', nextDays: c.nextDays, nextNote: c.nextNote || '' }
@@ -1035,7 +1053,7 @@ function vPTHome() {
       <div class="pt-week">${Array.from({ length: Math.max(tgt, done) }, (_, i) => `<span class="${i < done ? 'on' : ''}"></span>`).join('')}</div>
       <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
     <div class="card"><div class="row" style="align-items:center;margin-bottom:6px"><p class="h sp" style="margin:0">Mera form</p>${ro ? '' : '<button class="btn alt sm" data-a="go-form" type="button">Edit</button>'}</div>
-      <dl class="pt-dl"><div><dt>Goal</dt><dd>${esc((a.goals || [a.goal]).map(x => ptLab('goal', x)).join(', '))}</dd></div><div><dt>Level</dt><dd>${esc(ptLab('level', a.level))}</dd></div>
+      <dl class="pt-dl">${a.train ? `<div><dt>Training</dt><dd>${esc(ptLab('train', a.train))}</dd></div>` : ''}<div><dt>Goal</dt><dd>${esc((a.goals || [a.goal]).map(x => ptLab('goal', x)).join(', '))}</dd></div><div><dt>Level</dt><dd>${esc(ptLab('level', a.level))}</dd></div>
         <div><dt>Schedule</dt><dd>${a.daysPerWeek} din / hafta, ${a.sessionMin} min</dd></div><div><dt>Setup</dt><dd>${esc(ptLab('setup', a.setup))}</dd></div>
         <div><dt>Weight</dt><dd>${kg1(a.weightKg)} kg → ${kg1(a.targetKg)} kg</dd></div><div><dt>Height</dt><dd>${ptH(a.heightCm)}</dd></div>
         <div><dt>Injury</dt><dd>${a.injuries.includes('none') ? 'Koi nahi' : esc(a.injuries.map(x => ptLab('inj', x)).join(', '))}${a.injuryNote ? `<br><span class="mute">${esc(a.injuryNote)}</span>` : ''}</dd></div>
@@ -1067,6 +1085,7 @@ function vPTForm() {
       <div class="he-two"><div><label class="l" for="ptW">Abhi ka weight (kg)</label><input class="in" id="ptW" data-f="weightKg" type="number" inputmode="decimal" min="25" max="250" step="0.1" value="${esc(v.weightKg)}"></div>
         <div><label class="l" for="ptT">Target weight (kg)</label><input class="in" id="ptT" data-f="targetKg" type="number" inputmode="decimal" min="25" max="250" step="0.1" value="${esc(v.targetKg)}"></div></div>${fErr('weightKg')}${fErr('targetKg')}</fieldset>
     <fieldset class="card"><legend class="h">Goal aur level</legend>
+      <p class="l">Kya karna chahte ho?</p>${chips('train', PTO.train, v.train, false, 'train')}${fErr('train')}
       <p class="l">Goal kya hai? <span class="mute small">(ek se zyada chun sakte ho, sabse zaroori pehle)</span></p>${chips('goals', PTO.goal, v.goals, true, 'col goals')}${fErr('goals')}
       <p class="l">Training ka level</p>${chips('level', PTO.level, v.level, false, 'col')}${fErr('level')}</fieldset>
     <fieldset class="card"><legend class="h">Schedule aur setup</legend>
@@ -1144,6 +1163,7 @@ function ptCheck() {
     if (!(w >= 25 && w <= 250)) E.weightKg = 'Weight 25 se 250 kg ke beech likho.';
     if (!(t >= 25 && t <= 250)) E.targetKg = 'Target weight 25 se 250 kg ke beech likho.';
     if (!v.goals.length) E.goals = 'Kam se kam ek goal chuno.';
+    if (!v.train) E.train = 'Gym, Running ya Dono me se chuno.';
     for (const [k, m] of [['smoke', 'Smoking ke liye kuch chuno.'], ['alcohol', 'Alcohol ke liye kuch chuno.'], ['tobacco', 'Tobacco ke liye kuch chuno.'], ['level', 'Level chuno.'], ['daysPerWeek', 'Din chuno.'], ['sessionMin', 'Session ka time chuno.'], ['setup', 'Kahan train karoge, ye chuno.'], ['diet', 'Diet chuno.'], ['job', 'Kaam kaisa hai, ye chuno.']]) if (!v[k]) E[k] = m;
     if (!v.injuries.length) E.injuries = 'Koi injury nahi hai to "Koi nahi" chuno.'; else if (v.injuries.includes('other') && String(v.injuryNote).trim().length < 3) E.injuries = '"Kuch aur" chuna hai to note me likho kya injury hai.';
     if (!v.conditions.length) E.conditions = 'Koi condition nahi hai to "Koi nahi" chuno.'; else if (v.conditions.includes('other') && String(v.conditionNote).trim().length < 3) E.conditions = '"Kuch aur" chuna hai to note me likho kya condition hai.';
@@ -1169,7 +1189,7 @@ async function ptSave(noNav) {
     if (PTD.kind === 'form') {
       const cm = v.hUnit === 'cm' ? ptNum(v.heightCm) : (ptNum(v.ft) * 12 + (+v.inch || 0)) * 2.54, first = !ptSubmitted();
       const a = { name: clip(v.name, 40).replace(/\s+/g, ' '), age: +v.age, gender: v.gender, hUnit: v.hUnit, heightCm: Math.round(cm * 10) / 10, weightKg: kg1(ptNum(v.weightKg)), targetKg: kg1(ptNum(v.targetKg)),
-        goals: v.goals.slice(0, 5), level: v.level, daysPerWeek: +v.daysPerWeek, sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 9), injuryNote: clip(v.injuryNote, 500),
+        train: v.train, goals: v.goals.slice(0, 5), level: v.level, daysPerWeek: +v.daysPerWeek, sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 9), injuryNote: clip(v.injuryNote, 500),
         conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job, smoke: v.smoke, alcohol: v.alcohol, tobacco: v.tobacco, habitNote: clip(v.habitNote, 500) };
       const r = await window.cloudPT.saveA(a, first);
       PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null;
@@ -1271,7 +1291,7 @@ function swipeable(el, onDel = () => delRoutine(el.dataset.id)) {
   let x0 = 0, y0 = 0, dx = 0, base = 0, drag = false, decided = false, horiz = false;
   const set = (v, anim) => { card.style.transition = anim ? 'transform .22s ease' : 'none'; card.style.transform = v ? `translateX(${v}px)` : ''; el.classList.toggle('open', v <= -OPEN / 2); if (v < 0) el.classList.add('mv'); else if (anim) setTimeout(() => { if (!card.style.transform) el.classList.remove('mv'); }, 240); else el.classList.remove('mv'); del.tabIndex = v <= -OPEN / 2 ? 0 : -1; del.setAttribute('aria-hidden', v <= -OPEN / 2 ? 'false' : 'true'); };
   const closeOthers = () => view.querySelectorAll('.swipe.open').forEach(o => { if (o !== el) { o.querySelector('.swipe-card').style.transition = 'transform .22s ease'; o.querySelector('.swipe-card').style.transform = ''; o.classList.remove('open'); setTimeout(() => o.classList.remove('mv'), 240); } });
-  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
+  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip, textarea')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
   card.addEventListener('pointermove', e => { if (!drag) return; const mx = e.clientX - x0, my = e.clientY - y0;
     if (!decided && Math.hypot(mx, my) > 8) { decided = true; horiz = Math.abs(mx) > Math.abs(my); if (horiz) { closeOthers(); card.setPointerCapture(e.pointerId); const f = document.activeElement; if (f && card.contains(f)) f.blur(); } }
     if (!horiz) return; dx = mx; let v = base + dx; if (v > 0) v = 0; if (v < -OPEN) v = -OPEN - (-OPEN - v) * 0.25; set(v, false); });
@@ -1382,7 +1402,7 @@ let pendingShare = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1] || n
 const shareSeen = new Set();
 if (pendingShare) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
 async function openShared() {
-  if (!pendingShare || !S || !USER || document.querySelector('.modal.shared')) return;
+  if (!pendingShare || !S || !USER || profNeed() || document.querySelector('.modal.shared')) return;
   if (accMode() !== 'full') { if (RO()) { pendingShare = null; toast('Plan khatam hai, shared workout add nahi ho sakta'); } return; }
   if (window.__shBusy) return; window.__shBusy = true; try { await openShared2(); } finally { window.__shBusy = false; }
 }
@@ -1455,23 +1475,27 @@ function vRoutineEdit() {
       ${thumb(exById(it.ex), 'sm')}<b class="sp">${esc(exById(it.ex).name)}</b>
       
       <div class="ss-line ri-bot">${r.items.length > 1 || it.g ? ssChip(SI[i], i) : '<span></span>'}<div class="setsL small mute"><span>Sets</span><button class="stp" data-a="setsDn" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set kam karo" ${+it.sets <= 1 ? 'disabled' : ''}>−</button><input class="setsIn" type="number" inputmode="numeric" min="1" max="12" step="1" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"><button class="stp" data-a="setsUp" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set badhao" ${+it.sets >= 12 ? 'disabled' : ''}>+</button></div></div>
+      ${noteBox(it, i) || `<button class="linkb ri-note" data-a="note" data-i="${i}" type="button">📝 Note jodo</button>`}
       </div></div>`).join('') || '<p class="mute">Abhi koi exercise nahi.</p>'}</div>
-    <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
-    <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Workout delete</button><button class="btn sp" data-a="done" type="button">Save</button></div>`;
-  $('rName').oninput = e => { r.name = e.target.value.trim() ? e.target.value : ''; $('rName').classList.remove('bad'); $('rNameErr').textContent = ''; save(); };
+    <div class="row" style="margin-top:16px"><button class="btn red sp" data-a="del" type="button">Workout delete</button>${editSnap.isNew ? '<button class="btn sp" data-a="done" type="button">Save</button>' : `<button class="btn sp upd ${editDirty() ? '' : 'off'}" data-a="done" type="button">Update</button>`}</div>
+    <div class="fab-space" aria-hidden="true"></div>${ADD_FAB('add')}`;
+  $('rName').oninput = e => { r.name = e.target.value.trim() ? e.target.value : ''; $('rName').classList.remove('bad'); $('rNameErr').textContent = ''; save(); updBtn(); };
   if (!r.name) setTimeout(() => { const n = $('rName'); if (n && !n.value) n.focus(); }, 60);
-  view.oninput = e => { const t = e.target; if (t.dataset.sets == null) return; const v = num(t.value), ok = v != null && Number.isInteger(v) && v >= 1 && v <= 12;
+  view.oninput = e => { const t = e.target;
+    if (t.dataset.note != null) { const it = r.items[+t.dataset.note]; if (it) { it.note = t.value.slice(0, 300); if (!it.note) delete it.note; save(); updBtn(); } return; }
+    if (t.dataset.sets == null) return; const v = num(t.value), ok = v != null && Number.isInteger(v) && v >= 1 && v <= 12;
     t.classList.toggle('bad', !ok); if (ok) { r.items[+t.dataset.sets].sets = v; save(); const bx = t.parentNode; bx.querySelector('[data-a=setsDn]').disabled = v <= 1; bx.querySelector('[data-a=setsUp]').disabled = v >= 12; } };
   view.onchange = e => { const t = e.target; if (t.dataset.sets == null) return; const v = num(t.value), it = r.items[+t.dataset.sets];
     if (v == null || v < 1 || v > 12 || !Number.isInteger(v)) toast('Sets 1 se 12 ke beech rakho'); it.sets = Math.max(1, Math.min(12, Math.round(v || it.sets || 3))); t.value = it.sets; t.classList.remove('bad'); save(); const bx = t.parentNode; bx.querySelector('[data-a=setsDn]').disabled = it.sets <= 1; bx.querySelector('[data-a=setsUp]').disabled = it.sets >= 12; };
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises({ kind: 'routine', id: r.id });
+    if (a === 'note') { NOTE_OPEN.add(r.items[i]); render(); const t = view.querySelector(`[data-note="${i}"]`); if (t) t.focus(); return; }
     if (a === 'setsUp' || a === 'setsDn') { const it = r.items[i]; if (!it) return; const v = Math.max(1, Math.min(12, (Math.round(+it.sets) || 3) + (a === 'setsUp' ? 1 : -1)));
       it.sets = v; save(); const box = b.parentNode, inp = box.querySelector('.setsIn'); inp.value = v; inp.classList.remove('bad');
       box.querySelector('[data-a=setsDn]').disabled = v <= 1; box.querySelector('[data-a=setsUp]').disabled = v >= 12; return; }
     if (a === 'ss') ssMenu(r.items, i, () => { save(); render(); });
     if (a === 'del') ask(`"${r.name || 'Ye workout'}" delete karna hai?`, () => { const keep = editSnap && editSnap.id === r.id && !editSnap.isNew ? JSON.parse(editSnap.json) : r; if (keep.items.length || (keep.name || '').trim()) trashPut('routine', keep); S.routines = S.routines.filter(x => x !== r); editSnap = null; keepSnap(); save(); go('workout'); trashToast(); }, true);
-    if (a === 'done') { if (!nameOk()) return; editSnap = null; keepSnap(); toast('Workout save ho gaya ✓'); const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
+    if (a === 'done') { if (!nameOk()) return; const was = editSnap && !editSnap.isNew, ch = editDirty(); editSnap = null; keepSnap(); if (!was) toast('Workout save ho gaya ✓'); else if (ch) toast('Workout update ho gaya ✓'); const st = history.state || ROOT; if (st.d > 1 && !st.m) history.back(); else go('workout'); } };
   view.querySelectorAll('.ri-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = r.items[i]; if (!it || document.querySelector('.modal')) return;
     ask(`"${exById(it.ex).name}" ko is workout se hatana hai?`, () => { r.items.splice(i, 1); normGroups(r.items); save(); render(); toast('Exercise hata di'); }, true); }));
   sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); normGroups(r.items); save(); render(); });
@@ -1666,7 +1690,7 @@ function newExercise(name, cb) {
 /* ---------- active workout ---------- */
 function startWorkout(r) {
   if (S.active) return go('workout');
-  S.active = { id: uid(), name: r ? (r.name || 'Workout') : 'Workout', start: Date.now(), items: normGroups((r ? r.items : []).map(it => ({ ex: it.ex, ...(it.g ? { g: it.g } : {}), sets: Array.from({ length: Math.max(1, Math.min(12, +it.sets || 3)) }, () => ({ w: null, r: null, done: false })) }))) };
+  S.active = { id: uid(), name: r ? (r.name || 'Workout') : 'Workout', start: Date.now(), items: normGroups((r ? r.items : []).map(it => ({ ex: it.ex, ...(it.g ? { g: it.g } : {}), ...(it.note ? { note: it.note } : {}), sets: Array.from({ length: Math.max(1, Math.min(12, +it.sets || 3)) }, () => ({ w: null, r: null, done: false })) }))) };
   save(); go('workout');
 }
 let rest = null, restTick = null, SIA = [];
@@ -1723,7 +1747,9 @@ function exMenu(i) {
 function wkCardsHtml(A) { return `${A.items.length ? `<p class="small mute" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}Set hatane ke liye us set ko left swipe karo. ⋮ se aur options.</p>` : ''}
     <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>`; }
 function wkBind(A, extraClick) {
-  view.oninput = e => { const t = e.target; if (t.dataset.f == null) { extraClick && extraClick.input && extraClick.input(e); return; } const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, v = num(t.value);
+  view.oninput = e => { const t = e.target;
+    if (t.dataset.note != null) { const it = A.items[+t.dataset.note]; if (it) { it.note = t.value.slice(0, 300); if (!it.note) delete it.note; save(); } extraClick && extraClick.input && extraClick.input(e); return; }
+    if (t.dataset.f == null) { extraClick && extraClick.input && extraClick.input(e); return; } const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, v = num(t.value);
     s[f] = v; const ok = v == null || okVal(exType(exById(it.ex)), f, v);
     t.classList.toggle('bad', !ok && t.value !== ''); if (s.done && !ok) { s.done = false; t.closest('.sets').querySelectorAll(`[data-s="${t.dataset.s}"]`).forEach(x => { x.classList.remove('on'); x.parentElement.classList.remove('done'); }); }
     t.closest('.set-row') && t.closest('.set-row').classList.remove('need'); save(); };
@@ -1735,6 +1761,7 @@ function wkBind(A, extraClick) {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, si = +b.dataset.s;
     if (a === 'ss') return ssMenu(A.items, i, () => { save(); render(); });
     if (a === 'more') return exMenu(i);
+    if (a === 'note') { NOTE_OPEN.add(A.items[i]); render(); const t = view.querySelector(`[data-note="${i}"]`); if (t) t.focus(); return; }
     if (a === 'addSet') { const ss = A.items[i].sets; if (ss.length >= 20) return toast('Ek exercise me 20 se zyada sets nahi'); ss.push({ w: null, r: null, done: false }); save(); return render(); }
     if (a === 'rmSet') { A.items[i].sets.splice(si, 1); if (!A.items[i].sets.length) A.items.splice(i, 1); normGroups(A.items); save(); return render(); }
     if (a === 'rmEx') return ask(`${exById(A.items[i].ex).name} hatana hai?`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); }, true);
@@ -1769,9 +1796,8 @@ function vActive() {
   $('topRight').innerHTML = `<span class="mute small" id="elapsed">${fmtDur((Date.now() - A.start) / 1000)}</span>`;
   view.innerHTML = `<div class="aw-title" id="awTitle">${awTitle(A)}</div>
     ${wkCardsHtml(A)}
-    <button class="btn alt wide" data-a="add" type="button">+ Exercise jodo</button>
     <div class="row" style="margin-top:14px"><button class="btn red sp" data-a="cancel" type="button">Cancel</button><button class="btn sp" data-a="finish" type="button">✓ Finish</button></div>
-    <div style="height:70px"></div>`;
+    <div class="fab-space" aria-hidden="true"></div>${ADD_FAB('add')}`;
   $('awTitle').onclick = e => { if (e.target.closest('[data-a=shareA]')) { e.stopPropagation(); return shareRoutine(activeAsPlan()); }
     if (!e.target.closest('[data-a=rename]')) return; e.stopPropagation(); renameActive(); };
   wkBind(A, { click: a => {
@@ -1789,6 +1815,28 @@ function prSet(ex) {
     if (!best || (hasW ? (st.w || 0) > (best.w || 0) || ((st.w || 0) === (best.w || 0) && (st.r || 0) > (best.r || 0)) : (st.r || 0) > (best.r || 0))) best = st; }
   return best && (hasW ? best.w > 0 : best.r > 0) ? best : null;
 }
+/* "+ Exercise jodo" stays fixed at the bottom while building or editing a workout */
+const ADD_FAB = (a, cls = '') => `<button class="add-fab ${cls}" data-a="${a}" type="button"><span aria-hidden="true">+</span> Exercise jodo</button>`;
+/* while typing, the phone keyboard pushes fixed buttons up over the fields: hide them till typing ends */
+let vvMax = 0;
+function kbCheck() { const vv = window.visualViewport, h = vv ? vv.height : innerHeight; vvMax = Math.max(vvMax, h);
+  const a = document.activeElement, field = !!a && a.matches('input:not([type=checkbox]):not([type=radio]), textarea, select');
+  document.body.classList.toggle('typing', field && h < vvMax - 150); }   /* a field has focus and the screen got much shorter: the keyboard is up */
+document.addEventListener('focusin', () => setTimeout(kbCheck, 250));
+document.addEventListener('focusout', () => setTimeout(kbCheck, 60));
+if (window.visualViewport) visualViewport.addEventListener('resize', kbCheck); else addEventListener('resize', kbCheck);
+/* Update button on an edit page: dark till something changes, green after */
+function updBtn() {
+  const b = view.querySelector('.upd'); if (!b) return;
+  const d = tab === 'history' ? hDirty() : tab === 'workout' && sub === 'routine' ? editDirty() : false;
+  b.classList.toggle('off', !d);
+}
+['input', 'change'].forEach(ev => document.addEventListener(ev, () => setTimeout(updBtn, 0)));
+document.addEventListener('click', () => setTimeout(updBtn, 0));
+/* a note per exercise (seat height, grip, how it felt); the box opens with "+ Note" or when there is text */
+const NOTE_OPEN = new WeakSet();
+const noteBox = (it, i) => it.note || NOTE_OPEN.has(it) ? `<textarea class="in ex-note" data-note="${i}" rows="2" maxlength="300" placeholder="Note likho: jaise seat 4 number, grip wide, kandhe me khinchav" aria-label="${esc(exById(it.ex).name)}: note">${esc(it.note || '')}</textarea>` : '';
+const noteBtn = (it, i) => it.note || NOTE_OPEN.has(it) ? '' : `<button class="btn alt sm" data-a="note" data-i="${i}" type="button">📝 Note</button>`;
 function exCard(it, i) {
   const ex = exById(it.ex), prev = lastSets(it.ex, CUR && CUR._before || Infinity), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
   const inf = SIA[i];
@@ -1802,7 +1850,7 @@ function exCard(it, i) {
       ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.25" min="0.5" max="500" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
       <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}"></div>
       <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div></div>`; }).join('')}
-    </div><div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button><span class="ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</span></div></div></div>`;
+    </div>${noteBox(it, i)}<div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button>${noteBtn(it, i)}<span class="ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</span></div></div></div>`;
 }
 function toggleSet(i, si) {
   const it = CUR.items[i], s = it.sets[si], p = prevAt(lastSets(it.ex, CUR._before || Infinity), it.sets.length, si);
@@ -1826,11 +1874,11 @@ function toggleSet(i, si) {
   save(); render();
 }
 function startRest() { if (S.settings.restOn === false) return; rest = { end: Date.now() + S.settings.rest * 1000, total: S.settings.rest }; clearInterval(restTick); restTick = setInterval(drawRest, 250); drawRest(); }
-function stopRest() { rest = null; clearInterval(restTick); const r = $('rest'); if (r) r.remove(); }
+function stopRest() { rest = null; clearInterval(restTick); const r = $('rest'); if (r) r.remove(); document.body.classList.remove('resting'); }
 function beep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.value = .2; o.start(); o.stop(c.currentTime + .35); } catch (e) { } try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) { } }
 function drawRest() {
   const el = $('elapsed'); if (el && S.active) el.textContent = fmtDur((Date.now() - S.active.start) / 1000);
-  if (!rest || !S.active || tab !== 'workout') { const r = $('rest'); if (r) r.remove(); return; }
+  if (!rest || !S.active || tab !== 'workout') { const r = $('rest'); if (r) r.remove(); document.body.classList.remove('resting'); return; }
   const left = (rest.end - Date.now()) / 1000;
   if (left <= 0) { beep(); stopRest(); toast('Rest khatam, agla set!'); return; }
   let box = $('rest');
@@ -1838,6 +1886,7 @@ function drawRest() {
     box.innerHTML = `<span class="t" id="restT"></span><span class="sp small mute">Rest</span><button class="btn alt sm" data-r="-15" type="button">−15</button><button class="btn alt sm" data-r="15" type="button">+15</button><button class="btn cy sm" data-r="skip" type="button">Skip</button><i class="bar" id="restB"></i>`;
     box.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; if (b.dataset.r === 'skip') return stopRest(); rest.end += +b.dataset.r * 1000; rest.total = Math.max(rest.total, (rest.end - Date.now()) / 1000); drawRest(); };
     document.body.appendChild(box); }
+  document.body.classList.add('resting');
   $('restT').textContent = fmtDur(left); $('restB').style.width = Math.max(0, Math.min(100, left / rest.total * 100)) + '%';
 }
 setInterval(() => { if (S && S.active && tab === 'workout') { const el = $('elapsed'); if (el) el.textContent = fmtDur((Date.now() - S.active.start) / 1000); } }, 1000);
@@ -1850,7 +1899,7 @@ function finish() {
     for (let j = 0; j < it.sets.length; j++) { const s = it.sets[j]; if (!s.done) continue;
       const f = hasW && !okVal(T, 'w', s.w) ? 'w' : !okVal(T, 'r', s.r) ? 'r' : null;
       if (f) { toast(`${exById(it.ex).name}, set ${j + 1}: ${limMsg(T, f)}`); const el = view.querySelector(`input[data-f="${f}"][data-i="${i}"][data-s="${j}"]`); if (el) { el.classList.add('bad'); el.scrollIntoView({ block: 'center' }); } return; } } }
-  A.end = Date.now(); A.items = normGroups(A.items.map(it => ({ ...it, sets: it.sets.filter(s => s.done) })).filter(it => it.sets.length));
+  A.end = Date.now(); A.items = normGroups(A.items.map(it => { const o = { ...it, sets: it.sets.filter(s => s.done) }; if (o.note != null) { o.note = String(o.note).trim().slice(0, 300); if (!o.note) delete o.note; } return o; }).filter(it => it.sets.length));
   const prs = [];
   for (const it of A.items) { const b = bests(it.ex, A.start), name = exById(it.ex).name; if (!lastSets(it.ex, A.start)) continue;
     const mw = Math.max(...it.sets.map(s => s.w || 0)), me = Math.max(...it.sets.map(s => e1rm(s.w || 0, s.r || 0)));
@@ -1916,7 +1965,7 @@ function vHistory() {
       <div class="cal-legend"><span><i class="lg on"></i>Workout hua</span><span><i class="lg skip"></i>Skip</span>${pastDays ? `<span class="cal-rate">${doneDays.size}/${pastDays} din</span>` : ''}</div>
     </section>
     <div class="hist-sum"><div><b>${ws.length}</b><span>Workouts</span></div><div><b>${time < 3600000 ? Math.round(time / 60000) + '<small>m</small>' : (time / 3600000).toFixed(time >= 36000000 ? 0 : 1) + '<small>h</small>'}</b><span>Gym time</span></div></div>
-    <p class="hist-month">Is mahine ke workouts</p>`;
+    <div class="hist-mrow"><p class="hist-month">Is mahine ke workouts</p>${RO() ? '' : '<button class="btn alt sm" data-a="newW" type="button">+ Workout jodo</button>'}</div>`;
   html += ws.length ? ws.map(w => { const d = new Date(w.start), names = w.items.map(it => exById(it.ex).name), prs = (w.prs || []).length;
     return `<button class="hist-card" data-id="${w.id}" type="button">
       <span class="hc-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></span>
@@ -1928,6 +1977,7 @@ function vHistory() {
   view.innerHTML = html;
   view.onclick = e => { const a = e.target.closest('[data-a]');
     if (a && a.dataset.a === 'pickM') return pickMonth(minY, cur);
+    if (a && a.dataset.a === 'newW') { hDraft = null; return go('history', 'e:new'); }
     if (a && (a.dataset.a === 'prevM' || a.dataset.a === 'nextM')) { histMonth = new Date(y, mo + (a.dataset.a === 'prevM' ? -1 : 1), 1); try { sessionStorage.setItem('arc_hm', histMonth.getTime()); } catch (x) { } render(); return; }
     const b = e.target.closest('[data-id]'); if (b) go('history', b.dataset.id); };
 }
@@ -1945,13 +1995,13 @@ function vDetail() {
     <div class="det-list">${(SID = ssInfo(w.items)) && w.items.map((it, k) => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
       const key = s => T.k === 'wr' || T.k === 'wd' ? (s.w || 0) * 1000 + (s.r || 0) : (s.r || 0), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b>${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
-        <div class="det-sets">${it.sets.map((s, j) => `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n">${j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${s === best && done.length > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`).join('')}</div></div>`; }).join('')}</div>
+        ${it.note ? `<p class="det-note">📝 ${esc(it.note)}</p>` : ''}<div class="det-sets">${it.sets.map((s, j) => `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n">${j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${s === best && done.length > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`).join('')}</div></div>`; }).join('')}</div>
     ${RO() ? '<p class="small mute ro-note">🔒 Plan khatam: ye workout sirf dekh sakte ho.</p>' : `<div class="rv-actions rv-dock"><button class="btn wide" data-a="again" type="button">↻ Dobara karo</button><button class="btn alt" data-a="hedit" type="button">Edit</button><button class="icon-btn danger" data-a="del" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'back') history.back();
     if (b.dataset.a === 'del') ask('Ye workout history se delete karna hai?', () => { trashPut('workout', w); S.workouts = S.workouts.filter(x => x !== w); save(); go('history'); trashToast(); }, true);
     if (b.dataset.a === 'hedit') { hDraft = null; go('history', 'e:' + w.id); }
-    if (b.dataset.a === 'again') { if (S.active) return toast('Pehle chal raha workout khatam karo'); startWorkout({ name: w.name, items: w.items.map(it => ({ ex: it.ex, g: it.g, sets: it.sets.length })) }); go('workout'); } };
+    if (b.dataset.a === 'again') { if (S.active) return toast('Pehle chal raha workout khatam karo'); startWorkout({ name: w.name, items: w.items.map(it => ({ ex: it.ex, g: it.g, sets: it.sets.length, ...(it.note ? { note: it.note } : {}) })) }); go('workout'); } };
 }
 
 /* ---------- charts ---------- */
@@ -2154,13 +2204,14 @@ function hSave(w) {
   if (h != null && (!Number.isInteger(h) || h < 0 || h > 12)) return err('Ghante 0 se 12 ke beech likho.');
   if (m != null && (!Number.isInteger(m) || m < 0 || m > 59)) return err('Minute 0 se 59 ke beech likho.');
   const dur = (h || 0) * 60 + (m || 0); if (dur < 1) return err('Workout kam se kam 1 minute ka hona chahiye.'); if (dur > 720) return err('Workout 12 ghante se lamba nahi ho sakta.');
-  if (!D.items.length) return err('Kam se kam ek exercise chahiye. Poora hatana ho to Delete use karo.');
+  if (!D.items.length) return err(D.id === 'new' ? 'Kam se kam ek exercise jodo (neeche "+ Exercise jodo" dabao).' : 'Kam se kam ek exercise chahiye. Poora hatana ho to Delete use karo.');
   if (openSetsBlock(D, 'Save karne')) return false;
   for (let a = 0; a < D.items.length; a++) { const it = D.items[a], T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
     for (let b = 0; b < it.sets.length; b++) { const x = it.sets[b], f = hasW && !okVal(T, 'w', x.w) ? 'w' : !okVal(T, 'r', x.r) ? 'r' : null;
       if (f) { const el = view.querySelector(`input[data-f="${f}"][data-i="${a}"][data-s="${b}"]`); if (el) { el.classList.add('bad'); el.scrollIntoView({ block: 'center' }); } toast(`${exById(it.ex).name}, set ${b + 1}: ${limMsg(T, f)}`); return false; } } }
-  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, done: true })) }; if (it.g) o.g = it.g; return o; })) });
-  S.workouts.sort((x, y) => x.start - y.start); hDraft = null; save(); toast('Workout update ho gaya ✓'); return true;
+  if (!w) { w = { id: uid() }; S.workouts.push(w); }   /* a workout typed in from History */
+  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, done: true })) }; if (it.g) o.g = it.g; const n = String(it.note || '').trim().slice(0, 300); if (n) o.note = n; return o; })) });
+  S.workouts.sort((x, y) => x.start - y.start); const isNew = hDraft.id === 'new'; hDraft = null; save(); toast(isNew ? 'Workout History me jud gaya ✓' : 'Workout update ho gaya ✓'); return true;
 }
 /* leaving the edit page with changes: save / throw away / keep editing */
 function askLeaveH(then, noHist) {
@@ -2174,11 +2225,13 @@ function askLeaveH(then, noHist) {
       if (a.dataset.a === 'drop') { hDraft = null; setTimeout(then, 80); toast('Changes hata diye'); } }, noHist);
   lm.classList.add('leave'); if (noHist) lm.classList.add('nohist');
 }
+/* History → "+ Workout jodo": a workout done earlier, typed in from zero (id 'new' until it is saved) */
+function newWorkoutDraft() { const end = Date.now(), start = end - 60 * 60000; return { id: 'new', name: 'Workout', start, end, items: [] }; }
 function vHEdit() {
-  const id = String(sub).slice(2), w = S.workouts.find(x => x.id === id); if (!w) return go('history');
-  if (!hDraft || hDraft.id !== id) hStart(w);
+  const id = String(sub).slice(2), isNew = id === 'new', w = isNew ? null : S.workouts.find(x => x.id === id); if (!w && !isNew) return go('history');
+  if (!hDraft || hDraft.id !== id) { hStart(w || newWorkoutDraft()); if (isNew) { hDraft._d0 = hDraft0; } }
   const D = hDraft, today = new Date(); CUR = D; CURMODE = 'hedit';
-  view.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="cancel" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Workout edit karo</p></div>
+  view.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="cancel" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">${isNew ? 'Naya workout likho' : 'Workout edit karo'}</p></div>
     <div class="card he-card"><label class="l" for="heN">Naam</label><input class="in" id="heN" maxlength="40" value="${esc(D.name || '')}" autocomplete="off">
       <div class="he-two"><div><label class="l" for="heD">Date</label><input class="in" id="heD" type="date" min="2000-01-01" max="${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}" value="${D._d}"></div>
       <div><label class="l" for="heT">Shuru ka time</label><input class="in" id="heT" type="time" value="${D._t}"></div></div>
@@ -2186,8 +2239,8 @@ function vHEdit() {
       <label class="he-dur"><input class="in" id="heM" type="number" inputmode="numeric" min="0" max="59" step="1" value="${esc(D._m)}"><span>minute</span></label></div>
       <p class="small" id="heErr" role="alert" style="color:var(--bad);margin:8px 2px 0;min-height:1.2em"></p></div>
     ${wkCardsHtml(D)}
-    <button class="btn alt wide" data-a="addEx" type="button" style="margin:4px 0 12px">+ Exercise jodo</button><div style="height:90px" aria-hidden="true"></div>
-    <div class="rv-actions rv-dock"><button class="icon-btn danger" data-a="delH" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="btn alt" data-a="cancel" type="button">Cancel</button><button class="btn wide" data-a="saveH" type="button">Save karo</button></div>`;
+    <div class="fab-space dock" aria-hidden="true"></div>${ADD_FAB('addEx', 'over-dock')}
+    <div class="rv-actions rv-dock">${isNew ? '' : `<button class="icon-btn danger" data-a="delH" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}<button class="btn alt" data-a="cancel" type="button">Cancel</button>${isNew ? '<button class="btn wide" data-a="saveH" type="button">Save karo</button>' : `<button class="btn wide upd ${hDirty() ? '' : 'off'}" data-a="saveH" type="button">Update</button>`}</div>`;
   const top = { heN: 'name', heD: '_d', heT: '_t', heH: '_h', heM: '_m' };
   wkBind(D, {
     input: e => { const k = top[e.target.id]; if (k) { D[k] = e.target.value; $('heErr').textContent = ''; } },
@@ -2195,7 +2248,7 @@ function vHEdit() {
       if (a === 'cancel') return history.back();
       if (a === 'delH') return ask('Ye workout history se delete karna hai?', () => { trashPut('workout', w); S.workouts = S.workouts.filter(x => x !== w); hDraft = null; CUR = null; save(); go('history'); trashToast(); }, true);
       if (a === 'addEx') return pickExercises(ids => { ids.forEach(x => D.items.push({ ex: x, sets: [{ w: null, r: null, done: false }] })); render(); });
-      if (a === 'saveH' && hSave(w)) history.back(); } });
+      if (a === 'saveH') { if (!isNew && !hDirty()) { hDraft = null; return history.back(); } if (hSave(w)) history.back(); } } });
 }
 /* More → Workouts share karo: saved workouts listed like the Workout page, tap one to share it */
 function vShareList() {
@@ -2255,9 +2308,9 @@ function vMore() {
       <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>
     <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
       <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button>${RO() ? '' : '<label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label>'}</div></div>
-    <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p>
-      ${RO() ? '' : '<button class="btn red wide" data-a="reset" type="button">Saara data mitao</button>'}</div>
+    <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p></div>
     ${socialCard()}
+    ${RO() ? '' : '<div class="card acc-del"><p class="h" style="margin-top:0">Saara data mitao</p><p class="small mute" style="margin:0 0 10px">Workouts, history aur apni exercises mit jayengi. Account aur login rahega.</p><button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>'}
     <div class="card acc-del"><p class="h" style="margin-top:0">Account delete karo</p><p class="small mute" style="margin:0 0 10px">Aapka account aur saara online data hamesha ke liye mit jayega.</p>
       <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `${RO() ? `<div class="card plan-over-card"><p class="h" style="margin-top:0">⌛ Plan khatam ho gaya</p><p class="small mute" style="margin:0 0 10px">History aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.</p>${waBtn('renew')}</div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
@@ -2302,6 +2355,18 @@ function vMore() {
 
 /* ---------- start ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+/* an app left open for hours keeps its old code: when it comes back to the screen, look for a newer version and offer it */
+const APP_V = +((document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || 0);
+let verT = 0;
+async function verCheck() {
+  if (!APP_V || Date.now() - verT < 60000 || $('verBar')) return; verT = Date.now();
+  try { const t = await (await fetch('index.html?x=' + Date.now(), { cache: 'no-store' })).text(), v = +((t.match(/app\.js\?v=(\d+)/) || [])[1] || 0);
+    if (v > APP_V && !$('verBar')) { const b = document.createElement('div'); b.id = 'verBar'; b.className = 'ver-bar'; b.setAttribute('role', 'status');
+      b.innerHTML = '<span class="sp"><b>Naya update aaya hai</b><span>Aapka data safe rahega.</span></span><button class="btn sm" type="button">Update karo</button>';
+      b.querySelector('button').onclick = () => location.reload(); document.body.appendChild(b); } } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verCheck(); });
+setInterval(verCheck, 15 * 60000); setTimeout(verCheck, 20000);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 /* fast start: show the last account's data from this phone while the cloud connects */
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }

@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=72', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=73', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -146,6 +146,7 @@ const dayId = id => new Date(id + 'T00:00:00').toLocaleDateString('en-IN', { day
 const k1 = v => Math.round((+v || 0) * 10) / 10;
 const pace = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const PTL = {
+  train: { gym: 'Gym (strength training)', run: 'Running only', both: 'Both gym and running' },
   goal: { fatloss: 'Fat loss', muscle: 'Muscle gain', stamina: 'Running stamina', marathon: 'Marathon prep', general: 'General fitness' },
   level: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
   setup: { gym: 'Commercial gym', home_none: 'Home, no equipment', home_db: 'Home, dumbbells / bands', run_only: 'Running only (track / road)' },
@@ -197,6 +198,7 @@ function profileText(c, a, P) {
 - Age / Gender: ${a.age} / ${a.gender}
 - Height: ${hFmt(a.heightCm)}
 - Current weight: ${k1(a.weightKg)} kg | Target weight: ${k1(a.targetKg)} kg (${a.targetKg < a.weightKg ? 'lose ' + k1(a.weightKg - a.targetKg) : a.targetKg > a.weightKg ? 'gain ' + k1(a.targetKg - a.weightKg) : 'maintain'}${a.targetKg !== a.weightKg ? ' kg' : ''})
+- Wants to do: ${a.train ? PTL.train[a.train] : 'not given'}
 - Goals (client's priority order): ${goalsOf(a).join(', ')}
 - Training level: ${PTL.level[a.level] || a.level}
 - Availability: ${a.daysPerWeek} days per week, ${a.sessionMin} minutes per session
@@ -229,7 +231,7 @@ function weekPrompt(c, P, W, L) {
   const a = P.a, end = now(), from = end - 7 * DAY, cur = stats(W, from, end), prev = stats(W, from - 7 * DAY, from);
   const last = L[L.length - 1], before = L.length > 1 ? L[L.length - 2] : null;
   const target = before && before.nextDays != null ? before.nextDays : a.daysPerWeek, wk = last ? (last.week || L.length) : L.length;
-  const exLine = w => w.items.map(it => { const ex = exInfo(it.ex, W.custom), done = it.sets.filter(s => s.done); return done.length ? `${ex.name} ${done.map(s => setText(ex, s)).join(', ')}` : ''; }).filter(Boolean).join('; ');
+  const exLine = w => w.items.map(it => { const ex = exInfo(it.ex, W.custom), done = it.sets.filter(s => s.done); return done.length ? `${ex.name} ${done.map(s => setText(ex, s)).join(', ')}${it.note ? ` (client note: "${it.note}")` : ''}` : ''; }).filter(Boolean).join('; ');
   const sess = cur.ws.map(w => `  - ${new Date(w.start).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}: ${w.name || 'Workout'} (${Math.round(((w.end || w.start) - w.start) / 60000)} min): ${exLine(w) || 'no sets marked done'}`).join('\n');
   const runs = cur.runs.map(r => `  - ${dayId(r.date)}: ${k1(r.km)} km in ${pace(r.sec || 0)}${+r.km >= 1 && r.sec ? ` (${pace(r.sec / r.km)} /km)` : ''}${r.note ? ` "${r.note}"` : ''}`).join('\n');
   const ci = last ? `SUNDAY CHECK-IN (${dayId(last.id)})${last.id < ymdA(new Date(end - 7 * DAY)) ? ' — NOTE: this is an older check-in, the client has not filled this week\'s yet' : ''}
@@ -308,7 +310,7 @@ async function secPT(c, body) {
     <div class="card"><h3>Assessment form</h3><p class="meta">${dtt(P.submittedAt)} ko bhara${P.updatedAt > P.submittedAt + 6e4 ? `, ${dtt(P.updatedAt)} ko badla` : ''}.</p>
       ${flag(a.injuries) || flag(a.conditions) || HB_HI(a) ? `<div class="med"><b>Dhyan rakho</b>${HB_HI(a) ? `<p>Aadat: ${esc(habitsLine(a))}</p>` : ''}${flag(a.injuries) ? `<p>Injury: ${esc(lst(PTL.inj, a.injuries))}${a.injuryNote ? ` — "${esc(a.injuryNote)}"` : ''}</p>` : ''}${flag(a.conditions) ? `<p>Health: ${esc(lst(PTL.cond, a.conditions))}${a.conditionNote ? ` — "${esc(a.conditionNote)}"` : ''}</p>` : ''}</div>` : ''}
       <dl class="dl"><div><dt>Naam</dt><dd>${esc(a.name)}</dd></div><div><dt>Age / Gender</dt><dd>${a.age} / ${esc(a.gender)}</dd></div><div><dt>Height</dt><dd>${hFmt(a.heightCm)}</dd></div>
-        <div><dt>Weight</dt><dd>${k1(a.weightKg)} kg → target ${k1(a.targetKg)} kg</dd></div><div><dt>Goal</dt><dd>${esc(goalsOf(a).join(', '))}</dd></div><div><dt>Level</dt><dd>${PTL.level[a.level]}</dd></div>
+        <div><dt>Weight</dt><dd>${k1(a.weightKg)} kg → target ${k1(a.targetKg)} kg</dd></div><div><dt>Training</dt><dd>${a.train ? PTL.train[a.train] : '—'}</dd></div><div><dt>Goal</dt><dd>${esc(goalsOf(a).join(', ')) || '—'}</dd></div><div><dt>Level</dt><dd>${PTL.level[a.level]}</dd></div>
         <div><dt>Schedule</dt><dd>${a.daysPerWeek} din / hafta, ${a.sessionMin} min</dd></div><div><dt>Setup</dt><dd>${PTL.setup[a.setup]}</dd></div>
         <div><dt>Injury</dt><dd>${flag(a.injuries) ? esc(lst(PTL.inj, a.injuries)) : 'Koi nahi'}</dd></div><div><dt>Health</dt><dd>${flag(a.conditions) ? esc(lst(PTL.cond, a.conditions)) : 'Koi nahi'}</dd></div>
         <div><dt>Diet</dt><dd>${PTL.diet[a.diet]}</dd></div><div><dt>Neend</dt><dd>${a.sleepHrs} ghante</dd></div><div><dt>Kaam</dt><dd>${PTL.job[a.job]}</dd></div>
@@ -531,7 +533,7 @@ async function secWorkouts(c, body) {
       return `<details class="wk"><summary><span class="wd"><b>${d.getDate()}</b><small>${d.toLocaleDateString('en-IN', { month: 'short' })}</small></span>
         <span class="sp"><b>${esc(w.name || 'Workout')}</b><span class="meta">${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, ${mins} min, ${sets} sets${vol ? ', ' + Math.round(vol).toLocaleString('en-IN') + ' kg' : ''}</span></span>${I.chev}</summary>
         <div class="wx">${w.items.map(it => { const ex = exInfo(it.ex, W.custom);
-          return `<div class="wxi"><b>${esc(ex.name)}</b><span class="sets">${it.sets.map((s, i) => `<span class="${s.done ? '' : 'skip'}">${setText(ex, s)}</span>`).join('')}</span></div>`; }).join('') || '<p class="meta">Koi exercise nahi</p>'}</div></details>`; }).join('')}</div>`
+          return `<div class="wxi"><b>${esc(ex.name)}</b><span class="sets">${it.sets.map((s, i) => `<span class="${s.done ? '' : 'skip'}">${setText(ex, s)}</span>`).join('')}</span>${it.note ? `<span class="wxn">📝 ${esc(it.note)}</span>` : ''}</div>`; }).join('') || '<p class="meta">Koi exercise nahi</p>'}</div></details>`; }).join('')}</div>`
       : `<p class="empty">${group(c) === 'pending' ? 'Approval ke baad yahan workouts dikhenge.' : 'Abhi tak koi workout save nahi hua.'}</p>`}`;
 }
 /* exercise name and set format, same rules as the app (built-in, admin-added, or the client's own) */
@@ -713,6 +715,18 @@ $('inst').onclick = async () => {
     <button class="btn alt" type="button" data-x style="width:100%;margin-top:14px">Theek hai</button>`);
 };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(window.ADMIN_SW || 'sw.js').catch(() => { });
+/* the installed admin app can stay open for hours on old code: when it comes back to the screen, offer the newer version */
+const ADM_V = +((document.querySelector('script[src*="admin.js"]') || { src: '' }).src.split('v=')[1] || 0);
+let admVerT = 0;
+async function admVerCheck() {
+  if (!ADM_V || Date.now() - admVerT < 60000 || $('verBar')) return; admVerT = Date.now();
+  try { const t = await (await fetch(location.pathname + '?x=' + Date.now(), { cache: 'no-store' })).text(), v = +((t.match(/admin\.js\?v=(\d+)/) || [])[1] || 0);
+    if (v > ADM_V && !$('verBar')) { const b = document.createElement('div'); b.id = 'verBar'; b.className = 'ver-bar'; b.setAttribute('role', 'status');
+      b.innerHTML = '<span class="sp"><b>Naya update aaya hai</b><span>Reload karke naya version lo.</span></span><button class="btn" type="button">Update karo</button>';
+      b.querySelector('button').onclick = () => location.reload(); document.body.appendChild(b); } } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') admVerCheck(); });
+setInterval(admVerCheck, 15 * 60000); setTimeout(admVerCheck, 20000);
 
 function loginView(msg) {
   $('tabs').hidden = true; $('fab').hidden = true; $('out').hidden = !USER; $('refresh').hidden = true; document.body.classList.remove('on-page');
