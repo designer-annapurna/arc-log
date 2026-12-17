@@ -115,7 +115,7 @@ async function load(user) {
 const WA_DEFAULT = '916375996245';   /* Abhinav's WhatsApp; the admin page can change it (config/app) */
 let accUnsub = null, readOk = false, WA = WA_DEFAULT;
 const isAdminUser = u => (u.email || '').toLowerCase() === ADMIN && u.emailVerified !== false;
-const accFrom = d => ({ status: d.status || 'pending', unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', phoneAt: +d.phoneAt || 0, age: d.age || null, gender: d.gender || '', wa: WA });
+const accFrom = d => ({ status: d.status || 'pending', pt: !!d.isPTClient, unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', phoneAt: +d.phoneAt || 0, age: d.age || null, gender: d.gender || '', wa: WA });
 async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app')); WA = (c.exists() && String(c.data().wa || '').replace(/\D/g, '')) || WA_DEFAULT; } catch (e) { } }
 function afterAccess(user) {
   const m = App.accMode(), canRead = m === 'full' || m === 'ro';
@@ -129,7 +129,7 @@ function pendingProfile(user) {
 }
 /* forget this login's data kept on the phone (old workouts, profile, plan) */
 function freshStart(uid) {
-  try { localStorage.removeItem('arclog_v1_' + uid); } catch (e) { }
+  try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem('arclog_pt_' + uid); } catch (e) { }
   App.dropData && App.dropData(uid);
 }
 async function accessCheck(user) {
@@ -205,6 +205,27 @@ window.cloudProfile = async (p, phoneOnly) => {
   const data = phoneOnly ? { phone: p.phone || '', phoneAt: +p.phoneAt || Date.now() } : { name: String(p.name || '').slice(0, 40), age: p.age || null, gender: String(p.gender || '').slice(0, 20), phone: p.phone || '', phoneAt: +p.phoneAt || 0 };
   try { await updateDoc(doc(db, 'access', u.uid), data); return true; } catch (e) { return false; }
 };
+/* ---------- PT (personal training) ----------
+   pt/{uid} = { a: assessment form, submittedAt, updatedAt, requestAt, requestNote, source }
+   pt/{uid}/checkins/{Sunday YYYY-MM-DD} = weekly check-in. Only this client and the admin can read them.
+   Writes wait at most a few seconds: offline, Firestore keeps them on the phone and sends them later. */
+const msOf = x => !x ? 0 : typeof x === 'number' ? x : x.toMillis ? x.toMillis() : x.seconds != null ? x.seconds * 1000 : 0;
+const soon = (p, ms = 7000) => Promise.race([p, new Promise(r => setTimeout(() => r('queued'), ms))]);
+const ptUser = () => { const u = auth.currentUser; if (!u || isAdminUser(u)) throw Object.assign(new Error('no user'), { code: 'no-user' }); return u; };
+window.cloudPT = {
+  async get() {
+    const u = ptUser(), [d, cs] = await Promise.all([getDoc(doc(db, 'pt', u.uid)), getDocs(collection(db, 'pt', u.uid, 'checkins'))]);
+    const x = d.exists() ? d.data() : null;
+    return { doc: x ? { a: x.a || null, submittedAt: msOf(x.submittedAt), updatedAt: msOf(x.updatedAt), requestAt: msOf(x.requestAt), requestNote: x.requestNote || '' } : null,
+      checks: cs.docs.map(c => { const v = c.data(); return { ...v, id: c.id, at: msOf(v.at), updatedAt: msOf(v.updatedAt) }; }).sort((a, b) => a.id < b.id ? -1 : 1) };
+  },
+  saveA(a, first) { const u = ptUser();
+    return soon(setDoc(doc(db, 'pt', u.uid), first ? { a, submittedAt: serverTimestamp(), updatedAt: serverTimestamp() } : { a, updatedAt: serverTimestamp() }, { merge: true })); },
+  request(note, source) { const u = ptUser();
+    return soon(setDoc(doc(db, 'pt', u.uid), { requestAt: serverTimestamp(), requestNote: String(note || '').slice(0, 300), source: source === 'link' ? 'link' : 'app' }, { merge: true })); },
+  checkin(id, data, first) { const u = ptUser();
+    return soon(setDoc(doc(db, 'pt', u.uid, 'checkins', id), { ...data, ...(first ? { at: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true })); }
+};
 window.cloudAccessCheck = () => auth.currentUser ? accessCheck(auth.currentUser) : null;
 /* approve / extend / revoke on the admin page shows up here at once */
 function watchAccess(user) {
@@ -256,11 +277,12 @@ window.cloudDelete = () => {
         else await reauthenticateWithPopup(u, google);
         const uid = u.uid, refs = [doc(db, 'users', uid)];
         for (const c of ['workouts', 'runs']) (await getDocs(collection(db, 'users', uid, c))).forEach(d => refs.push(d.ref));
+        (await getDocs(collection(db, 'pt', uid, 'checkins'))).forEach(d => refs.push(d.ref)); refs.push(doc(db, 'pt', uid));   /* PT form and check-ins go too */
         for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
         uidNow = null; clearTimeout(timer); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
         /* leave a note for the admin: details and plan stay in access/{uid}, shown under Deleted */
         if (!isAdminUser(u)) try { await updateDoc(doc(db, 'access', uid), { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'self' }); } catch (x) { }
-        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); localStorage.removeItem('arclog_pending_profile'); } catch (x) { }
+        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); localStorage.removeItem('arclog_pending_profile'); localStorage.removeItem('arclog_pt_' + uid); } catch (x) { }
         await deleteUser(u); close(); App.toast('Account aur data delete ho gaya');
       } catch (x) { a.disabled = false; err.textContent = msg(x); }
     });

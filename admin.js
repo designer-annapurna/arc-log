@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=69', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=70', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -111,7 +111,7 @@ async function loadCl() {
   clErr = '';
   try {
     const [a, l, c, n] = await Promise.all([getDocs(collection(db, 'access')), getDocs(query(collection(db, 'access_log'), orderBy('at', 'desc'), limit(300))).catch(() => null),
-      getDoc(doc(db, 'config', 'app')).catch(() => null), getDocs(collection(db, 'admin_notes')).catch(() => null)]);
+      getDoc(doc(db, 'config', 'app')).catch(() => null), getDocs(collection(db, 'admin_notes')).catch(() => null), loadPT().catch(() => { PTM = new Map(); })]);
     CL = a.docs.map(d => { const x = d.data(); return { id: d.id, ...x, exp: tsMs(x.expiresAt), req: tsMs(x.requestedAt), upd: tsMs(x.updatedAt), del: tsMs(x.deletedAt), from: tsMs(x.planFrom) || tsMs(x.approvedAt) }; });
     CLOG = l ? l.docs.map(d => ({ id: d.id, ...d.data() })) : [];
     WA = (c && c.exists() && String(c.data().wa || '')) || WA_DEFAULT;
@@ -132,18 +132,215 @@ function runway(c) {
 }
 const railHtml = r => r.tone === 'pend' || r.tone === 'del' || r.tone === 'off' ? '' : `<span class="rail r-${r.tone}"><i style="width:${r.pct.toFixed(1)}%"></i></span>`;
 
+/* ---------- PT (personal training) ----------
+   access/{uid}.isPTClient = PT on (admin only). pt/{uid} = { a: assessment, submittedAt, updatedAt, requestAt, requestNote, source },
+   pt/{uid}/checkins/{Sunday YYYY-MM-DD}. The admin's AI chat link and copy times sit in admin_notes/{uid}. */
+let PTM = new Map();
+const CICACHE = new Map();   /* uid → check-ins, read when the PT section opens */
+const ptDoc = c => PTM.get(c.id) || null;
+const hasReq = c => !c.isPTClient && !!(ptDoc(c) && ptDoc(c).requestAt);
+const inPT = c => c.status !== 'deleted' && (c.isPTClient || hasReq(c));
+const ptBadge = c => c.status === 'deleted' ? '' : c.isPTClient ? `<span class="ptb">${ptDoc(c) && ptDoc(c).submittedAt ? 'PT' : 'PT · form baaki'}</span>` : hasReq(c) ? '<span class="ptb req">PT request</span>' : '';
+const ymdA = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayId = id => new Date(id + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const k1 = v => Math.round((+v || 0) * 10) / 10;
+const pace = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const PTL = {
+  goal: { fatloss: 'Fat loss', muscle: 'Muscle gain', stamina: 'Running stamina', marathon: 'Marathon prep', general: 'General fitness' },
+  level: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
+  setup: { gym: 'Commercial gym', home_none: 'Home, no equipment', home_db: 'Home, dumbbells / bands', run_only: 'Running only (track / road)' },
+  inj: { none: 'None', knee: 'Knee', back: 'Lower back', shoulder: 'Shoulder', neck: 'Neck', ankle: 'Ankle', wrist: 'Wrist', hip: 'Hip', other: 'Other' },
+  cond: { none: 'None', bp: 'Blood pressure', diabetes: 'Diabetes', thyroid: 'Thyroid', asthma: 'Asthma', heart: 'Heart condition', pcos: 'PCOS / PCOD', other: 'Other' },
+  diet: { veg: 'Vegetarian', egg: 'Eggetarian', nonveg: 'Non-vegetarian' },
+  job: { desk: 'Desk job (mostly sitting)', active: 'Active job (on feet)' },
+  fb: { easy: 'Too easy', right: 'Just right', hard: 'Too hard', confusing: 'Confusing exercise' }
+};
+const lst = (map, arr) => (arr || []).map(x => map[x] || x).join(', ');
+const hFmt = cm => { const t = Math.round(cm / 2.54); return `${Math.round(cm)} cm (${Math.floor(t / 12)}'${t % 12}")`; };
+async function loadPT() { const s = await getDocs(collection(db, 'pt')); PTM = new Map(s.docs.map(d => { const x = d.data(); return [d.id, { ...x, submittedAt: tsMs(x.submittedAt), updatedAt: tsMs(x.updatedAt), requestAt: tsMs(x.requestAt) }]; })); }
+async function loadW(c) {
+  let W = WCACHE.get(c.id); if (W) return W;
+  const [m, ws, rs] = await Promise.all([getDoc(doc(db, 'users', c.id)), getDocs(collection(db, 'users', c.id, 'workouts')), getDocs(collection(db, 'users', c.id, 'runs'))]);
+  W = { custom: m.exists() ? (m.data().custom || []) : [], ws: ws.docs.map(d => d.data()).filter(w => w && isFinite(w.start)).sort((a, b) => b.start - a.start), runs: rs.docs.map(d => d.data()) };
+  WCACHE.set(c.id, W); return W;
+}
+async function loadCI(c) {
+  let L = CICACHE.get(c.id); if (L) return L;
+  const s = await getDocs(collection(db, 'pt', c.id, 'checkins'));
+  L = s.docs.map(d => { const v = d.data(); return { ...v, id: d.id, at: tsMs(v.at), updatedAt: tsMs(v.updatedAt) }; }).sort((a, b) => a.id < b.id ? -1 : 1);
+  CICACHE.set(c.id, L); return L;
+}
+/* training numbers between two times */
+function stats(W, from, to) {
+  const ws = W.ws.filter(w => w.start >= from && w.start < to).sort((a, b) => a.start - b.start);
+  const runs = W.runs.filter(r => { const t = new Date(r.date + 'T12:00:00').getTime(); return t >= from && t < to && +r.km > 0; });
+  const sets = ws.reduce((a, w) => a + w.items.reduce((b, it) => b + it.sets.filter(s => s.done).length, 0), 0);
+  const vol = ws.reduce((a, w) => a + w.items.reduce((b, it) => b + it.sets.reduce((x, s) => x + (s.done ? (s.w || 0) * (s.r || 0) : 0), 0), 0), 0);
+  const km = runs.reduce((a, r) => a + (+r.km || 0), 0), paces = runs.filter(r => +r.km >= 1 && +r.sec > 0).map(r => r.sec / r.km);
+  return { ws, runs, days: new Set(ws.map(w => ymdA(new Date(w.start)))).size, sets, vol, prs: ws.flatMap(w => w.prs || []), km, longest: runs.reduce((a, r) => Math.max(a, +r.km || 0), 0), best: paces.length ? Math.min(...paces) : 0 };
+}
+const pct = (a, b) => b ? (a >= b ? '+' : '') + Math.round((a - b) / b * 100) + '%' : '';
+const notesOf = c => NOTES.get(c.id) || {};
+async function setNote(c, patch) { await setDoc(doc(db, 'admin_notes', c.id), { ...patch, at: serverTimestamp(), by: USER.email }, { merge: true }); NOTES.set(c.id, { ...notesOf(c), ...patch }); }
+
+/* ---------- the two prompts for the AI chat ---------- */
+function profileText(c, a, P) {
+  const inj = a.injuries.includes('none') ? 'None' : lst(PTL.inj, a.injuries), cond = a.conditions.includes('none') ? 'None' : lst(PTL.cond, a.conditions);
+  return `CLIENT PROFILE
+- Name: ${a.name}
+- Age / Gender: ${a.age} / ${a.gender}
+- Height: ${hFmt(a.heightCm)}
+- Current weight: ${k1(a.weightKg)} kg | Target weight: ${k1(a.targetKg)} kg (${a.targetKg < a.weightKg ? 'lose ' + k1(a.weightKg - a.targetKg) : a.targetKg > a.weightKg ? 'gain ' + k1(a.targetKg - a.weightKg) : 'maintain'}${a.targetKg !== a.weightKg ? ' kg' : ''})
+- Main goal: ${PTL.goal[a.goal] || a.goal}
+- Training level: ${PTL.level[a.level] || a.level}
+- Availability: ${a.daysPerWeek} days per week, ${a.sessionMin} minutes per session
+- Equipment / setup: ${PTL.setup[a.setup] || a.setup}
+- Injuries / pain: ${inj}${a.injuryNote ? `\n  Client's note: "${a.injuryNote}"` : ''}
+- Medical conditions: ${cond}${a.conditionNote ? `\n  Client's note: "${a.conditionNote}"` : ''}
+- Diet: ${PTL.diet[a.diet] || a.diet} | Sleep: ${a.sleepHrs} hours/night | Job: ${PTL.job[a.job] || a.job}
+- Assessment filled on: ${dt(P.submittedAt)}${P.updatedAt > P.submittedAt + 6e4 ? ` (last updated ${dt(P.updatedAt)})` : ''}`;
+}
+function initPrompt(c, P) {
+  const a = P.a;
+  return `You are my expert Strength & Running Coach assistant. I am Abhinav Vyas, a personal trainer, and I will use this chat to plan training for ONE client of mine (details below). I review every plan before it goes to the client.
+
+RULES FOR THIS WHOLE CHAT
+1. Remember this client profile, and especially every injury and medical condition, for the entire conversation. Never suggest anything that conflicts with them; pick safer alternatives and say why.
+2. Every plan must fit the client's equipment/setup, days per week and minutes per session (warm-up included).
+3. Write plans in simple Hinglish (Roman script, the way people in India text), but keep exercise names in English.
+4. For each training day give: day + focus, a short warm-up, then each exercise with sets x reps (or time / distance), rest, and effort (RPE or "2 reps in reserve"), then a short cool-down. For running days give distance or time, pace or effort zone, and intervals if any.
+5. Every week I will paste a "WEEKLY UPDATE" with the client's logged workouts, runs and Sunday check-in. Use it to adjust the next week: progress what went well, repeat or ease off what was too hard, replace confusing exercises, and handle any new pain carefully.
+6. If something looks unsafe (pain, a medical condition, very fast weight change), say it clearly and tell me what to ask the client or when to suggest a doctor.
+
+${profileText(c, a, P)}
+
+YOUR FIRST REPLY
+1. Acknowledge the profile in 3-4 short lines: the main goal, and the key constraints you will respect (injuries, medical, schedule, equipment).
+2. Then give the full Week 1 plan.`;
+}
+function weekPrompt(c, P, W, L) {
+  const a = P.a, end = now(), from = end - 7 * DAY, cur = stats(W, from, end), prev = stats(W, from - 7 * DAY, from);
+  const last = L[L.length - 1], before = L.length > 1 ? L[L.length - 2] : null;
+  const target = before && before.nextDays != null ? before.nextDays : a.daysPerWeek, wk = last ? (last.week || L.length) : L.length;
+  const exLine = w => w.items.map(it => { const ex = exInfo(it.ex, W.custom), done = it.sets.filter(s => s.done); return done.length ? `${ex.name} ${done.map(s => setText(ex, s)).join(', ')}` : ''; }).filter(Boolean).join('; ');
+  const sess = cur.ws.map(w => `  - ${new Date(w.start).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}: ${w.name || 'Workout'} (${Math.round(((w.end || w.start) - w.start) / 60000)} min): ${exLine(w) || 'no sets marked done'}`).join('\n');
+  const runs = cur.runs.map(r => `  - ${dayId(r.date)}: ${k1(r.km)} km in ${pace(r.sec || 0)}${+r.km >= 1 && r.sec ? ` (${pace(r.sec / r.km)} /km)` : ''}${r.note ? ` "${r.note}"` : ''}`).join('\n');
+  const ci = last ? `SUNDAY CHECK-IN (${dayId(last.id)})${last.id < ymdA(new Date(end - 7 * DAY)) ? ' — NOTE: this is an older check-in, the client has not filled this week\'s yet' : ''}
+- Weight: ${k1(last.weightKg)} kg (${before ? 'previous check-in ' + k1(before.weightKg) + ' kg, ' : ''}start ${k1(a.weightKg)} kg, target ${k1(a.targetKg)} kg)
+- Energy this week: ${last.energy}/5
+- New pain / injury / health issue: ${last.pain ? 'YES: "' + (last.painNote || '') + '"' : 'No'}
+- How last week's plan felt: ${PTL.fb[last.feedback] || last.feedback}${last.feedbackNote ? ` — "${last.feedbackNote}"` : ''}
+- Available next week: ${last.nextDays} day${last.nextDays === 1 ? '' : 's'}${last.nextNote ? ` — "${last.nextNote}"` : ''}` : 'SUNDAY CHECK-IN\n- No check-in filled yet.';
+  return `WEEKLY UPDATE — ${a.name}, Week ${wk || 1}
+Keep using the same client profile and all injury / medical constraints from earlier in this chat.
+
+LOGGED TRAINING (last 7 days: ${dts(from)} – ${dts(end)})
+- Workouts: ${cur.days} of ${target} planned days${cur.days < target ? ` (${target - cur.days} missed)` : ''}
+- Sets done: ${cur.sets}${cur.vol ? ` | Volume lifted: ${Math.round(cur.vol).toLocaleString('en-IN')} kg` : ''}
+${sess ? 'Sessions:\n' + sess + '\n' : ''}- New personal records: ${cur.prs.length ? cur.prs.join('; ') : 'none'}
+- Runs: ${cur.runs.length ? `${cur.runs.length}, total ${k1(cur.km)} km, longest ${k1(cur.longest)} km${cur.best ? `, best pace ${pace(cur.best)} /km` : ''}` : 'none'}
+${runs ? runs + '\n' : ''}- Compared with the 7 days before: workouts ${cur.days} (was ${prev.days}), sets ${cur.sets} (was ${prev.sets})${prev.vol ? `, volume ${pct(cur.vol, prev.vol)}` : ''}${cur.km || prev.km ? `, run km ${k1(cur.km)} (was ${k1(prev.km)})` : ''}
+
+${ci}
+
+TASK
+Give the Week ${(wk || 1) + 1} plan. Start with 2-3 short lines on what you changed from last week and why (based on the data above). Same format and Hinglish style as before.`;
+}
+function copyText(t) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(() => true, () => fallbackCopy(t));
+  return Promise.resolve(fallbackCopy(t));
+}
+function fallbackCopy(t) { const x = document.createElement('textarea'); x.value = t; x.setAttribute('readonly', ''); x.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } x.remove(); return ok; }
+function promptSheet(c, title, text, stampKey) {
+  const url = notesOf(c).aiChatUrl;
+  const { m, close } = sheet(`<h2>${esc(title)}</h2><p class="meta">Copy karke apne AI chat me paste karo. Chaho to pehle yahan padh lo.</p>
+    <textarea class="in pt-prompt" readonly aria-label="Prompt">${esc(text)}</textarea>
+    <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Copy karo</button></div>
+    ${url ? `<a class="btn alt wide pt-open" href="${esc(url)}" target="_blank" rel="noopener">AI chat kholo ↗</a>` : ''}`);
+  m.addEventListener('click', async e => { const ok = e.target.closest('[data-ok]'); if (!ok) return;
+    if (await copyText(text)) { ok.textContent = 'Copy ho gaya ✓'; toast('Prompt copy ho gaya ✓'); setNote(c, { [stampKey]: now() }).then(() => { if (PAGE && PAGE.sec === 'pt') secPT(c, $('cpBody')); }).catch(() => { }); }
+    else { const ta = m.querySelector('textarea'); ta.removeAttribute('readonly'); ta.focus(); ta.select(); toast('Apne aap copy nahi hua. Text select hai, lamba dabake Copy karo.', true); } });
+}
+async function setPT(c, on) {
+  await setAcc(c, on ? { isPTClient: true, ptAt: serverTimestamp(), ptBy: USER.email } : { isPTClient: false, ptAt: serverTimestamp(), ptBy: USER.email }, on ? 'pt_on' : 'pt_off');
+}
+/* the PT section of a client page */
+async function secPT(c, body) {
+  const P = ptDoc(c), on = !!c.isPTClient, a = P && P.a, N = notesOf(c);
+  const head = `<div class="card pt-tog ${on ? 'on' : ''}"><div class="pt-tog-row"><span class="sp"><h3>PT ${on ? 'chalu hai' : 'band hai'}</h3>
+      <p class="meta">${on ? (a ? 'Form bhara hai. Har Sunday check-in aata rahega.' : 'Client ke PT tab me assessment form khula hai, abhi bhara nahi.') : 'On karne par client ke PT tab me assessment form aur Sunday check-in khulenge.'}</p></span>
+      <button class="sw ${on ? 'on' : ''}" type="button" role="switch" aria-checked="${on}" data-pt aria-label="PT on ya off"><i></i></button></div>
+      ${P && P.requestAt ? `<p class="pt-req">${on ? 'Request aayi thi' : 'PT request'}: ${dtt(P.requestAt)}${P.source === 'link' ? ' (PT link se)' : ''}${P.requestNote ? `<br><span>"${esc(P.requestNote)}"</span>` : ''}</p>` : ''}</div>`;
+  if (!on && !a) { body.innerHTML = head; return wirePT(c, body); }
+  body.innerHTML = head + `<div class="center small-c"><div class="spin"></div></div>`;
+  let W = null, L = [];
+  try { [W, L] = await Promise.all([loadW(c), loadCI(c)]); }
+  catch (x) { if (PAGE && PAGE.id === c.id && PAGE.sec === 'pt') { body.innerHTML = head + `<p class="empty">${x && x.code === 'permission-denied' ? 'PT data padhne ki permission nahi mili. Naye rules publish karo.' : 'PT data load nahi hua. Internet check karke ↻ dabao.'}</p>`; wirePT(c, body); } return; }
+  if (!PAGE || PAGE.id !== c.id || PAGE.sec !== 'pt') return;
+  const sunNow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; })();
+  const dueNow = a && P.submittedAt < sunNow.getTime() && !L.some(x => x.id === ymdA(sunNow));
+  const tl = L.slice().reverse().map((ci, i, arr) => { const prev = arr[i + 1], dw = prev ? ci.weightKg - prev.weightKg : a ? ci.weightKg - a.weightKg : 0;
+    const sun = new Date(ci.id + 'T00:00:00').getTime(), st = stats(W, sun - 7 * DAY, sun), tgt = prev && prev.nextDays != null ? prev.nextDays : a ? a.daysPerWeek : 0;
+    return `<div class="ci ${ci.pain ? 'pain' : ''}"><div class="ci-h"><b>Week ${ci.week || L.indexOf(ci) + 1}</b><span class="meta">Sunday ${dayId(ci.id)}</span></div>
+      <div class="ci-g"><span><small>Weight</small><b>${k1(ci.weightKg)}</b>${dw ? `<i class="${dw < 0 ? 'dn' : 'up'}">${dw > 0 ? '+' : ''}${k1(dw)}</i>` : ''}</span><span><small>Energy</small><b>${ci.energy}/5</b></span>
+        <span><small>Workouts</small><b>${st.days}/${tgt}</b></span><span><small>Run</small><b>${k1(st.km)}<em>km</em></b></span></div>
+      <p class="ci-l"><span>Plan:</span> ${esc(PTL.fb[ci.feedback] || ci.feedback)}${ci.feedbackNote ? ` — "${esc(ci.feedbackNote)}"` : ''}</p>
+      ${ci.pain ? `<p class="ci-l bad"><span>Dard / issue:</span> "${esc(ci.painNote)}"</p>` : ''}
+      <p class="ci-l"><span>Agla hafta:</span> ${ci.nextDays} din${ci.nextNote ? ` — "${esc(ci.nextNote)}"` : ''}</p></div>`; }).join('');
+  const last7 = stats(W, now() - 7 * DAY, now());
+  const flag = list => list && !list.includes('none') && list.length;
+  body.innerHTML = head + (a ? `
+    <div class="card"><h3>AI coach</h3>
+      <div class="pt-ai"><button class="btn" type="button" data-pi>Initial AI prompt copy karo</button><span class="meta">${N.aiInitAt ? 'Pichli baar: ' + dtt(N.aiInitAt) : 'Naya AI chat shuru karte waqt ek baar.'}</span>
+        <button class="btn alt" type="button" data-pw>Weekly AI update copy karo</button><span class="meta">${N.aiWeekAt ? 'Pichli baar: ' + dtt(N.aiWeekAt) : 'Har Sunday check-in ke baad.'}${dueNow ? ' <b class="amb">Is hafte ka check-in abhi nahi aaya.</b>' : ''}</span></div>
+      <label class="l" for="aiU">Is client ka AI chat link <span class="tag-pv">sirf aapko dikhega</span></label>
+      <div class="pt-url"><input class="in" id="aiU" type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://chatgpt.com/c/…" value="${esc(N.aiChatUrl || '')}"><button class="btn alt" type="button" data-us>Save</button></div>
+      <p class="err" id="aiErr" role="alert"></p>${N.aiChatUrl ? `<a class="pill pt-open" href="${esc(N.aiChatUrl)}" target="_blank" rel="noopener">AI chat kholo ↗</a>` : ''}</div>
+    <p class="pt-sub">Pichle 7 din</p><div class="stats s4"><div><b class="disp">${last7.days}</b><span>Workout din</span></div><div><b class="disp">${last7.sets}</b><span>Sets</span></div><div><b class="disp">${k1(last7.km)}</b><span>Run km</span></div><div><b class="disp">${L.length}</b><span>Check-ins</span></div></div>
+    <div class="card"><h3>Check-ins</h3>${dueNow ? `<p class="alert-s">Sunday ${dts(sunNow.getTime())} ka check-in abhi baaki hai.</p>` : ''}${tl ? `<div class="ci-list">${tl}</div>` : `<p class="meta">Abhi koi check-in nahi. Form ${dt(P.submittedAt)} ko aaya; pehla check-in uske baad wale Sunday.</p>`}</div>
+    <div class="card"><h3>Assessment form</h3><p class="meta">${dtt(P.submittedAt)} ko bhara${P.updatedAt > P.submittedAt + 6e4 ? `, ${dtt(P.updatedAt)} ko badla` : ''}.</p>
+      ${flag(a.injuries) || flag(a.conditions) ? `<div class="med"><b>Dhyan rakho</b>${flag(a.injuries) ? `<p>Injury: ${esc(lst(PTL.inj, a.injuries))}${a.injuryNote ? ` — "${esc(a.injuryNote)}"` : ''}</p>` : ''}${flag(a.conditions) ? `<p>Health: ${esc(lst(PTL.cond, a.conditions))}${a.conditionNote ? ` — "${esc(a.conditionNote)}"` : ''}</p>` : ''}</div>` : ''}
+      <dl class="dl"><div><dt>Naam</dt><dd>${esc(a.name)}</dd></div><div><dt>Age / Gender</dt><dd>${a.age} / ${esc(a.gender)}</dd></div><div><dt>Height</dt><dd>${hFmt(a.heightCm)}</dd></div>
+        <div><dt>Weight</dt><dd>${k1(a.weightKg)} kg → target ${k1(a.targetKg)} kg</dd></div><div><dt>Goal</dt><dd>${PTL.goal[a.goal]}</dd></div><div><dt>Level</dt><dd>${PTL.level[a.level]}</dd></div>
+        <div><dt>Schedule</dt><dd>${a.daysPerWeek} din / hafta, ${a.sessionMin} min</dd></div><div><dt>Setup</dt><dd>${PTL.setup[a.setup]}</dd></div>
+        <div><dt>Injury</dt><dd>${flag(a.injuries) ? esc(lst(PTL.inj, a.injuries)) : 'Koi nahi'}</dd></div><div><dt>Health</dt><dd>${flag(a.conditions) ? esc(lst(PTL.cond, a.conditions)) : 'Koi nahi'}</dd></div>
+        <div><dt>Diet</dt><dd>${PTL.diet[a.diet]}</dd></div><div><dt>Neend</dt><dd>${a.sleepHrs} ghante</dd></div><div><dt>Kaam</dt><dd>${PTL.job[a.job]}</dd></div></dl></div>`
+    : `<div class="card"><h3>Assessment form</h3><p class="meta">Client ne abhi form nahi bhara. Form aane ke baad yahan details aur AI prompt ke buttons dikhenge.</p>${c.phone ? `<a class="pill wa" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}?text=${encodeURIComponent('Namaste! Arc Log app me PT tab kholke apna assessment form bhar do. Usi se aapka plan banega.')}" target="_blank" rel="noopener">${I.wa}Form ki yaad dilao</a>` : ''}</div>`);
+  wirePT(c, body, W, L);
+}
+function wirePT(c, body, W, L) {
+  body.onclick = async e => {
+    const sw = e.target.closest('[data-pt]');
+    if (sw) { const on = !c.isPTClient;
+      const go = async () => { sw.disabled = true; try { await setPT(c, on); toast(on ? `${dispName(c)}: PT chalu ✓` : `${dispName(c)}: PT band`); await loadCl(); render(); }
+        catch (x) { sw.disabled = false; toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye rules publish hue?' : 'Save nahi hua. Dobara try karo.', true); } };
+      return on ? go() : confirmAcc(`${dispName(c)} ka PT band karna hai?`, 'Client ke PT tab me form aur check-in band ho jayenge. Ab tak ka form aur check-ins mitenge nahi.', 'Haan, band karo', go); }
+    const P = ptDoc(c);
+    if (e.target.closest('[data-pi]') && P && P.a) return promptSheet(c, 'Initial AI prompt', initPrompt(c, P), 'aiInitAt');
+    if (e.target.closest('[data-pw]') && P && P.a && W) return promptSheet(c, 'Weekly AI update', weekPrompt(c, P, W, L || []), 'aiWeekAt');
+    const us = e.target.closest('[data-us]');
+    if (us) { const v = $('aiU').value.trim(), err = t => { $('aiErr').textContent = t; };
+      if (v && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(v)) return err('Poora link daalo, https:// se shuru hone wala.');
+      if (v === (notesOf(c).aiChatUrl || '')) return toast('Link pehle se save hai');
+      us.disabled = true; try { await setNote(c, { aiChatUrl: v }); toast(v ? 'AI chat link save ho gaya ✓' : 'Link hata diya'); secPT(c, body); } catch (x) { us.disabled = false; err('Save nahi hua. Internet check karke dobara try karo.'); } }
+  };
+  body.oninput = e => { if (e.target.id === 'aiU') $('aiErr').textContent = ''; };
+}
+
 /* ---------- list ---------- */
 function vCl() {
   if (clErr) { main.innerHTML = `<div class="center"><p class="meta" style="max-width:340px">${esc(clErr)}</p><button class="btn alt" type="button" data-reload>↻ Dobara try karo</button></div>`; return; }
-  const ws = cq.toLowerCase().split(/\s+/).filter(Boolean), cnt = k => CL.filter(c => group(c) === k).length;
+  const ws = cq.toLowerCase().split(/\s+/).filter(Boolean), inTab = (c, k) => k === 'pt' ? inPT(c) : group(c) === k, cnt = k => CL.filter(c => inTab(c, k)).length;
   const hay = c => (dispName(c) + ' ' + (c.name || '') + ' ' + (c.email || '') + ' ' + (c.phone || '')).toLowerCase();
-  const list = CL.filter(c => group(c) === ctab && ws.every(w => hay(c).includes(w.replace(/^0(?=\d{10}$)/, ''))))
-    .sort((a, b) => ctab === 'pending' ? (b.req || 0) - (a.req || 0) : ctab === 'active' ? left(a) - left(b) : ctab === 'over' ? (b.exp || 0) - (a.exp || 0) : ctab === 'deleted' ? (b.del || 0) - (a.del || 0) : (b.upd || 0) - (a.upd || 0));
+  const list = CL.filter(c => inTab(c, ctab) && ws.every(w => hay(c).includes(w.replace(/^0(?=\d{10}$)/, ''))))
+    .sort((a, b) => ctab === 'pt' ? (hasReq(b) - hasReq(a)) || ((ptDoc(b) || {}).requestAt || 0) - ((ptDoc(a) || {}).requestAt || 0) || dispName(a).localeCompare(dispName(b)) : ctab === 'pending' ? (b.req || 0) - (a.req || 0) : ctab === 'active' ? left(a) - left(b) : ctab === 'over' ? (b.exp || 0) - (a.exp || 0) : ctab === 'deleted' ? (b.del || 0) - (a.del || 0) : (b.upd || 0) - (a.upd || 0));
   const soon = CL.filter(c => group(c) === 'active' && !c.unlimited && left(c) <= 7);
-  const T = [['pending', 'Pending'], ['active', 'Active'], ['over', 'Khatam'], ['band', 'Band'], ['deleted', 'Deleted'], ['log', 'Log']];
-  const EMPTY = { pending: 'Koi nayi request nahi hai.', active: 'Abhi kisi ka plan nahi chal raha.', over: 'Kisi ka plan khatam nahi hua.', band: 'Koi band ya reject nahi hai.', deleted: 'Koi deleted account nahi hai.' };
+  const reqs = CL.filter(c => c.status !== 'deleted' && hasReq(c));
+  const T = [['pending', 'Pending'], ['active', 'Active'], ['pt', 'PT'], ['over', 'Khatam'], ['band', 'Band'], ['deleted', 'Deleted'], ['log', 'Log']];
+  const EMPTY = { pending: 'Koi nayi request nahi hai.', active: 'Abhi kisi ka plan nahi chal raha.', over: 'Kisi ka plan khatam nahi hua.', band: 'Koi band ya reject nahi hai.', deleted: 'Koi deleted account nahi hai.', pt: 'Abhi koi PT client ya request nahi hai. Client page ke PT tab se PT chalu kar sakte ho.' };
   main.innerHTML = `<div class="pg-head"><h1 class="disp">Clients</h1><span class="pg-count">${CL.filter(c => c.status !== 'deleted').length} log</span></div>
     ${soon.length && ctab !== 'log' ? `<button class="alert" type="button" data-ct="active"><span class="al-dot"></span><span class="sp"><b>${soon.length} ${soon.length === 1 ? 'client ka' : 'clients ka'} plan 7 din me khatam hoga</b><span class="meta">${soon.slice(0, 3).map(c => esc(dispName(c))).join(', ')}${soon.length > 3 ? ' aur ' + (soon.length - 3) : ''}</span></span>${I.chev}</button>` : ''}
+    ${reqs.length && ctab !== 'pt' ? `<button class="alert pt-al" type="button" data-ct="pt"><span class="al-dot"></span><span class="sp"><b>${reqs.length} PT ${reqs.length === 1 ? 'request' : 'requests'}</b><span class="meta">${reqs.slice(0, 3).map(c => esc(dispName(c))).join(', ')}${reqs.length > 3 ? ' aur ' + (reqs.length - 3) : ''}</span></span>${I.chev}</button>` : ''}
     <div class="filters" role="tablist">${T.map(([k, t]) => `<button type="button" role="tab" class="f-${k}" data-ct="${k}" aria-selected="${k === ctab}">${t}${k !== 'log' ? `<span class="fc">${cnt(k)}</span>` : ''}</button>`).join('')}</div>
     ${ctab === 'log' ? clLog() : `<label class="search">${I.search}<input id="cq" type="search" placeholder="Naam, email ya number" value="${esc(cq)}" autocomplete="off" aria-label="Client search"></label>
     <div class="clist">${list.map(rowHtml).join('') || `<p class="empty">${cq ? `"${esc(cq)}" se koi client nahi mila.` : EMPTY[ctab]}</p>`}</div>`}
@@ -153,15 +350,15 @@ function vCl() {
 function rowHtml(c) {
   const g = group(c), r = runway(c), own = ownName(c);
   return `<button class="crow g-${g}" type="button" data-c="${esc(c.id)}"><span class="av">${esc(ini(dispName(c)))}</span>
-    <span class="cmain"><b>${esc(dispName(c))}</b>${own ? `<span class="own">${esc(own)}</span>` : ''}<span class="sub">${c.phone ? esc(fmtPh(c.phone)) : '<span class="noph">Number nahi</span>'}</span></span>
+    <span class="cmain"><b>${esc(dispName(c))}${ptBadge(c)}</b>${own ? `<span class="own">${esc(own)}</span>` : ''}<span class="sub">${c.phone ? esc(fmtPh(c.phone)) : '<span class="noph">Number nahi</span>'}</span></span>
     <span class="cside t-${r.tone}"><b>${r.big}</b><small>${esc(r.small)}</small></span>${railHtml(r)}</button>`;
 }
 function clLog() {
-  const W = { approve: 'Approve kiya', extend: 'Plan badhaya', unlimited: 'Unlimited kiya', revoke: 'Access band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', purge: 'Record hamesha ke liye hataya', name: 'Apna naam rakha' };
+  const W = { approve: 'Approve kiya', extend: 'Plan badhaya', unlimited: 'Unlimited kiya', revoke: 'Access band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', purge: 'Record hamesha ke liye hataya', name: 'Apna naam rakha', pt_on: 'PT chalu kiya', pt_off: 'PT band kiya' };
   return `<div class="log">${CLOG.length ? CLOG.map(logLine(W)).join('') : '<p class="empty">Abhi koi entry nahi.</p>'}</div>`;
 }
 const logLine = W => l => { const c = CL.find(x => x.id === l.uid), who = c ? dispName(c) : (l.name || l.email || '');
-  return `<div class="lg"><div class="w"><b>${W[l.action] || esc(l.action)}</b> <span>${esc(who)}</span>${l.days ? ` <span class="meta">${l.days === 'unl' ? 'Unlimited' : l.days + ' din'}</span>` : ''}${l.until ? ` <span class="meta">${dt(l.until)} tak</span>` : ''}${l.action === 'phone' && l.phone ? ` <span class="meta">${esc(fmtPh(l.phone))}</span>` : ''}${l.action === 'name' && l.to ? ` <span class="meta">"${esc(l.to)}"</span>` : ''}</div><div class="t">${dtt(tsMs(l.at))}</div></div>`; };
+  return `<div class="lg"><div class="w"><b>${W[l.action] || esc(l.action)}</b> <span>${esc(who)}</span>${l.days ? ` <span class="meta">${l.days === 'unl' ? 'Unlimited' : l.days + ' din'}</span>` : ''}${l.until ? ` <span class="meta">${dt(l.until)} tak</span>` : ''}${l.action === 'phone' && l.phone ? ` <span class="meta">${esc(fmtPh(l.phone))}</span>` : ''}${l.pt ? ' <span class="meta">+ PT</span>' : ''}${l.action === 'name' && l.to ? ` <span class="meta">"${esc(l.to)}"</span>` : ''}</div><div class="t">${dtt(tsMs(l.at))}</div></div>`; };
 
 function sheet(html) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><span class="grab" aria-hidden="true"></span>${html}</div>`;
@@ -178,8 +375,9 @@ const planLine = c => c.unlimited ? 'Unlimited' : c.plan ? `${esc(c.plan)}${c.ex
 async function saveAdminName(c, name) {
   name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (name === adminName(c)) return false;
-  if (!name || name === c.name && !adminName(c)) { if (adminName(c)) await deleteDoc(doc(db, 'admin_notes', c.id)); else return false; }
-  else await setDoc(doc(db, 'admin_notes', c.id), { name, at: serverTimestamp(), by: USER.email });
+  if (!name || name === c.name && !adminName(c)) { if (!adminName(c)) return false; const n = NOTES.get(c.id) || {};
+    if (n.aiChatUrl || n.aiInitAt || n.aiWeekAt) await setDoc(doc(db, 'admin_notes', c.id), { name: '', at: serverTimestamp(), by: USER.email }, { merge: true }); else await deleteDoc(doc(db, 'admin_notes', c.id)); }
+  else await setDoc(doc(db, 'admin_notes', c.id), { name, at: serverTimestamp(), by: USER.email }, { merge: true });
   await addDoc(collection(db, 'access_log'), { uid: c.id, email: c.email || '', name: c.name || '', action: 'name', to: name || null, by: USER.email, at: serverTimestamp() });
   return true;
 }
@@ -187,9 +385,10 @@ async function saveAdminName(c, name) {
 async function adminDelete(c) {
   const refs = [doc(db, 'users', c.id)];
   for (const col of ['workouts', 'runs']) (await getDocs(collection(db, 'users', c.id, col))).docs.forEach(d => refs.push(d.ref));
+  (await getDocs(collection(db, 'pt', c.id, 'checkins'))).docs.forEach(d => refs.push(d.ref)); refs.push(doc(db, 'pt', c.id));
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   await setAcc(c, { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'admin' }, 'delete', { items: refs.length - 1 });
-  WCACHE.delete(c.id);
+  WCACHE.delete(c.id); CICACHE.delete(c.id); PTM.delete(c.id);
 }
 
 /* ---------- one client: its own page with Plan / Details / Workouts ---------- */
@@ -202,7 +401,7 @@ function setSec(sec) { if (!PAGE) return; PAGE.sec = sec; try { history.replaceS
 function vClient() {
   const c = CL.find(x => x.id === PAGE.id); if (!c) { PAGE = null; return render(); }
   const g = group(c), r = runway(c), [stText, stCls] = STATUS[g], own = c.name && c.name !== dispName(c) ? c.name : '';
-  const secs = g === 'deleted' ? [['det', 'Details'], ['plan', 'Record']] : [['plan', 'Plan'], ['det', 'Details'], ['wk', 'Workouts']];
+  const secs = g === 'deleted' ? [['det', 'Details'], ['plan', 'Record']] : [['plan', 'Plan'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ['det', 'Details'], ['wk', 'Workouts']];
   if (!secs.some(s => s[0] === PAGE.sec)) PAGE.sec = secs[0][0];
   main.innerHTML = `<div class="cp">
     <div class="cp-top"><button class="iconb" type="button" data-back aria-label="Wapas">${I.back}</button><span class="st ${stCls}">${stText}</span></div>
@@ -220,6 +419,7 @@ function vClient() {
   const body = $('cpBody');
   if (PAGE.sec === 'plan') g === 'deleted' ? secRecord(c, body) : secPlan(c, body);
   else if (PAGE.sec === 'det') secDetails(c, body);
+  else if (PAGE.sec === 'pt') secPT(c, body);
   else secWorkouts(c, body);
 }
 /* Plan: approve / give / extend / unlimited / resume, and the risky actions at the bottom */
@@ -229,7 +429,8 @@ function secPlan(c, body) {
   const note = g === 'pending' ? 'Din aaj se ginne shuru honge.' : extendable ? 'Jitne din chunoge, abhi ke end date (' + dt(c.exp) + ') ke baad jud jayenge.' : g === 'active' ? 'Unlimited hata ke aaj se naya plan shuru hoga.' : 'Naya plan aaj se shuru hoga.';
   const chips = extendable ? PLANS.filter(p => p[0] !== 'unl').map(([d, t]) => [d, '+' + t]) : g === 'active' ? PLANS.filter(p => p[0] !== 'unl') : PLANS;
   body.innerHTML = `${g === 'pending' ? `<div class="card"><h3>Request</h3><p class="meta">${dtt(c.req)} ko aayi. ${esc(c.name || 'Client')} ne apni details bhari hain, Details me dekho.</p>
-      <label class="l" for="anm">Aapke liye naam <span class="tag-pv">sirf aapko dikhega</span></label><input class="in" id="anm" maxlength="40" autocomplete="off" value="${esc(adminName(c) || c.name || '')}" placeholder="Jaise: Rahul (Gym, subah 7 baje)"></div>` : ''}
+      <label class="l" for="anm">Aapke liye naam <span class="tag-pv">sirf aapko dikhega</span></label><input class="in" id="anm" maxlength="40" autocomplete="off" value="${esc(adminName(c) || c.name || '')}" placeholder="Jaise: Rahul (Gym, subah 7 baje)">
+      <label class="pt-chk"><input type="checkbox" id="aPT" ${hasReq(c) ? 'checked' : ''}><span class="sp"><b>PT client bhi banao</b><span class="meta">${hasReq(c) ? 'Isne PT ki request bheji hai. ' : ''}App me PT form aur Sunday check-in khulenge.</span></span></label></div>` : ''}
     <div class="card"><h3>${title}</h3><p class="meta">${note}</p>
       <div class="pchips">${chips.map(([d, t]) => `<button type="button" data-d="${d}" aria-pressed="false">${t}</button>`).join('')}</div>
       <div class="cday"><input class="in" id="cD" type="number" inputmode="numeric" min="1" max="3650" step="1" placeholder="Apne din likho"><span class="meta">din</span></div>
@@ -255,8 +456,9 @@ function secPlan(c, body) {
       if (days == null) return err('Pehle plan chuno ya din likho.');
       const from = extendable ? Math.max(c.exp || 0, now()) : now(), start = extendable ? (c.from || now()) : now(), patch = planPatch(days, from, start);
       if (g === 'pending' || !c.approvedAt) patch.approvedAt = serverTimestamp();
+      const wantPT = !!($('aPT') && $('aPT').checked); if (wantPT) Object.assign(patch, { isPTClient: true, ptAt: serverTimestamp(), ptBy: USER.email });
       const until = days === 'unl' ? null : from + days * DAY, act = g === 'pending' ? 'approve' : extendable ? 'extend' : 'renew', an = $('anm') ? $('anm').value : null;
-      return run(async () => { await setAcc(c, patch, act, { days, until }); if (an != null) await saveAdminName(c, an); },
+      return run(async () => { await setAcc(c, patch, act, { days, until, ...(wantPT ? { pt: true } : {}) }); if (an != null) await saveAdminName(c, an); },
         `${an != null && an.trim() ? an.trim() : dispName(c)}: ${days === 'unl' ? 'Unlimited' : dt(until) + ' tak'} ✓`);
     }
     if (e.target.closest('[data-unl]')) return run(() => setAcc(c, planPatch('unl', now(), c.from), 'unlimited', { days: 'unl' }), `${dispName(c)}: Unlimited ✓`);
@@ -279,13 +481,13 @@ function secRecord(c, body) {
     <div class="card danger"><h3>Record hamesha ke liye hatao</h3><p class="meta">Naam, number aur plan ka record bhi mit jayega. Agar ye dobara signup kare to naye client ki tarah aayega.</p><button class="btn red wide" type="button" data-purge>Hamesha ke liye hatao</button></div>`;
   body.onclick = e => { if (!e.target.closest('[data-purge]')) return;
     confirmAcc(`${dispName(c)} ka record hamesha ke liye hatana hai?`, 'Ye wapas nahi aayega.', 'Haan, hatao', async () => {
-      try { await deleteDoc(doc(db, 'access', c.id)); await deleteDoc(doc(db, 'admin_notes', c.id)).catch(() => { });
+      try { await deleteDoc(doc(db, 'access', c.id)); await deleteDoc(doc(db, 'admin_notes', c.id)).catch(() => { }); await deleteDoc(doc(db, 'pt', c.id)).catch(() => { });
         await addDoc(collection(db, 'access_log'), { uid: c.id, email: c.email || '', name: c.name || '', action: 'purge', by: USER.email, at: serverTimestamp() });
         toast('Record hata diya'); await loadCl(); history.back(); } catch (x) { toast('Kaam nahi hua. Dobara try karo.', true); } }); };
 }
 /* Details: everything known about the client, the admin's name and number edit, and this client's log */
 function secDetails(c, body) {
-  const W = { approve: 'Approve kiya', extend: 'Plan badhaya', unlimited: 'Unlimited kiya', revoke: 'Access band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', name: 'Apna naam rakha' };
+  const W = { approve: 'Approve kiya', extend: 'Plan badhaya', unlimited: 'Unlimited kiya', revoke: 'Access band kiya', reject: 'Reject kiya', renew: 'Naya plan diya', resume: 'Wapas chalu kiya', phone: 'Number badla', delete: 'User delete kiya', name: 'Apna naam rakha', pt_on: 'PT chalu kiya', pt_off: 'PT band kiya' };
   const mine = CLOG.filter(l => l.uid === c.id).slice(0, 12), del = group(c) === 'deleted';
   const row = (k, v, act) => `<div><dt>${k}</dt><dd>${v}${act || ''}</dd></div>`;
   body.innerHTML = `<div class="card"><h3>Client</h3><dl class="dl">
@@ -480,7 +682,7 @@ let refreshing = false;
 async function refresh(quiet) {
   if (refreshing || !USER || !ADMINS.includes((USER.email || '').toLowerCase())) return; refreshing = true;
   const b = $('refresh'); b.disabled = true; b.classList.add('turn');
-  WCACHE.clear();
+  WCACHE.clear(); CICACHE.clear();
   try { await Promise.all([load(), loadCl()]); if (PAGE && !CL.some(c => c.id === PAGE.id)) PAGE = null; if (!document.querySelector('.modal')) render(); if (!quiet) toast('Naya data aa gaya ✓'); }
   catch (x) { if (!quiet) toast('Refresh nahi hua. Internet check karo.', true); }
   b.disabled = false; b.classList.remove('turn'); refreshing = false;

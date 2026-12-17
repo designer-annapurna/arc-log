@@ -332,10 +332,10 @@ const App = {
   setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { }
     if (u && !S && !LOCKED_SHOWN()) showLoading('Login ho raha hai…'); },
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
-  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) { tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); },
-  busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine'),
-  dropData(uid) { if (USER && USER.uid === uid) { S = null; tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } },
-  loggedOut() { S = null; USER = null; ACC = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } showApp(false); profBtn(); },
+  setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) { tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); setTimeout(ptLinkCheck, 400); },
+  busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine') || ptDirty(),
+  dropData(uid) { if (USER && USER.uid === uid) { S = null; PT = null; PTD = null; tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } },
+  loggedOut() { S = null; USER = null; ACC = null; PT = null; PTD = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
   profileErr: (n, a, g, ph) => profileErr(n, a, g, ph), normPhone: x => normPhone(x),
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
@@ -452,6 +452,7 @@ function setAccess(a) {
   if (USER && ACC && !['wait', 'offline'].includes(ACC.status)) try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { }
   if (S && USER && phoneAdopt() && tab === 'more') render();
   accRefresh(true);
+  if (ACC && !ACC.admin) setTimeout(ptLinkCheck, 0);
 }
 function accCached(uid) { try { const a = JSON.parse(localStorage.getItem(accKey(uid)) || 'null'); return a && a.status ? a : null; } catch (e) { return null; } }
 /* called on access change, and every minute (so the screen changes the moment a plan ends) */
@@ -470,7 +471,7 @@ const WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 /* WhatsApp button to Abhinav (number is set on the admin page) */
 function waBtn(why, cls = '') {
   const n = ACC && ACC.wa, nm = (S && S.profile && S.profile.name) || (ACC && ACC.name) || '';
-  const txt = { pending: 'Namaste Abhinav, maine Arc Log me account banaya hai. Please access de do.', renew: 'Namaste Abhinav, mera Arc Log plan renew karna hai.', revoked: 'Namaste Abhinav, mera Arc Log access band dikh raha hai.' }[why] + (nm ? ' (' + nm + ')' : '');
+  const txt = { pending: 'Namaste Abhinav, maine Arc Log me account banaya hai. Please access de do.', renew: 'Namaste Abhinav, mera Arc Log plan renew karna hai.', revoked: 'Namaste Abhinav, mera Arc Log access band dikh raha hai.', pt: 'Namaste Abhinav, mujhe Arc Log me Personal Training (PT) leni hai.' }[why] + (nm ? ' (' + nm + ')' : '');
   return n ? `<a class="btn wide wa-btn ${cls}" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA_SVG}WhatsApp par baat karo</a>` : '';
 }
 /* full-screen loading screen while logging in / bringing the data (uses the gate's place) */
@@ -511,6 +512,7 @@ function vGate() {
       : ['pending', 'revoked', 'rejected', 'deleted'].includes(m) && ACC && !ACC.phone ? `<div class="g-ph"><label class="l" for="gPh">Apna mobile number daalo, taaki Abhinav aapse baat kar sakein</label>
       <div class="g-ph-row"><input class="in" id="gPh" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210"><button class="btn" data-g="ph" type="button">Save</button></div><p class="small g-ph-err" id="gPhErr" role="alert"></p></div>`
       : ACC && ACC.phone && m !== 'wait' ? `<p class="small mute">📞 ${esc(fmtPhone(ACC.phone))}</p>` : ''}
+    ${m === 'pending' && ptFlag() ? '<p class="g-pt small">🏋️ PT ki request bhi Abhinav ko chali gayi. Approve hone ke baad PT tab me aapka assessment form khulega.</p>' : ''}
     ${T[3] ? waBtn(T[3]) || '<p class="small mute">Abhinav Vyas se contact karo.</p>' : ''}
     ${m !== 'wait' ? '<button class="btn alt wide" data-g="check" type="button">↻ Dobara check karo</button>' : ''}
     <button class="linkb" data-g="out" type="button">Logout</button></div>`;
@@ -773,6 +775,9 @@ addEventListener('popstate', e => {
     ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
     askLeaveH(() => history.back(), true); return; }
   if (tab === 'history' && String(sub).startsWith('e:') && (e.state || ROOT).s !== sub) hDraft = null;
+  if (tab === 'pt' && (sub === 'form' || sub === 'ci') && (e.state || ROOT).s !== sub && ptDirty()) {
+    ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
+    askLeavePT(() => history.back(), true); return; }
   if (tab === 'workout' && sub === 'routine' && (e.state || ROOT).s !== 'routine' && editDirty() && !dropEmptyOk()) {
     /* step forward again to the editor's own entry (made by a tap, so the phone's back button respects it) and ask there */
     ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
@@ -786,10 +791,12 @@ addEventListener('popstate', e => {
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 $('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb]'); if (t && !t.closest('.srow.ghost')) { e.stopPropagation(); exInfo(exById(t.dataset.thumb)); } }, true);
 $('profBtn').addEventListener('click', () => { if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go('more', 'profile'));
-  if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go('more', 'profile')); go('more', 'profile'); });
+  if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go('more', 'profile'));
+  if (ptDirty()) return askLeavePT(() => go('more', 'profile')); go('more', 'profile'); });
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go(b.dataset.tab));
   if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go(b.dataset.tab));
+  if (ptDirty()) return askLeavePT(() => go(b.dataset.tab));
   if (tab === 'history' && String(sub).startsWith('e:')) hDraft = null;
   if (tab === 'workout' && sub === 'routine') { dropEmpty(); editSnap = null; keepSnap(); }
   go(b.dataset.tab); });
@@ -851,10 +858,321 @@ function render() {
   if (RO() && (tab === 'workout' || tab === 'run')) { vPlanOver(); profBtn(); return; }
   if (RO() && tab === 'history' && String(sub).startsWith('e:')) { hDraft = null; sub = sub.slice(2); }
   if (RO() && tab === 'more' && sub && sub !== 'profile') sub = null;
-  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
+  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, pt: vPT, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
   profBtn();
-  if (tab === 'workout' && !sub && !S.active) { const bar = planBar(); if (bar) view.insertAdjacentHTML('afterbegin', bar); }
+  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), ptBar()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); }
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
+}
+
+/* ---------- PT (personal training) ----------
+   The admin turns PT on for a client (access/{uid}.isPTClient). Then the PT tab shows the assessment form,
+   the Sunday check-in and the client's own PT page. Everyone else sees the "Opt for PT" page and can send a request.
+   Data lives in pt/{uid} and pt/{uid}/checkins/{Sunday YYYY-MM-DD} (cloud.js); only the client and the admin can read it.
+   A copy stays on the phone (arclog_pt_<uid>) so the tab opens fast and works offline. */
+const isPT = () => !!(ACC && ACC.pt && !ACC.admin);
+let PT = null, ptBusy = false, PTD = null;   /* PT = { uid, at, doc, checks, err }, PTD = the open form's draft */
+const ptKey = u => 'arclog_pt_' + u;
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const sundayOf = (t = new Date()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; };
+const ptDay = id => new Date(id + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const ptSubmitted = () => !!(PT && PT.doc && PT.doc.submittedAt && PT.doc.a);
+const ptThisCi = () => PT && PT.checks.find(c => c.id === ymd(sundayOf()));
+/* the Sunday check-in: due from Sunday until it is filled (for the week whose Sunday came after the form) */
+function ciDue() { if (!isPT() || RO() || !ptSubmitted()) return false; const sun = sundayOf(); return PT.doc.submittedAt < sun.getTime() && !ptThisCi(); }
+function ptLoad(force) {
+  if (!USER || !window.cloudPT || ptBusy || (ACC && ACC.admin)) return;
+  if (PT && PT.uid === USER.uid && !force && Date.now() - PT.at < 60000) return;
+  if (!PT || PT.uid !== USER.uid) { try { const c = JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null'); PT = c && c.uid === USER.uid ? { ...c, at: 0 } : null; } catch (e) { PT = null; } }
+  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks]);
+  window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks };
+    try { localStorage.setItem(ptKey(u0), JSON.stringify(PT)); } catch (e) { } })
+    .catch(() => { if (!USER || USER.uid !== u0) return; PT = PT && PT.uid === u0 ? { ...PT, at: Date.now(), err: !PT.doc && !PT.checks.length } : { uid: u0, at: Date.now(), doc: null, checks: [], err: true }; })
+    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks]) === before && !(PT && PT.err)) return;
+      if (S && !LOCKED() && !document.querySelector('.modal') && ((tab === 'pt' && !ptDirty()) || (tab === 'workout' && !sub && !S.active))) render(); });
+}
+const ptKeep = () => { if (PT && USER) try { localStorage.setItem(ptKey(USER.uid), JSON.stringify(PT)); } catch (e) { } };
+
+/* the choices on the form; labels mix Hinglish and English, the stored values stay short English keys */
+const PTO = {
+  goal: [['fatloss', 'Fat loss', 'Charbi kam karna'], ['muscle', 'Muscle gain', 'Body aur strength banana'], ['stamina', 'Running stamina', 'Lamba aur aaram se daudna'], ['marathon', 'Marathon prep', 'Race ki taiyari'], ['general', 'General fitness', 'Fit aur active rehna']],
+  level: [['beginner', 'Beginner', 'Abhi shuru kiya / 6 mahine se kam'], ['intermediate', 'Intermediate', '6 mahine – 2 saal regular'], ['advanced', 'Advanced', '2 saal se zyada, form pakka']],
+  setup: [['gym', 'Commercial gym'], ['home_none', 'Ghar par, bina equipment'], ['home_db', 'Ghar par, dumbbells / bands'], ['run_only', 'Sirf running (track ya road)']],
+  inj: [['none', 'Koi nahi'], ['knee', 'Knee (ghutna)'], ['back', 'Lower back (kamar)'], ['shoulder', 'Shoulder (kandha)'], ['neck', 'Neck (gardan)'], ['ankle', 'Ankle (takhna)'], ['wrist', 'Wrist (kalai)'], ['hip', 'Hip (kulha)'], ['other', 'Kuch aur']],
+  cond: [['none', 'Koi nahi'], ['bp', 'BP'], ['diabetes', 'Diabetes (sugar)'], ['thyroid', 'Thyroid'], ['asthma', 'Asthma'], ['heart', 'Heart'], ['pcos', 'PCOS / PCOD'], ['other', 'Kuch aur']],
+  diet: [['veg', 'Veg'], ['egg', 'Eggetarian'], ['nonveg', 'Non-veg']],
+  job: [['desk', 'Desk job (zyada baithna)'], ['active', 'Active job (chalna-phirna)']],
+  mins: [20, 30, 45, 60, 75, 90, 120],
+  energy: [[1, 'Bahut kam'], [2, 'Kam'], [3, 'Theek'], [4, 'Achhi'], [5, 'Full charge']],
+  fb: [['easy', 'Too easy', 'Bahut aasan'], ['right', 'Just right', 'Sahi tha'], ['hard', 'Too hard', 'Bahut tough'], ['confusing', 'Confusing exercise', 'Koi exercise samajh nahi aayi']]
+};
+const ptLab = (k, v) => { const o = (PTO[k] || []).find(x => x[0] === v); return o ? o[1] : ''; };
+const ftIn = cm => { const t = Math.round(cm / 2.54); return [Math.floor(t / 12), t % 12]; };
+const ptH = cm => cm ? `${Math.round(cm)} cm (${ftIn(cm)[0]}'${ftIn(cm)[1]}")` : '—';
+const ptNum = v => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? NaN : +s; };
+const kg1 = v => Math.round(v * 10) / 10;
+
+/* ---------- draft + leave warning ---------- */
+function ptDirty() { return !!(PTD && tab === 'pt' && (sub === 'form' || sub === 'ci') && PTD.kind === sub && JSON.stringify(PTD.v) !== PTD.snap); }
+function ptDraft(kind) {
+  if (PTD && PTD.kind === kind && PTD.week === (kind === 'ci' ? ymd(sundayOf()) : null)) return PTD;
+  let v;
+  if (kind === 'form') { const a = (PT && PT.doc && PT.doc.a) || {}, p = S.profile || {};
+    v = { name: a.name || p.name || '', age: a.age || p.age || '', gender: a.gender || p.gender || '', hUnit: a.hUnit || 'cm', heightCm: a.heightCm || '', ft: a.heightCm ? ftIn(a.heightCm)[0] : '', inch: a.heightCm ? ftIn(a.heightCm)[1] : '',
+      weightKg: a.weightKg || '', targetKg: a.targetKg || '', goal: a.goal || '', level: a.level || '', daysPerWeek: a.daysPerWeek || 0, sessionMin: a.sessionMin || 0, setup: a.setup || '',
+      injuries: a.injuries || [], injuryNote: a.injuryNote || '', conditions: a.conditions || [], conditionNote: a.conditionNote || '', diet: a.diet || '', sleepHrs: a.sleepHrs || '', job: a.job || '' }; }
+  else { const c = ptThisCi(), lastW = PT && PT.checks.length ? PT.checks[PT.checks.length - 1].weightKg : PT && PT.doc && PT.doc.a ? PT.doc.a.weightKg : '';
+    v = c ? { weightKg: c.weightKg, energy: c.energy, pain: c.pain, painNote: c.painNote || '', feedback: c.feedback, feedbackNote: c.feedbackNote || '', nextDays: c.nextDays, nextNote: c.nextNote || '' }
+      : { weightKg: lastW || '', energy: 0, pain: null, painNote: '', feedback: '', feedbackNote: '', nextDays: PT && PT.doc && PT.doc.a ? PT.doc.a.daysPerWeek : null, nextNote: '' }; }
+  PTD = { kind, week: kind === 'ci' ? ymd(sundayOf()) : null, v, snap: JSON.stringify(v), err: {} };
+  return PTD;
+}
+function askLeavePT(then, noHist) {
+  if (document.querySelector('.modal.leave')) return;
+  const { m: lm } = modal(`<p class="h">${PTD && PTD.kind === 'ci' ? 'Check-in' : 'Form'} save karna hai?</p><p class="small mute" style="margin-top:-4px">Aapne kuch bhara hai jo abhi save nahi hua.</p>
+    <button class="btn wide" data-a="save" type="button" style="margin-top:10px">Haan, save karo</button>
+    <button class="btn red wide" data-a="drop" type="button" style="margin-top:8px">Nahi, chhod do</button>
+    <button class="btn alt wide" data-a="stay" type="button" style="margin-top:8px">Bharte raho</button>`, (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close();
+      if (a.dataset.a === 'save') ptSave(true).then(ok => { if (ok) setTimeout(then, 80); });
+      if (a.dataset.a === 'drop') { PTD = null; setTimeout(then, 80); toast('Jo bhara tha vo hata diya'); } }, noHist);
+  lm.classList.add('leave'); if (noHist) lm.classList.add('nohist');
+}
+
+/* ---------- link ?mode=pt ---------- */
+const ptFlag = () => { try { return !!sessionStorage.getItem('arc_go_pt'); } catch (e) { return false; } };
+try { const u = new URL(location.href); if (u.searchParams.get('mode') === 'pt') { sessionStorage.setItem('arc_go_pt', '1'); u.searchParams.delete('mode'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } } catch (e) { }
+(() => { if (!ptFlag()) return; const f = document.querySelector('#auth form'); if (f && !document.querySelector('.pt-hint')) f.insertAdjacentHTML('beforebegin', '<p class="pt-hint">🏋️ <b>Personal Training</b><br>Login karo ya naya account banao. Approve hone ke baad PT tab me aapka assessment form khulega.</p>'); })();
+/* a client who came by the PT link: the request goes to Abhinav once, and the PT tab opens when the app is ready */
+function ptLinkCheck() {
+  if (!ptFlag() || !ACC || ACC.admin || !USER) return;
+  let sent = false; try { sent = sessionStorage.getItem('arc_pt_sent') === USER.uid; } catch (e) { }
+  if (!sent && !ACC.pt && ['pending', 'active'].includes(ACC.status) && window.cloudPT) { try { sessionStorage.setItem('arc_pt_sent', USER.uid); } catch (e) { } window.cloudPT.request('', 'link').catch(() => { try { sessionStorage.removeItem('arc_pt_sent'); } catch (x) { } }); }
+  if (S && !LOCKED() && !(tab === 'workout' && S.active)) { try { sessionStorage.removeItem('arc_go_pt'); } catch (e) { } if (tab !== 'pt') go('pt'); }
+}
+
+/* ---------- Workout page strips ---------- */
+function ptBar() {
+  if (!isPT() || RO() || !PT) return '';
+  if (!ptSubmitted() && !PT.err) return `<div class="pt-bar"><span class="sp"><b>PT ke liye assessment form bharo</b><span>5 minute lagenge. Isi se Abhinav aapka plan banayenge.</span></span><button class="btn sm" data-a="ptForm" type="button">Form bharo</button></div>`;
+  if (!ciDue()) return '';
+  let later = ''; try { later = localStorage.getItem('arclog_ci_later_' + USER.uid) || ''; } catch (e) { }
+  if (later === ymd(new Date())) return '';
+  return `<div class="pt-bar"><span class="sp"><b>Sunday check-in baaki hai</b><span>Weight, energy aur feedback. 2 minute, isse agle hafte ka plan banega.</span></span>
+    <span class="pt-bar-acts"><button class="btn sm" data-a="ptCi" type="button">Bharo</button><button class="linkb" data-a="ptLater" type="button">Baad me</button></span></div>`;
+}
+$('view').addEventListener('click', e => { const b = e.target.closest('[data-a=ptForm],[data-a=ptCi],[data-a=ptLater]'); if (!b || tab !== 'workout') return; e.stopPropagation();
+  if (b.dataset.a === 'ptForm') return go('pt', 'form');
+  if (b.dataset.a === 'ptCi') return go('pt', 'ci');
+  try { localStorage.setItem('arclog_ci_later_' + USER.uid, ymd(new Date())); } catch (x) { } render(); toast('Theek hai, PT tab me kabhi bhi bhar sakte ho'); }, true);
+
+/* ---------- the PT tab ---------- */
+const PT_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17"/><path d="M9 13l2 2 4-4"/></svg>';
+const backBtn = t => `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">${t}</p></div>`;
+function vPT() {
+  if (!(ACC && ACC.admin)) ptLoad();
+  if ((sub === 'form' || sub === 'ci') && (!isPT() || RO())) sub = null;
+  if (sub === 'ci' && !(ciDue() || ptThisCi())) sub = null;
+  if (sub !== 'form' && sub !== 'ci') PTD = null;
+  if (sub === 'form') return vPTForm();
+  if (sub === 'ci') return vPTCi();
+  if (!isPT()) return vPTOpt();
+  return vPTHome();
+}
+function ptLoading() { view.innerHTML = `<div class="pt-wait"><div class="g-spin" aria-hidden="true"></div><p class="small mute">PT ki details aa rahi hain…</p></div>`; view.onclick = null; }
+/* not a PT client: what PT is, and the request */
+function vPTOpt() {
+  const admin = ACC && ACC.admin, req = PT && PT.doc && PT.doc.requestAt;
+  if (!admin && !PT) return ptLoading();
+  view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
+      <p>Abhinav Vyas aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
+    <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
+      <li><b>Request bhejo</b><span>Neeche ke button se. Abhinav aapse WhatsApp par baat karenge.</span></li>
+      <li><b>PT on hoga</b><span>Abhinav aapke account me PT chalu karenge.</span></li>
+      <li><b>Assessment form</b><span>Goal, level, injury, diet, neend. Hinglish ya English, jaise chaho likho.</span></li>
+      <li><b>Har Sunday check-in</b><span>Weight, energy aur feedback. Usi se agle hafte ka plan.</span></li></ol></div>
+    ${admin ? `<div class="card"><p class="small mute" style="margin:0">Aap admin ho. Clients ki PT requests aur forms admin app me dikhte hain.</p></div>`
+      : req ? `<div class="card pt-sent"><p class="h" style="margin-top:0">✓ Request bhej di</p><p class="small mute" style="margin:0 0 10px">${accDate(req)} ko bheji. Abhinav PT on karenge to isi tab me form khul jayega.</p>${waBtn('pt')}</div>`
+      : `<div class="card"><label class="l" for="ptRq" style="margin-top:0">Kuch batana hai? <span class="mute">(zaroori nahi)</span></label>
+        <textarea class="in" id="ptRq" rows="2" maxlength="300" placeholder="Jaise: weight kam karna hai, subah time milta hai"></textarea>
+        <p class="small pt-err" id="ptRqErr" role="alert"></p>
+        <button class="btn wide" data-a="ptReq" type="button">PT ke liye request bhejo</button>${waBtn('pt', 'alt')}</div>`}`;
+  view.onclick = async e => { const b = e.target.closest('[data-a=ptReq]'); if (!b) return;
+    const note = ($('ptRq').value || '').trim(); b.disabled = true; b.textContent = 'Bhej rahe hain…';
+    try { await window.cloudPT.request(note, 'app'); PT = { ...(PT || { uid: USER.uid, checks: [] }), at: Date.now(), err: false, doc: { ...((PT && PT.doc) || {}), requestAt: Date.now(), requestNote: note } }; ptKeep(); toast('PT request bhej di ✓'); render(); }
+    catch (x) { b.disabled = false; b.textContent = 'PT ke liye request bhejo'; $('ptRqErr').textContent = 'Request nahi gayi. Internet check karke dobara try karo.'; } };
+}
+/* PT client: form first, then the check-in, this week and the form summary */
+function vPTHome() {
+  if (!PT) return ptLoading();
+  const ro = RO();
+  if (!ptSubmitted()) {
+    view.innerHTML = `<section class="pt-hero on"><span class="pt-on">PT chalu hai ✓</span><h1 class="pt-title">Pehle aapko<br>jaan lein</h1>
+        <p>Ek chhota form: goal, level, schedule, injury aur diet. Isi se Abhinav aapka pehla plan banayenge. Hinglish ya English, jaise chaho likho.</p></section>
+      ${PT.err ? '<div class="card"><p class="small" style="margin:0;color:var(--yel)">Internet nahi mila, isliye purana form check nahi ho paya. Net on karke PT tab dobara kholo.</p></div>' : ''}
+      ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai, isliye abhi form nahi bhar sakte.</p>${waBtn('renew')}</div>` : '<button class="btn wide pt-cta" data-a="go-form" type="button">Assessment form bharo</button>'}`;
+    view.onclick = e => { if (e.target.closest('[data-a=go-form]')) go('pt', 'form'); };
+    return;
+  }
+  const a = PT.doc.a, sun = sundayOf(), next = new Date(sun); next.setDate(sun.getDate() + 7);
+  const mine = ptThisCi(), due = ciDue(), first = PT.doc.submittedAt >= sun.getTime();
+  const wk = S.workouts.filter(w => w.start >= sun.getTime()), runs = S.runs.filter(r => r.date >= ymd(sun)), km = runs.reduce((s, r) => s + (+r.km || 0), 0);
+  const tgt = a.daysPerWeek || 0, done = new Set(wk.map(w => ymd(new Date(w.start)))).size;
+  const ciCard = due ? `<div class="card pt-ci due"><p class="h" style="margin-top:0">Is hafte ka check-in baaki</p><p class="small mute" style="margin:0 0 10px">Sunday ${ptDay(ymd(sun))} ka. Weight, energy aur feedback, 2 minute.</p><button class="btn wide" data-a="go-ci" type="button">Check-in bharo</button></div>`
+    : mine ? `<div class="card pt-ci"><div class="row" style="align-items:center"><span class="sp"><b>✓ Is Sunday ka check-in ho gaya</b><br><span class="small mute">Agla check-in: Sunday, ${ptDay(ymd(next))}</span></span>${ro ? '' : '<button class="btn alt sm" data-a="go-ci" type="button">Edit</button>'}</div></div>`
+    : `<div class="card pt-ci"><b>Agla check-in: Sunday, ${ptDay(ymd(first ? next : sun))}</b><p class="small mute" style="margin:4px 0 0">${first ? 'Form isi hafte bhara hai, pehla check-in agle Sunday.' : ''}</p></div>`;
+  const hist = PT.checks.slice().reverse();
+  view.innerHTML = `<section class="pt-hero on slim"><span class="pt-on">PT chalu hai ✓</span><h1 class="pt-title">Mera PT</h1></section>
+    ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
+    ${ciCard}
+    <div class="card"><p class="h" style="margin-top:0">Is hafte <span class="small mute">(Sunday se)</span></p>
+      <div class="pt-week">${Array.from({ length: Math.max(tgt, done) }, (_, i) => `<span class="${i < done ? 'on' : ''}"></span>`).join('')}</div>
+      <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
+    <div class="card"><div class="row" style="align-items:center;margin-bottom:6px"><p class="h sp" style="margin:0">Mera form</p>${ro ? '' : '<button class="btn alt sm" data-a="go-form" type="button">Edit</button>'}</div>
+      <dl class="pt-dl"><div><dt>Goal</dt><dd>${esc(ptLab('goal', a.goal))}</dd></div><div><dt>Level</dt><dd>${esc(ptLab('level', a.level))}</dd></div>
+        <div><dt>Schedule</dt><dd>${a.daysPerWeek} din / hafta, ${a.sessionMin} min</dd></div><div><dt>Setup</dt><dd>${esc(ptLab('setup', a.setup))}</dd></div>
+        <div><dt>Weight</dt><dd>${kg1(a.weightKg)} kg → ${kg1(a.targetKg)} kg</dd></div><div><dt>Height</dt><dd>${ptH(a.heightCm)}</dd></div>
+        <div><dt>Injury</dt><dd>${a.injuries.includes('none') ? 'Koi nahi' : esc(a.injuries.map(x => ptLab('inj', x)).join(', '))}${a.injuryNote ? `<br><span class="mute">${esc(a.injuryNote)}</span>` : ''}</dd></div>
+        <div><dt>Health</dt><dd>${a.conditions.includes('none') ? 'Koi nahi' : esc(a.conditions.map(x => ptLab('cond', x)).join(', '))}${a.conditionNote ? `<br><span class="mute">${esc(a.conditionNote)}</span>` : ''}</dd></div></dl>
+      <p class="small mute" style="margin:8px 0 0">Bheja: ${accDate(PT.doc.submittedAt)}${PT.doc.updatedAt > PT.doc.submittedAt + 6e4 ? ' · Badla: ' + accDate(PT.doc.updatedAt) : ''}</p></div>
+    <div class="card"><p class="h" style="margin-top:0">Check-ins</p>${hist.length ? `<div class="pt-tl">${hist.map((c, i) => { const prev = hist[i + 1], dw = prev ? c.weightKg - prev.weightKg : null;
+      return `<div class="pt-tl-i"><span class="pt-tl-d"><b>${ptDay(c.id)}</b><small>Week ${c.week || PT.checks.indexOf(c) + 1}</small></span><span class="sp"><b>${kg1(c.weightKg)} kg</b>${dw ? ` <span class="small ${dw < 0 ? 'down' : 'up'}">${dw > 0 ? '+' : ''}${kg1(dw)}</span>` : ''}
+        <span class="small mute">Energy ${c.energy}/5 · ${esc(ptLab('fb', c.feedback))}${c.pain ? ' · <span class="pt-pain">Dard / issue</span>' : ''}</span></span></div>`; }).join('')}</div>` : '<p class="small mute" style="margin:0">Abhi koi check-in nahi. Har Sunday yahan judta jayega.</p>'}</div>`;
+  view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); };
+}
+/* chip rows: one choice (radio) or many (checkbox) */
+const chips = (k, opts, val, multi, cls = '') => `<div class="pt-chips ${cls}" role="${multi ? 'group' : 'radiogroup'}" data-k="${k}">${opts.map(o => { const v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o, sub2 = Array.isArray(o) && o[2];
+  const on = multi ? val.includes(v) : val === v; return `<button type="button" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${on}" data-v="${v}">${esc(t)}${sub2 ? `<small>${esc(sub2)}</small>` : ''}</button>`; }).join('')}</div>`;
+const fErr = (k) => `<p class="small pt-err" id="pe_${k}" role="alert">${esc((PTD.err || {})[k] || '')}</p>`;
+function vPTForm() {
+  if (!PT) return ptLoading();
+  const D = ptDraft('form'), v = D.v, edit = ptSubmitted();
+  view.innerHTML = `${backBtn(edit ? 'Form edit karo' : 'PT assessment form')}
+    <p class="small mute" style="margin:-4px 0 14px">Sab sawaal zaroori hain, sirf notes chhod sakte ho. Hinglish ya English, jaise chaho likho.</p>
+    <form class="pt-form" id="ptF" novalidate>
+    <fieldset class="card"><legend class="h">Aapke baare me</legend>
+      <label class="l" for="ptN">Naam</label><input class="in" id="ptN" data-f="name" maxlength="40" autocomplete="name" value="${esc(v.name)}">${fErr('name')}
+      <div class="he-two"><div><label class="l" for="ptAge">Age (years)</label><input class="in" id="ptAge" data-f="age" type="number" inputmode="numeric" min="10" max="100" value="${esc(v.age)}"></div>
+        <div><label class="l" for="ptG">Gender</label><select class="in" id="ptG" data-f="gender"><option value="">Chuno</option>${GENDERS.map(g => `<option ${g === v.gender ? 'selected' : ''}>${g}</option>`).join('')}</select></div></div>${fErr('age')}${fErr('gender')}
+      <div class="row" style="align-items:flex-end;justify-content:space-between"><label class="l">Height</label>${chips('hUnit', [['cm', 'cm'], ['ft', 'feet']], v.hUnit, false, 'mini')}</div>
+      ${v.hUnit === 'cm' ? `<input class="in" id="ptHc" data-f="heightCm" type="number" inputmode="decimal" min="100" max="230" placeholder="Jaise 170" aria-label="Height cm me" value="${esc(v.heightCm)}">`
+        : `<div class="he-two"><input class="in" id="ptHf" data-f="ft" type="number" inputmode="numeric" min="3" max="7" placeholder="Feet (5)" aria-label="Feet" value="${esc(v.ft)}"><input class="in" id="ptHi" data-f="inch" type="number" inputmode="numeric" min="0" max="11" placeholder="Inch (7)" aria-label="Inch" value="${esc(v.inch)}"></div>`}${fErr('height')}
+      <div class="he-two"><div><label class="l" for="ptW">Abhi ka weight (kg)</label><input class="in" id="ptW" data-f="weightKg" type="number" inputmode="decimal" min="25" max="250" step="0.1" value="${esc(v.weightKg)}"></div>
+        <div><label class="l" for="ptT">Target weight (kg)</label><input class="in" id="ptT" data-f="targetKg" type="number" inputmode="decimal" min="25" max="250" step="0.1" value="${esc(v.targetKg)}"></div></div>${fErr('weightKg')}${fErr('targetKg')}</fieldset>
+    <fieldset class="card"><legend class="h">Goal aur level</legend>
+      <p class="l">Main goal kya hai?</p>${chips('goal', PTO.goal, v.goal, false, 'col')}${fErr('goal')}
+      <p class="l">Training ka level</p>${chips('level', PTO.level, v.level, false, 'col')}${fErr('level')}</fieldset>
+    <fieldset class="card"><legend class="h">Schedule aur setup</legend>
+      <p class="l">Hafte me kitne din train kar sakte ho?</p>${chips('daysPerWeek', [1, 2, 3, 4, 5, 6, 7], v.daysPerWeek, false, 'num')}${fErr('daysPerWeek')}
+      <p class="l">Ek session kitne minute ka?</p>${chips('sessionMin', PTO.mins, v.sessionMin, false, 'num')}${fErr('sessionMin')}
+      <p class="l">Kahan train karoge?</p>${chips('setup', PTO.setup, v.setup, false, 'col')}${fErr('setup')}</fieldset>
+    <fieldset class="card"><legend class="h">Injury aur health</legend>
+      <p class="l">Koi injury ya dard? <span class="mute small">(ek se zyada chun sakte ho)</span></p>${chips('injuries', PTO.inj, v.injuries, true)}
+      <textarea class="in" id="ptIn" data-f="injuryNote" rows="2" maxlength="500" placeholder="Detail likho: kab se, kis movement me dard hota hai" aria-label="Injury ki detail">${esc(v.injuryNote)}</textarea>${fErr('injuries')}
+      <p class="l">Koi medical condition?</p>${chips('conditions', PTO.cond, v.conditions, true)}
+      <textarea class="in" id="ptCn" data-f="conditionNote" rows="2" maxlength="500" placeholder="Dawai ya doctor ki salah ho to likho" aria-label="Medical condition ki detail">${esc(v.conditionNote)}</textarea>${fErr('conditions')}</fieldset>
+    <fieldset class="card"><legend class="h">Lifestyle</legend>
+      <p class="l">Diet</p>${chips('diet', PTO.diet, v.diet)}${fErr('diet')}
+      <label class="l" for="ptSl">Roz kitne ghante sote ho?</label><input class="in" id="ptSl" data-f="sleepHrs" type="number" inputmode="decimal" min="3" max="12" step="0.5" placeholder="Jaise 7" value="${esc(v.sleepHrs)}">${fErr('sleepHrs')}
+      <p class="l">Kaam kaisa hai?</p>${chips('job', PTO.job, v.job, false, 'col')}${fErr('job')}</fieldset>
+    <button class="btn wide pt-cta" data-a="ptSave" type="button">${edit ? 'Changes save karo' : 'Form bhejo'}</button></form>`;
+  ptWire();
+}
+function vPTCi() {
+  const D = ptDraft('ci'), v = D.v, sun = ymd(sundayOf()), edit = !!ptThisCi();
+  view.innerHTML = `${backBtn(edit ? 'Check-in edit karo' : 'Sunday check-in')}
+    <p class="small mute" style="margin:-4px 0 14px">Sunday ${ptDay(sun)} wala hafta. Sach-sach bharo, isi se agle hafte ka plan banega.</p>
+    <form class="pt-form" id="ptF" novalidate>
+    <fieldset class="card"><legend class="h">Body</legend>
+      <label class="l" for="ciW">Aaj ka weight (kg)</label><input class="in" id="ciW" data-f="weightKg" type="number" inputmode="decimal" min="25" max="250" step="0.1" value="${esc(v.weightKg)}">${fErr('weightKg')}
+      <p class="l">Is hafte energy kaisi rahi?</p>${chips('energy', PTO.energy.map(([n, t]) => [n, n + '', t]), v.energy, false, 'energy')}${fErr('energy')}
+      <p class="l">Koi naya dard, injury ya health issue?</p>${chips('pain', [[true, 'Haan'], [false, 'Nahi']], v.pain, false, 'mini')}
+      ${v.pain ? `<textarea class="in" id="ciPn" data-f="painNote" rows="2" maxlength="500" placeholder="Kahan, kab se, kis exercise me" aria-label="Dard ki detail">${esc(v.painNote)}</textarea>` : ''}${fErr('pain')}</fieldset>
+    <fieldset class="card"><legend class="h">Pichle hafte ka plan</legend>
+      <p class="l">Plan kaisa laga?</p>${chips('feedback', PTO.fb, v.feedback, false, 'col')}
+      <textarea class="in" id="ciFn" data-f="feedbackNote" rows="2" maxlength="500" placeholder="${v.feedback === 'confusing' ? 'Kaunsi exercise samajh nahi aayi?' : 'Kuch aur batana ho to (zaroori nahi)'}" aria-label="Feedback note">${esc(v.feedbackNote)}</textarea>${fErr('feedback')}</fieldset>
+    <fieldset class="card"><legend class="h">Agla hafta</legend>
+      <p class="l">Agle hafte kitne din train kar paoge?</p>${chips('nextDays', [0, 1, 2, 3, 4, 5, 6, 7], v.nextDays, false, 'num')}
+      <textarea class="in" id="ciNn" data-f="nextNote" rows="2" maxlength="300" placeholder="Jaise: Wednesday busy hoon, travel hai (zaroori nahi)" aria-label="Agle hafte ki note">${esc(v.nextNote)}</textarea>${fErr('nextDays')}</fieldset>
+    <button class="btn wide pt-cta" data-a="ptSave" type="button">${edit ? 'Changes save karo' : 'Check-in bhejo'}</button></form>`;
+  ptWire();
+}
+function ptWire() {
+  const f = $('ptF'), v = PTD.v;
+  f.oninput = e => { const k = e.target.dataset.f; if (!k) return; v[k] = e.target.value; const ek = k === 'ft' || k === 'inch' || k === 'heightCm' ? 'height' : k === 'injuryNote' ? 'injuries' : k === 'conditionNote' ? 'conditions' : k === 'painNote' ? 'pain' : k === 'feedbackNote' ? 'feedback' : k === 'nextNote' ? 'nextDays' : k;
+    if (PTD.err[ek]) { PTD.err[ek] = ''; const p = $('pe_' + ek); if (p) p.textContent = ''; } };
+  f.onchange = f.oninput;
+  view.onclick = e => {
+    if (e.target.closest('[data-a=back]')) return history.back();
+    if (e.target.closest('[data-a=ptSave]')) return ptSave();
+    const c = e.target.closest('.pt-chips [data-v]'); if (!c) return;
+    const g = c.parentElement, k = g.dataset.k, multi = g.getAttribute('role') === 'group', raw = c.dataset.v, val = raw === 'true' ? true : raw === 'false' ? false : /^\d+$/.test(raw) ? +raw : raw;
+    if (multi) { let arr = v[k].includes(val) ? v[k].filter(x => x !== val) : [...v[k], val];
+      if (val === 'none' && arr.includes('none')) arr = ['none']; else arr = arr.filter(x => x !== 'none'); v[k] = arr;
+      g.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-checked', arr.includes(b.dataset.v))); }
+    else { v[k] = val; g.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-checked', b === c)); }
+    if (PTD.err[k]) { PTD.err[k] = ''; const p = $('pe_' + k); if (p) p.textContent = ''; }
+    if (k === 'hUnit') { if (val === 'ft' && +v.heightCm) { [v.ft, v.inch] = ftIn(+v.heightCm); } if (val === 'cm' && +v.ft) v.heightCm = Math.round((+v.ft * 12 + (+v.inch || 0)) * 2.54); keepScroll(); }
+    if (k === 'pain' || k === 'feedback') keepScroll();
+  };
+}
+const keepScroll = () => { const y = scrollY; render(); scrollTo(0, y); };
+/* checks; returns { field: message } */
+function ptCheck() {
+  const v = PTD.v, E = {}, num = ptNum;
+  if (PTD.kind === 'form') {
+    const n = String(v.name || '').trim(); if (n.length < 2) E.name = 'Naam kam se kam 2 akshar ka likho.'; else if (/[^\p{L}\p{M} .'-]/u.test(n)) E.name = 'Naam me sirf akshar likho.';
+    const ag = num(v.age); if (!(Number.isInteger(ag) && ag >= 10 && ag <= 100)) E.age = 'Age 10 se 100 years ke beech likho.';
+    if (!GENDERS.includes(v.gender)) E.gender = 'Gender chuno.';
+    const cm = v.hUnit === 'cm' ? num(v.heightCm) : (num(v.ft) * 12 + (String(v.inch).trim() === '' ? 0 : num(v.inch))) * 2.54;
+    if (v.hUnit === 'ft' && !(Number.isInteger(num(v.ft)) && (String(v.inch).trim() === '' || (Number.isInteger(num(v.inch)) && num(v.inch) >= 0 && num(v.inch) <= 11)))) E.height = 'Feet aur inch poore number me likho (inch 0 se 11).';
+    else if (!(cm >= 100 && cm <= 230)) E.height = v.hUnit === 'cm' ? 'Height 100 se 230 cm ke beech likho.' : "Height 3'4\" se 7'6\" ke beech likho.";
+    const w = num(v.weightKg), t = num(v.targetKg);
+    if (!(w >= 25 && w <= 250)) E.weightKg = 'Weight 25 se 250 kg ke beech likho.';
+    if (!(t >= 25 && t <= 250)) E.targetKg = 'Target weight 25 se 250 kg ke beech likho.';
+    for (const [k, m] of [['goal', 'Goal chuno.'], ['level', 'Level chuno.'], ['daysPerWeek', 'Din chuno.'], ['sessionMin', 'Session ka time chuno.'], ['setup', 'Kahan train karoge, ye chuno.'], ['diet', 'Diet chuno.'], ['job', 'Kaam kaisa hai, ye chuno.']]) if (!v[k]) E[k] = m;
+    if (!v.injuries.length) E.injuries = 'Koi injury nahi hai to "Koi nahi" chuno.'; else if (v.injuries.includes('other') && String(v.injuryNote).trim().length < 3) E.injuries = '"Kuch aur" chuna hai to note me likho kya injury hai.';
+    if (!v.conditions.length) E.conditions = 'Koi condition nahi hai to "Koi nahi" chuno.'; else if (v.conditions.includes('other') && String(v.conditionNote).trim().length < 3) E.conditions = '"Kuch aur" chuna hai to note me likho kya condition hai.';
+    const sl = num(v.sleepHrs); if (!(sl >= 3 && sl <= 12)) E.sleepHrs = 'Neend 3 se 12 ghante ke beech likho.';
+  } else {
+    const w = num(v.weightKg); if (!(w >= 25 && w <= 250)) E.weightKg = 'Weight 25 se 250 kg ke beech likho.';
+    if (!v.energy) E.energy = 'Energy chuno (1 se 5).';
+    if (v.pain == null) E.pain = 'Haan ya Nahi chuno.'; else if (v.pain && String(v.painNote).trim().length < 3) E.pain = 'Dard ya issue ke baare me thoda likho.';
+    if (!v.feedback) E.feedback = 'Plan kaisa laga, ye chuno.'; else if (v.feedback === 'confusing' && String(v.feedbackNote).trim().length < 3) E.feedback = 'Kaunsi exercise samajh nahi aayi, ye likho.';
+    if (v.nextDays == null) E.nextDays = 'Agle hafte ke din chuno.';
+  }
+  return E;
+}
+async function ptSave(noNav) {
+  if (!PTD || RO() || !isPT()) return false;
+  const E = ptCheck(); PTD.err = E; const keys = Object.keys(E);
+  view.querySelectorAll('.pt-err[id^=pe_]').forEach(p => { p.textContent = E[p.id.slice(3)] || ''; });
+  if (keys.length) { const p = view.querySelector('.pt-err[id^=pe_]:not(:empty)'); if (p) { p.scrollIntoView({ block: 'center', behavior: 'smooth' }); const f = p.previousElementSibling && p.previousElementSibling.matches('input,select,textarea') ? p.previousElementSibling : null; if (f) setTimeout(() => f.focus({ preventScroll: true }), 300); }
+    toast(keys.length === 1 ? 'Ek cheez baaki hai, laal likha dekho' : keys.length + ' cheezein baaki hain, laal likha dekho', 'bad'); return false; }
+  const v = PTD.v, btn = view.querySelector('[data-a=ptSave]'), txt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Save ho raha hai…'; }
+  const clip = (s, n) => String(s || '').trim().slice(0, n);
+  try {
+    if (PTD.kind === 'form') {
+      const cm = v.hUnit === 'cm' ? ptNum(v.heightCm) : (ptNum(v.ft) * 12 + (+v.inch || 0)) * 2.54, first = !ptSubmitted();
+      const a = { name: clip(v.name, 40).replace(/\s+/g, ' '), age: +v.age, gender: v.gender, hUnit: v.hUnit, heightCm: Math.round(cm * 10) / 10, weightKg: kg1(ptNum(v.weightKg)), targetKg: kg1(ptNum(v.targetKg)),
+        goal: v.goal, level: v.level, daysPerWeek: +v.daysPerWeek, sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 9), injuryNote: clip(v.injuryNote, 500),
+        conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job };
+      const r = await window.cloudPT.saveA(a, first);
+      PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null;
+      toast(r === 'queued' ? 'Phone me save hua, net aate hi Abhinav ko chala jayega' : first ? 'Form Abhinav ko chala gaya ✓' : 'Form save ho gaya ✓');
+    } else {
+      const id = ymd(sundayOf()), old = ptThisCi();
+      const c = { week: old ? old.week : PT.checks.filter(x => x.id < id).length + 1, weightKg: kg1(ptNum(v.weightKg)), energy: +v.energy, pain: !!v.pain, painNote: v.pain ? clip(v.painNote, 500) : '',
+        feedback: v.feedback, feedbackNote: clip(v.feedbackNote, 500), nextDays: +v.nextDays, nextNote: clip(v.nextNote, 300) };
+      const r = await window.cloudPT.checkin(id, c, !old);
+      PT.checks = [...PT.checks.filter(x => x.id !== id), { ...c, id, at: old ? old.at : Date.now(), updatedAt: Date.now() }].sort((x, y) => x.id < y.id ? -1 : 1); ptKeep(); PTD = null;
+      toast(r === 'queued' ? 'Phone me save hua, net aate hi chala jayega' : old ? 'Check-in save ho gaya ✓' : 'Check-in Abhinav ko chala gaya ✓');
+    }
+    if (!noNav && tab === 'pt' && (sub === 'form' || sub === 'ci')) history.back();
+    return true;
+  } catch (x) {
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = txt; }
+    toast(x && x.code === 'permission-denied' ? 'Save nahi hua: PT abhi chalu nahi hai ya plan khatam hai. Abhinav se baat karo.' : 'Save nahi hua. Internet check karke dobara try karo.', 'bad');
+    return false;
+  }
 }
 
 /* ---------- start screen ---------- */
