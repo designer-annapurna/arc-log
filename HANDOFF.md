@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v81**.
+   The current version is **v82**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -348,6 +348,16 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - Toasts ending in ✓ are translated (`tr()` tries the key with " ✓").
 - Set column headers (Set / Last / kg / Reps / ✓) are 32 px tall tap targets.
 - **Admin:** at 360 px the header logo no longer wraps to two lines; below 400 px the Install button shows only its icon.
+
+### v82: supersets in sync, plan updates from a running workout, share from History, clearer hero
+- **Superset sets:** "+ Set" on one exercise of a superset adds a set to every exercise in it (running workout and History edit). Removing a set already asked and removed it from all. In the plan editor the sets stepper / typed number changes every exercise of the superset. Making a superset evens out the set counts (highest wins).
+- **Running workout → saved plan:** `S.active.rid` remembers which plan it started from. On Finish, exercises that were added during the workout (and have a done set) are offered for the plan in the "Workout done" sheet ("Haan, saved workout me jodo" / "Nahi, sirf aaj ke liye"). `addToPlan()` puts them at the same place (after the plan exercise done before them), with the number of sets done (1–12), superset and note.
+- **Share from History:** share button in the workout detail dock (also on a read-only plan). Link works like a plan link (`histAsPlan`; the link id is kept on the workout as `w.share`). The story image says "WORKOUT DONE · date", time · sets · kg, and the best set of each exercise.
+- **PT form:** "Both" is now **Hybrid** (key stays `both`); "Health" is now **Medical issues** (form section, PT home row, admin).
+- **Progress picker:** swipe the list left/right to change body part, like the Add exercise picker.
+- **History:** more space above and below the ⋮ button.
+- **Workout hero:** greets by first name. Two clear tiles ("Workouts this month", "Last workout" + name). A new user sees 3 short steps instead of zeros. The week strip has a "This week" label and a legend (Worked out / Missed).
+- Tests: `t72`.
 
 ## 9. Ideas for later (from the PT discussion)
 

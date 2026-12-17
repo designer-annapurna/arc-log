@@ -663,7 +663,11 @@
     "Har exercise par Note button dikhao. Pehle se likhe notes hamesha dikhte hain.":"Show the Note button on every exercise. Notes already written always show.",
     "Search band karo":"Close search",
     "Workout search karo":"Search workouts",
-    "Abhinav ki report":"Report from Abhinav"};
+    "Abhinav ki report":"Report from Abhinav",
+    "Gym, Running ya Hybrid me se chuno.":"Choose Gym, Running or Hybrid.",
+    "Injury aur medical issues":"Injuries and medical issues",
+    "Koi medical issue?":"Any medical issues?",
+    "Medical issue ki detail":"Medical issue details"};
 
   const norm = s => s.replace(/\s+/g, ' ').trim();
   const esc = s => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
