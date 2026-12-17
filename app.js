@@ -777,13 +777,23 @@ function toast(msg, kind) { document.querySelectorAll('.toast').forEach(t => t.r
 const ROOT = { t: 'workout', s: null, d: 0 };
 let modalBackT = null, ignorePop = 0, ignoreT = null;
 function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); history.go(-n); }
+/* Workout page → a History workout, with back landing on the History list.
+   Browsers skip a history entry that was added without a fresh tap, so only ONE entry may be pushed per tap:
+   the Workout page's guard entry becomes the History list, and the workout is pushed on top of it. */
+function openFromHome(id) {
+  const st = history.state || ROOT;
+  if (!st.g || st.m || st.d > 0) { go('history'); go('history', id); return; }
+  keepPos(); keepSel(); TABSUB.workout = null;
+  try { history.replaceState({ t: 'history', s: null, d: 1 }, ''); history.pushState({ t: 'history', s: id, d: 2 }, ''); } catch (e) { }
+  tab = 'history'; sub = id; render(); scrollTo(0, 0);
+}
 /* an extra history entry always sits on top of the Workout page, so the phone's back button never closes the app */
 function guard() { try { const st = history.state || ROOT; if (!st.g && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 1 }, ''); } catch (e) { } }
 /* browsers may skip history entries that were added without a tap (on load, or right after back),
    so every tap on the Workout page leaves one fresh guard entry in place.
    A sheet that opened by itself (shared-workout link, after login) got its entry without a tap too:
    the first tap inside it makes that entry again, so the phone's back button closes the sheet instead of the app. */
-addEventListener('click', () => { try { const st = history.state || ROOT;
+addEventListener('click', ev => { try { const st = history.state || ROOT; if (ev.target.closest && ev.target.closest('[data-a=lastW]')) return;   /* openFromHome makes its own entries */
   const um = histModals().filter(x => x.dataset.unsafe);
   if (um.length && st.m) { um.forEach(x => delete x.dataset.unsafe); history.replaceState({ ...st, m: st.m - 1 }, ''); history.pushState(st, ''); return; }
   if (st.g !== 'u' && !st.m && !(st.d > 0)) history.pushState({ ...ROOT, g: 'u' }, ''); } catch (e) { } }, { capture: true });   /* on click (not pointerdown): only then does the browser count it as a tap */
@@ -1081,7 +1091,7 @@ function vPTHome() {
     : mine ? `<div class="card pt-ci"><div class="row" style="align-items:center"><span class="sp"><b>✓ Is Sunday ka check-in ho gaya</b><br><span class="small mute">Agla check-in: Sunday, ${ptDay(ymd(next))}</span></span>${ro ? '' : '<button class="btn alt sm" data-a="go-ci" type="button">Edit</button>'}</div></div>`
     : `<div class="card pt-ci"><b>Agla check-in: Sunday, ${ptDay(ymd(first ? next : sun))}</b><p class="small mute" style="margin:4px 0 0">${first ? 'Form isi hafte bhara hai, pehla check-in agle Sunday.' : ''}</p></div>`;
   const hist = PT.checks.slice().reverse();
-  view.innerHTML = `<section class="pt-hero on slim"><span class="pt-on">PT chalu hai ✓</span><h1 class="pt-title">Mera PT</h1></section>
+  view.innerHTML = `<section class="pt-hero on slim"><h1 class="pt-title">Mera PT<span class="pt-tick" role="img" aria-label="${L('PT chalu hai', 'PT is on')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></h1></section>
     ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
     ${ciCard}
     ${ptReportCard()}
@@ -1321,16 +1331,21 @@ function vStart() {
   const skipK = k => k < todayI && !done.has(k) && mon.getTime() + k * 864e5 >= first0;
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   const fname = String((S.profile && S.profile.name) || '').trim().split(/\s+/)[0].slice(0, 16);
+  /* weekly goal ring: days with a workout this week / goal (own setting, else the PT form's days per week, else 4) */
+  const goal = Math.max(1, Math.min(7, +S.settings.goal || +(PT && PT.doc && PT.doc.a && PT.doc.a.daysPerWeek) || 4)), wDone = done.size, RR = 50, C = 2 * Math.PI * RR;
   view.innerHTML = `
-    <section class="hero">
+    <section class="hero hero2">
       <p class="hero-hi">${hello}${fname ? ', ' + esc(fname) : ''} ${S.workouts.length ? '💪' : '👋'}</p>
-      ${S.workouts.length ? `<div class="hero-row"><div class="hero-t"><b>${monthCount()}</b><span>${L('Is mahine ke workouts', 'Workouts this month')}</span></div>${last ? `<div class="hero-t hero-lw" data-a="lastW" data-id="${last.id}" role="button" tabindex="0" aria-label="${L('Pichhla workout kholo', 'Open last workout')}"><b>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : `${ago}<small> ${L('din pehle', 'days ago')}</small>`}</b><span>${L('Pichhla workout', 'Last workout')}</span><em>${esc(last.name || 'Workout')} ›</em></div>` : ''}</div>`
-      : `<div class="hero-new"><p class="hn-t">${L('Apna pehla workout shuru karo', 'Start your first workout')}</p><ol>
-        <li>${L('<b>Abhi shuru karo</b> dabao aur exercise jodo, ya <b>Plan banao</b> se apna workout save karo.', 'Tap <b>Start now</b> and add exercises, or save your own workout with <b>Make a plan</b>.')}</li>
-        <li>${L('Har set ke baad kg aur reps likho, phir ✓ lagao.', 'After each set, enter kg and reps, then tap ✓.')}</li>
-        <li>${L('Yahan aapke is mahine ke workouts, pichhla workout aur hafta dikhega.', 'Your workouts this month, your last workout and your week show up here.')}</li></ol></div>`}
-      <div class="week-h"><span>${L('Is hafte', 'This week')}</span><span class="week-lg"><i class="on"></i>${L('Workout kiya', 'Worked out')}${S.workouts.length ? `<i class="skip"></i>${L('Chhoota', 'Missed')}` : ''}</span></div>
-      <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : skipK(k) ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : skipK(k) ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
+      <div class="h2-main">
+        <button class="h2-ring${wDone >= goal ? ' full' : ''}" data-a="goal" type="button" aria-label="${L(`Is hafte ${wDone} / ${goal} din. Goal badlo`, `This week ${wDone} of ${goal} days. Change goal`)}">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${RR}" class="rg-bg"/><circle cx="60" cy="60" r="${RR}" class="rg-fg"${wDone ? '' : ' style="opacity:0"'} stroke-dasharray="${(C * Math.min(1, wDone / goal)).toFixed(1)} ${C.toFixed(1)}"/></svg>
+          <span class="rg-in"><b>${wDone}<small>/${goal}</small></b><span>${wDone >= goal ? L('Goal poora 🔥', 'Goal done 🔥') : L('is hafte', 'this week')}</span></span></button>
+        <div class="h2-side">${S.workouts.length ? `
+          <div class="h2-month"><b>${monthCount()}</b><span>${L('workouts<br>is mahine', 'workouts<br>this month')}</span></div>
+          ${last ? `<button class="h2-last" data-a="lastW" data-id="${last.id}" type="button" aria-label="${L('Pichhla workout kholo', 'Open last workout')}">${last.items && last.items[0] ? `<span class="h2-th">${thumb(exById(last.items[0].ex), 'sm')}</span>` : ''}<span class="h2-lt"><span class="h2-l1">${L('Pichhla', 'Last')} · ${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : L(`${ago} din pehle`, `${ago} days ago`)}</span><span class="h2-l2">${esc(last.name || 'Workout')}</span><span class="h2-l3">${(m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`)(Math.max(1, Math.round(((last.end || last.start) - last.start) / 60000)))} · ${setsOf(last)} sets</span></span><span class="h2-go" aria-hidden="true">›</span></button>` : ''}`
+          : `<p class="h2-new"><b>${L('Pehla workout shuru karo', 'Start your first workout')}</b>${L('Neeche <b>Abhi shuru karo</b> dabao. Har set ke baad ✓ lagao, aur ye ring bharti jaegi.', 'Tap <b>Start now</b> below. Tick ✓ after each set and this ring fills up.')}</p>`}</div>
+      </div>
+      <div class="week h2-week" aria-label="${L('Is hafte ke din', 'Days this week')}">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k > todayI ? 'later' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? L('Workout hua', 'Worked out') : ''}">${d}</span>`).join('')}</div>
     </section>
     <div class="start-sticky">
       <div class="start-row"><button class="btn alt start-empty" data-a="empty" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="sb-t"><b>Abhi shuru karo</b><small>Bina plan, exercise jodte jao</small></span></button>
@@ -1350,7 +1365,11 @@ function vStart() {
     if (a === 'shareR') shareRoutine(S.routines.find(r => r.id === b.dataset.id));
     if (a === 'moreR') { expanded.has(b.dataset.id) ? expanded.delete(b.dataset.id) : expanded.add(b.dataset.id); render(); }
     if (a === 'viewR') { viewing = b.dataset.id; go('workout', 'rview'); }
-    if (a === 'lastW') go('history', b.dataset.id);
+    if (a === 'lastW') { const w = S.workouts.find(x => x.id === b.dataset.id); if (w) { const d = new Date(w.start); histMonth = new Date(d.getFullYear(), d.getMonth(), 1); } openFromHome(b.dataset.id); }
+    if (a === 'goal') { const cur = Math.max(1, Math.min(7, +S.settings.goal || +(PT && PT.doc && PT.doc.a && PT.doc.a.daysPerWeek) || 4));
+      return modal(`<p class="h" style="margin:0">${L('Hafte ka goal', 'Weekly goal')}</p><p class="small mute" style="margin:4px 0 12px">${L('Hafte me kitne din workout karna hai? Ring isi se bharti hai.', 'How many days a week do you want to work out? The ring fills up toward this.')}</p>
+        <div class="goal-pick">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" data-g="${n}" class="${n === cur ? 'on' : ''}">${n}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0;text-align:center">${L('din / hafta', 'days / week')}</p>`,
+        (e, close) => { const g = e.target.closest('[data-g]'); if (!g) return; S.settings.goal = +g.dataset.g; save(); close(); render(); toast(L(`Goal: hafte me ${g.dataset.g} din ✓`, `Goal: ${g.dataset.g} days a week ✓`), 'ok'); }); }
     if (a === 'rSearch') { rSearchOn = !rSearchOn; if (!rSearchOn) rQuery = ''; render(); if (rSearchOn) setTimeout(() => { const q = $('rQ'); q && q.focus(); }, 30); } };
   view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); viewing = e.target.dataset.id; go('workout', 'rview'); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.hero-lw')) { e.preventDefault(); go('history', e.target.dataset.id); }
@@ -1416,8 +1435,17 @@ function shareRoutine(r) {
   const { m, close } = modal(`<p class="h" style="margin-top:0">"${esc(r.name || 'Workout')}" share karo</p>
     <button class="share-opt" data-a="link" type="button"><span class="so-ic">🔗</span><span class="sp"><b>Link bhejo</b><br><span class="small mute">WhatsApp, Instagram DM ya kahin bhi. Link kholne wala ye workout apne app me jod sakta hai.</span></span></button>
     <button class="share-opt" data-a="img" type="button"><span class="so-ic">🖼️</span><span class="sp"><b>Story image banao</b><br><span class="small mute">Instagram story ya WhatsApp status ke liye image.</span></span></button>
+    ${r.log && !RO() ? `<button class="share-opt" data-a="savePlan" type="button"><span class="so-ic">📋</span><span class="sp"><b>${L('Saved workouts me jodo', 'Add to saved workouts')}</b><br><span class="small mute">${L('Ye workout aapke "My workouts" me plan ban jaega, agli baar seedha shuru karo.', 'This workout becomes a plan in "My workouts", ready to start next time.')}</span></span></button>` : ''}
     <p class="small" id="shMsg" role="status" style="min-height:1.4em;margin:8px 2px 0;color:var(--mute)"></p>`,
     async (e) => { const a = e.target.closest('[data-a]'); if (!a) return; const msg = m.querySelector('#shMsg');
+      if (a.dataset.a === 'savePlan') { const key = x => JSON.stringify(x.items.map(it => [it.ex, +it.sets, it.g ? 1 : 0]));
+        const have = S.routines.find(x => key(x) === key(r));   /* same exercises, sets and supersets: already saved */
+        if (have) { msg.style.color = 'var(--mute)'; msg.textContent = L(`"${have.name}" pehle se My workouts me hai.`, `"${have.name}" is already in My workouts.`); return; }
+        const items = r.items.map(it => { const src = r.log.items.find(x => x.ex === it.ex), o = { ex: it.ex, sets: it.sets }; if (it.g) o.g = it.g; if (src && src.note) o.note = src.note; return o; });
+        let nm = (r.name || 'Workout').trim().slice(0, 40);
+        if (S.routines.some(x => (x.name || '').trim().toLowerCase() === nm.toLowerCase())) nm = `${nm.slice(0, 30)} (${new Date(r.log.start).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})`;
+        const nr = { id: uid(), name: nm, items: normGroups(items), created: Date.now() }; S.routines.unshift(nr); save();
+        a.disabled = true; msg.style.color = 'var(--ok)'; msg.textContent = L(`My workouts me jud gaya ✓ (${nr.items.length} exercises)`, `Added to My workouts ✓ (${nr.items.length} exercises)`); return; }
       if (a.dataset.a === 'link') { a.disabled = true; msg.textContent = 'Link ban raha hai…';
         try { const url = await shareLink(r); msg.textContent = '';
           await shareOut({ title: r.name || 'Workout', text: L(`Mera "${r.name || 'Workout'}" workout dekho Arc Log par 💪`, `Check out my "${r.name || 'Workout'}" workout on Arc Log 💪`), url }, () => { msg.style.color = 'var(--ok)'; msg.textContent = 'Link copy ho gaya: ' + url; });

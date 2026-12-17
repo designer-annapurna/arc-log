@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v83**.
+   The current version is **v84**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -366,6 +366,13 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - English plurals: "1 workout done this week", "1 time".
 - **Firebase cost note:** the free plan's Firestore limits are 50k reads, 20k writes and 20k deletes a day and 1 GiB stored. The app reads every workout of the user each time it opens (`load()` in cloud.js) and checks the session every 90 s, so reads per user grow with their history; writes come mostly from the running workout (saved 0.8 s after each change). If reads get close to the limit, load only workouts changed since the last sync and read the rest from the phone's cache.
 - Tests: `t73`.
+
+### v84: new Workout hero, back from last workout, save a History workout as a plan, PT tick
+- **Workout hero (`.hero2`):** a weekly goal ring (days with a workout this week / goal; tap to set 1–7 days, saved as `S.settings.goal`; default = PT form's days per week, else 4; turns gold when the goal is met), "N workouts this month" in big numbers, and a Last workout card (photo of its first exercise, when, minutes, sets). The week strip only shows done days and today (no red "missed" days). A new user sees "Start your first workout" next to an empty ring.
+- **Last workout → back:** `openFromHome()` turns the Workout page's guard history entry into the History list and pushes the workout on top, so back goes Workout card → workout → History list → Workout. Only one entry is pushed per tap because Chrome skips entries added without a tap; the capture click listener leaves `[data-a=lastW]` taps alone.
+- **History share sheet:** third option "Saved workouts me jodo" (not on a read-only plan) makes a plan from the done sets (sets count, supersets, notes). If a plan with the same exercises / sets already exists it says so; if the name is taken the date is added, e.g. "Push day (16 Dec)".
+- **PT tab:** "PT chalu hai ✓" pill replaced by a green tick next to "Mera PT".
+- Tests: `t74`; `t70` selectors updated.
 
 ## 9. Ideas for later (from the PT discussion)
 

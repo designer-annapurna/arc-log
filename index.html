@@ -135,6 +135,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-title{font-family:Anton,Impact;font-weight:400;font-size:46px;line-height:.95;letter-spacing:.3px;margin:8px 0 12px}
 .pt-hero p{color:var(--mute);margin:0;max-width:36ch;line-height:1.45}
 .pt-hero.slim{padding-bottom:6px}.pt-hero.slim .pt-title{font-size:38px;margin-bottom:6px}
+.pt-tick{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ok);color:#10140c;margin-left:12px;vertical-align:6px;box-shadow:0 0 14px rgba(142,241,74,.35)}.pt-tick svg{width:18px;height:18px}
 .pt-on{display:inline-block;color:var(--ok);font-weight:700;font-size:13px;border:1px solid #2f4a1c;background:#16210f;border-radius:999px;padding:3px 10px}
 .pt-steps{list-style:none;margin:0;padding:0;counter-reset:s}
 .pt-steps li{counter-increment:s;position:relative;padding:0 0 14px 40px}
@@ -282,6 +283,39 @@ button.note-strip:active{background:rgba(255,196,64,.16)}
 .aw-edit.lab{width:auto;min-width:46px;height:46px;padding:4px 6px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--mute)}
 .aw-edit.lab svg{width:17px;height:17px}
 .wk-hint b{color:var(--ink)}
+
+/* v84 hero: weekly goal ring + this month + last workout */
+.hero2{padding:16px 16px 14px}
+.hero2 .hero-hi{margin:0 0 12px}
+.h2-main{display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center}
+.h2-ring{position:relative;width:118px;height:118px;padding:0;border:0;background:none;color:inherit;cursor:pointer;border-radius:50%;-webkit-tap-highlight-color:transparent}
+.h2-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.h2-ring .rg-bg{fill:none;stroke:rgba(255,255,255,.07);stroke-width:11}
+.h2-ring .rg-fg{fill:none;stroke:var(--ok);stroke-width:11;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(142,241,74,.45));transition:stroke-dasharray .6s ease}
+.h2-ring.full .rg-fg{stroke:#ffc53d;filter:drop-shadow(0 0 8px rgba(255,197,61,.55))}
+.h2-ring .rg-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.h2-ring .rg-in b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:38px;line-height:1}
+.h2-ring .rg-in b small{font-size:18px;color:var(--mute);margin-left:1px}
+.h2-ring .rg-in>span{font-size:11px;font-weight:700;color:var(--mute);margin-top:4px;text-transform:none}
+.h2-ring:active{transform:scale(.97)}
+.h2-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.h2-month{display:flex;align-items:center;gap:10px}
+.h2-month b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:40px;line-height:1;color:var(--cy)}
+.h2-month span{font-size:13px;line-height:1.2;color:var(--mute);font-weight:600}
+.h2-last{display:flex;align-items:center;gap:10px;width:100%;min-width:0;text-align:left;padding:8px 8px 8px 8px;border-radius:14px;border:1px solid rgba(142,241,74,.28);background:rgba(0,0,0,.28);color:inherit;font:inherit;cursor:pointer}
+.h2-last:active{border-color:var(--ok)}
+.h2-last .h2-th .thumb.sm{width:44px;height:40px;border-radius:10px}
+.h2-lt{display:flex;flex-direction:column;min-width:0;flex:1}
+.h2-l1{font-size:11px;font-weight:700;color:var(--ok)}
+.h2-l2{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h2-l3{font-size:12px;color:var(--mute)}
+.h2-go{font-size:22px;color:var(--mute);flex:none}
+.h2-new{margin:0;font-size:14px;line-height:1.45;color:#c9ced6}.h2-new b:first-child{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.h2-week{margin:14px 0 0}
+.h2-week span.later{opacity:.55}
+.goal-pick{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.goal-pick button{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-size:18px;font-weight:800}
+.goal-pick button.on{background:var(--ok);border-color:var(--ok);color:#10140c}
 </style>
 </head>
 <body>
@@ -774,11 +808,11 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .ver-bar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:80;max-width:700px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#18230f;border:1px solid #3b5a22;box-shadow:0 10px 26px rgba(0,0,0,.55)}.ver-bar b{display:block}.ver-bar .sp span{font-size:13px;opacity:.75}
 </style>
 
-<script src="imgs.js?v=83"></script>
-<script src="howto.js?v=83"></script>
-<script src="howto_en.js?v=83"></script>
-<script src="i18n.js?v=83"></script>
-<script src="app.js?v=83"></script>
-<script type="module" src="cloud.js?v=83"></script>
+<script src="imgs.js?v=84"></script>
+<script src="howto.js?v=84"></script>
+<script src="howto_en.js?v=84"></script>
+<script src="i18n.js?v=84"></script>
+<script src="app.js?v=84"></script>
+<script type="module" src="cloud.js?v=84"></script>
 </body>
 </html>
