@@ -124,8 +124,13 @@ function afterAccess(user) {
 }
 function pendingProfile(user) {
   let p = null; try { p = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); } catch (e) { }
-  if (p && p.email === user.email) return { name: String(p.name || '').trim().slice(0, 40), age: Math.round(+p.age) || null, gender: String(p.gender || '').slice(0, 20), phone: App.normPhone(p.phone) || '' };
+  if (p && p.email === user.email && p.at && Date.now() - p.at < 864e5) return { name: String(p.name || '').trim().slice(0, 40), age: Math.round(+p.age) || null, gender: String(p.gender || '').slice(0, 20), phone: App.normPhone(p.phone) || '' };
   return { name: String(user.displayName || '').trim().slice(0, 40), age: null, gender: '', phone: '' };
+}
+/* forget this login's data kept on the phone (old workouts, profile, plan) */
+function freshStart(uid) {
+  try { localStorage.removeItem('arclog_v1_' + uid); } catch (e) { }
+  App.dropData && App.dropData(uid);
 }
 async function accessCheck(user) {
   if (isAdminUser(user)) { App.setAccess({ admin: true, status: 'active', unlimited: true, wa: '' }); afterAccess(user); return 'same'; }
@@ -140,10 +145,14 @@ async function accessCheck(user) {
   if (!sameUser(user)) return 'same';
   await getWa();
   if (!snap.exists()) {
+    /* no record on the server = a brand-new start (new sign-up, or the admin removed the old record):
+       nothing from an older life of this login may come back from the phone */
+    freshStart(user.uid);
     const p = pendingProfile(user);
-    try { await setDoc(ref, { status: 'pending', email: user.email || '', name: p.name, age: p.age, gender: p.gender, phone: p.phone, requestedAt: serverTimestamp() }); } catch (e) { }
+    try { await setDoc(ref, { status: 'pending', email: user.email || '', name: p.name, age: p.age, gender: p.gender, phone: p.phone, requestedAt: serverTimestamp() });
+      try { localStorage.removeItem('arclog_pending_profile'); } catch (e) { } } catch (e) { }
     App.setAccess({ status: 'pending', name: p.name, phone: p.phone, age: p.age, gender: p.gender, wa: WA });
-  } else App.setAccess(accFrom(snap.data()));
+  } else { const d = snap.data(); if (d.status === 'deleted') freshStart(user.uid); App.setAccess(accFrom(d)); }
   if (await claimSession(user, snap.exists() ? snap.data() : null) === 'kicked') return 'kicked';
   afterAccess(user);
   return App.accMode() === before ? 'same' : 'changed';
@@ -251,7 +260,7 @@ window.cloudDelete = () => {
         uidNow = null; clearTimeout(timer); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
         /* leave a note for the admin: details and plan stay in access/{uid}, shown under Deleted */
         if (!isAdminUser(u)) try { await updateDoc(doc(db, 'access', uid), { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'self' }); } catch (x) { }
-        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); } catch (x) { }
+        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); localStorage.removeItem('arclog_pending_profile'); } catch (x) { }
         await deleteUser(u); close(); App.toast('Account aur data delete ho gaya');
       } catch (x) { a.disabled = false; err.textContent = msg(x); }
     });
@@ -334,7 +343,7 @@ $('authForm').onsubmit = async e => {
   if (mode === 'signup' && pw.length > 128) { err.textContent = 'Password 128 akshar se chhota rakho.'; $('aPw').focus(); return; }
   if (mode === 'signup') { const pe = App.profileErr($('aName').value, $('aAge').value, $('aGender').value, $('aPhone').value);
     if (pe) { err.textContent = pe; (/naam/i.test(pe) ? $('aName') : /age/i.test(pe) ? $('aAge') : /gender/i.test(pe) ? $('aGender') : $('aPhone')).focus(); return; }
-    try { localStorage.setItem('arclog_pending_profile', JSON.stringify({ email, name: $('aName').value, age: $('aAge').value, gender: $('aGender').value, phone: App.normPhone($('aPhone').value) })); } catch (x) { } }
+    try { localStorage.setItem('arclog_pending_profile', JSON.stringify({ email, name: $('aName').value, age: $('aAge').value, gender: $('aGender').value, phone: App.normPhone($('aPhone').value), at: Date.now() })); } catch (x) { } }
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Ruko…';
   try {
     if (mode === 'login') await signInWithEmailAndPassword(auth, email, pw);

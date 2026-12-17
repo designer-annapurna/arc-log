@@ -334,6 +334,7 @@ const App = {
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
   setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) { tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); },
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine'),
+  dropData(uid) { if (USER && USER.uid === uid) { S = null; tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } },
   loggedOut() { S = null; USER = null; ACC = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
   profileErr: (n, a, g, ph) => profileErr(n, a, g, ph), normPhone: x => normPhone(x),
@@ -483,6 +484,15 @@ function showLoading(text) {
   g.onclick = e => { if (e.target.closest('[data-g=out]')) window.cloudLogout && window.cloudLogout(); };
   clearTimeout(loadT); loadT = setTimeout(() => g.querySelectorAll('.g-slow').forEach(x => x.hidden = false), 12000);
 }
+/* a request without full details (new start, Google sign-up): ask all of them while waiting, so the admin knows who it is */
+const needDetails = () => !!ACC && !ACC.admin && (String(ACC.name || '').trim().length < 2 || !ACC.age || !GENDERS.includes(ACC.gender) || !normPhone(ACC.phone));
+function detailsForm() { const a = ACC || {};
+  return `<div class="g-det" id="gDet"><p class="g-det-h">Apni details bharo</p><p class="small mute" style="margin:0 0 4px">Ye Abhinav ko dikhengi, taaki woh aapko pehchaan kar approve kar sakein.</p>
+    <label class="l" for="gdN">Naam</label><input class="in" id="gdN" maxlength="40" autocomplete="name" value="${esc(a.name || '')}">
+    <div class="he-two"><div><label class="l" for="gdA">Age (years)</label><input class="in" id="gdA" type="number" inputmode="numeric" min="10" max="100" step="1" value="${a.age || ''}"></div>
+    <div><label class="l" for="gdG">Gender</label><select class="in" id="gdG"><option value="">Chuno</option>${GENDERS.map(x => `<option ${x === a.gender ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
+    <label class="l" for="gdP">Mobile number</label><input class="in" id="gdP" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210" value="${esc(fmtPhone(a.phone || ''))}">
+    <p class="small g-ph-err" id="gdErr" role="alert"></p><button class="btn wide" data-g="det" type="button">Details save karo</button></div>`; }
 /* full-screen gate: waiting for approval / access band / checking */
 function vGate() {
   const m = accMode(), g = $('gate'), mail = USER ? esc(USER.email || '') : '';
@@ -497,15 +507,24 @@ function vGate() {
   g.innerHTML = `<div class="gate-in">${m === 'wait' ? '<div class="g-spin" aria-hidden="true"></div>' : `<div class="g-ic" aria-hidden="true">${T[0]}</div>`}
     <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
     ${mail ? `<p class="g-mail small">${mail}</p>` : ''}
-    ${['pending', 'revoked', 'rejected', 'deleted'].includes(m) && ACC && !ACC.phone ? `<div class="g-ph"><label class="l" for="gPh">Apna mobile number daalo, taaki Abhinav aapse baat kar sakein</label>
+    ${m === 'pending' && needDetails() ? detailsForm()
+      : ['pending', 'revoked', 'rejected', 'deleted'].includes(m) && ACC && !ACC.phone ? `<div class="g-ph"><label class="l" for="gPh">Apna mobile number daalo, taaki Abhinav aapse baat kar sakein</label>
       <div class="g-ph-row"><input class="in" id="gPh" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210"><button class="btn" data-g="ph" type="button">Save</button></div><p class="small g-ph-err" id="gPhErr" role="alert"></p></div>`
       : ACC && ACC.phone && m !== 'wait' ? `<p class="small mute">📞 ${esc(fmtPhone(ACC.phone))}</p>` : ''}
     ${T[3] ? waBtn(T[3]) || '<p class="small mute">Abhinav Vyas se contact karo.</p>' : ''}
     ${m !== 'wait' ? '<button class="btn alt wide" data-g="check" type="button">↻ Dobara check karo</button>' : ''}
     <button class="linkb" data-g="out" type="button">Logout</button></div>`;
   const gp = $('gPh'); if (gp) gp.oninput = () => { $('gPhErr').textContent = ''; };
+  const gd = $('gDet'); if (gd) gd.oninput = () => { $('gdErr').textContent = ''; };
   g.onclick = async e => { const b = e.target.closest('[data-g]'); if (!b) return;
     if (b.dataset.g === 'out') return window.cloudLogout && window.cloudLogout();
+    if (b.dataset.g === 'det') { const n = $('gdN').value, ag = $('gdA').value, gn = $('gdG').value, ph = $('gdP').value, er = profileErr(n, ag, gn, ph);
+      if (er) { $('gdErr').textContent = er; $(er === PHONE_ERR ? 'gdP' : /age/i.test(er) ? 'gdA' : /gender/i.test(er) ? 'gdG' : 'gdN').focus(); return; }
+      const p = cleanProfile({ name: n, age: ag, gender: gn, phone: ph, phoneAt: Date.now() });
+      b.disabled = true; const ok = window.cloudProfile && await window.cloudProfile(p);
+      if (!ok) { b.disabled = false; $('gdErr').textContent = 'Save nahi hua. Internet check karke dobara try karo.'; return; }
+      Object.assign(ACC, { name: p.name, age: p.age, gender: p.gender, phone: p.phone, phoneAt: p.phoneAt }); try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (x) { }
+      vGate(); toast('Details save ho gayi ✓'); return; }
     if (b.dataset.g === 'ph') { const ph = normPhone($('gPh').value); if (!ph) { $('gPhErr').textContent = PHONE_ERR; $('gPh').focus(); return; }
       b.disabled = true; const at = Date.now(), ok = window.cloudProfile && await window.cloudProfile({ phone: ph, phoneAt: at }, true);
       if (!ok) { b.disabled = false; $('gPhErr').textContent = 'Save nahi hua. Internet check karke dobara try karo.'; return; }

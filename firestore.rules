@@ -1,5 +1,5 @@
 rules_version = '2';
-// Arc Log: Firestore rules (v68). Copy of what is published in Firebase console → Firestore → Rules.
+// Arc Log: Firestore rules (v69). Copy of what is published in Firebase console → Firestore → Rules.
 // Client access: access/{uid} decides who may use the app. Only the admin can change it.
 //   status 'active' + (unlimited OR expiresAt in the future)  → read and write own data
 //   status 'active' + expiresAt passed                        → read only (history dikhti hai, naya logging band)
@@ -59,6 +59,8 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
     match /access_log/{id} { allow read, write: if isAdmin(); }
+    // the admin's own name / notes for a client: only the admin can see or change them
+    match /admin_notes/{uid} { allow read, write: if isAdmin(); }
 
     // app settings set on the admin page (client WhatsApp number)
     match /config/{id} {
