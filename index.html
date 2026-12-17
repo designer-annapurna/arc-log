@@ -158,7 +158,13 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-tl-i:first-child{border-top:0;padding-top:2px}
 .pt-tl-d{width:58px;flex:none}.pt-tl-d b,.pt-tl-d small{display:block}.pt-tl-d small{color:var(--mute);font-size:12px}
 .pt-tl-i .sp>span.small{display:block;margin-top:2px}
-.pt-acts{display:flex;flex-direction:column;gap:10px;margin-top:2px}.pt-acts .btn{margin:0}
+.pt-acts{display:flex;flex-direction:column;gap:10px;margin-top:2px}
+.rp-card{border-color:rgba(142,241,74,.35)}
+.rp-new{font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--ok);color:#0c0d10}
+.rp-i{border-top:1px solid var(--line);padding:10px 0 2px}.rp-i:first-of-type{border-top:0}
+.rp-i summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:40px}.rp-i summary::-webkit-details-marker{display:none}
+.rp-i summary::after{content:'›';font-size:22px;color:var(--mute);transform:rotate(90deg);transition:transform .2s}.rp-i[open] summary::after{transform:rotate(-90deg)}
+.rp-i summary .sp b{display:block}.rp-tx{margin:6px 0 8px;white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}.pt-acts .btn{margin:0}
 .pf-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pf-stats>div{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 10px 9px;min-width:0}
 .pf-stats small{display:block;color:var(--mute);font-size:12px}
@@ -222,7 +228,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-chips.goals button[data-n]::after{content:attr(data-n);position:absolute;right:12px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:var(--ok);color:#10140c;font-size:13px;font-weight:800;display:grid;place-items:center}
 
 /* v73: fixed "+ Exercise jodo", Update button, exercise notes, History "+ Workout jodo" */
-.add-fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh,64px) + 14px);z-index:5;display:inline-flex;align-items:center;gap:8px;padding:0 24px;height:50px;border-radius:999px;border:1.5px solid var(--ok);background:#18230f;color:var(--ok);font-weight:800;font-size:16px;box-shadow:0 10px 26px rgba(0,0,0,.55),0 0 0 5px rgba(12,13,16,.92);white-space:nowrap;cursor:pointer}
+.add-fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh,64px) + 14px);z-index:5;display:inline-flex;align-items:center;gap:8px;padding:0 24px;height:50px;border-radius:999px;border:1.5px solid var(--ok);background:#18230f;color:var(--ok);font-weight:800;font-size:16px;box-shadow:0 8px 22px rgba(0,0,0,.5);background-clip:padding-box;white-space:nowrap;cursor:pointer}
 .add-fab span{font-size:24px;line-height:1;margin-top:-2px}
 .add-fab:active{transform:translateX(-50%) scale(.97)}
 .add-fab:focus-visible{outline:2px solid var(--ok);outline-offset:4px}
@@ -460,6 +466,8 @@ ol.steps .num{flex:none;width:28px;height:28px;border-radius:50%;background:rgba
 .hero-row b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:40px;line-height:1}
 .hero-row b small{font-size:18px;color:var(--mute)}
 .hero-row span{font-size:13px;color:var(--mute)}
+.hero-lw{cursor:pointer;min-width:0;border-radius:12px}.hero-lw span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hero-lw:active{opacity:.75}.hero-lw b small{font-family:inherit}
+.r-sbtn{width:42px;height:42px;flex:none;border-radius:12px;margin:0}.r-sbtn svg{width:20px;height:20px}.r-sbtn.on{color:var(--ok);border-color:var(--ok)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:16px 0 10px}
 .week span{height:34px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--mute);background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .week span.on{background:var(--ok);border-color:var(--ok);color:#10140c}
@@ -753,11 +761,11 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .ver-bar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:80;max-width:700px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#18230f;border:1px solid #3b5a22;box-shadow:0 10px 26px rgba(0,0,0,.55)}.ver-bar b{display:block}.ver-bar .sp span{font-size:13px;opacity:.75}
 </style>
 
-<script src="imgs.js?v=79"></script>
-<script src="howto.js?v=79"></script>
-<script src="howto_en.js?v=79"></script>
-<script src="i18n.js?v=79"></script>
-<script src="app.js?v=79"></script>
-<script type="module" src="cloud.js?v=79"></script>
+<script src="imgs.js?v=80"></script>
+<script src="howto.js?v=80"></script>
+<script src="howto_en.js?v=80"></script>
+<script src="i18n.js?v=80"></script>
+<script src="app.js?v=80"></script>
+<script type="module" src="cloud.js?v=80"></script>
 </body>
 </html>

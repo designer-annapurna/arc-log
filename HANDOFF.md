@@ -45,7 +45,7 @@ Read this file fully before you change anything. It is everything the previous C
 | `admin.js` | Admin app code. The page itself lives in the **arc-admin** repo (`index.html` with `<base href="/arc-log/">`, `admin.webmanifest`, `admin-icon-192/512.png`, its own `sw.js`, README). The page sets `window.ADMIN_SW = '/arc-admin/sw.js'` and loads `admin.js?v=N` and `imgs.js?v=N` from `/arc-log/`; `admin.js` fetches `app.js?v=N` for the library. In arc-log, `admin.html` and `admin/index.html` are redirects. | **Clients** tab (default): approve / extend / revoke client access, stored in `access`, log in `access_log`, WhatsApp number in `config/app`. **Exercises** tab: rename, add or hide exercises, stored in `catalog`, with a log in `catalog_log` |
 | `firestore.rules` | Copy of the published Firestore rules (the console is the real source; keep both the same) |
 | `sw.js` | Service worker: network-first, keeps the shell cached for offline |
-| `img/*.webp` | 325 exercise images (every built-in exercise in every muscle group has one), 320px wide, webp quality 80 |
+| `img/*.webp` | 326 exercise images (every built-in exercise in every muscle group has one), 320px wide, webp quality 80 |
 | `dev/` | Test harness: a mock Firebase and Playwright scripts (see section 6) |
 
 ## 3. Data model
@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v79**.
+   The current version is **v80**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -327,6 +327,15 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - 65 new images (all of Core, Full body and Cardio), made in Gemini in his Chrome. Every built-in exercise now has an image.
 - How it was done: one Gemini chat with two reference images from `img/` attached, then one message per exercise ("Next image. Same style …"). A small loop in the page sent the next prompt when the image for the last one appeared (image found by its position after its prompt text, because Gemini's image URLs change when the chat re-renders). Start a new chat about every 12 images: longer chats drifted (bald, faceless figure; shoes; sketchy look). Results were shown 8 at a time in a full-screen grid in the page, saved with a zoomed screenshot, cut into tiles, edges trimmed 4px, near-white to white, 320px webp q80.
 - Cardio and some Full body images show shoes; the rest are barefoot like the older images.
+
+### v80: minimal Workout page, Note toggle, PT reports, admin cards
+- **Workout page:** the "Pichhla workout" card is gone. The hero shows "Is mahine workouts" and **Last workout** (Aaj / Kal / N din pehle + name; tap opens it in History). Search of saved workouts sits behind a 🔍 button at the right of "Mere workouts" (`rSearchOn`); ✕ or Escape closes it and clears the search.
+- **Running workout:** notes from the saved workout always show. The **Note** button is behind a third ⋮ toggle "Note likho" (`UI().notes`, like sequence and superset). "+ Exercise jodo" lost its dark ring outside the green border.
+- **Library:** "Decline Bench Press (Smith Machine)" (`Chest`, new `y` id at the end of `EXTRA`), image from Gemini.
+- **PT form:** new injury choice "Recent accident / injury" (`accident`). The gutka / khaini / tobacco question is gone (old forms keep the value; admin shows it only if present). Smoking / alcohol show only in the form itself, not on the PT home.
+- **Reports for the client:** the admin writes a report for the assessment form and for each Sunday check-in (PT section of the client page: "+ Report likho" / "Badlo", up to 2000 characters, empty = delete). Stored in `pt/{uid}/reports/{'form' | Sunday id}` = `{ text, at, by }`; rules: owner and admin read, admin writes, owner may delete (account delete). The client sees "Abhinav ki report" on the PT home (newest first, "Nayi" badge until seen). Account delete (both apps) removes reports too.
+- **Admin:** client cards redesigned (name / number / PT tag, days left on the right, a full-width bar that shows how much of the plan is LEFT: green, amber under 7 days, blue gradient for unlimited). The plan card on the client page now really shows its bar (it was an inline span with no width) plus "Shuru · used / total din · Khatam". "Last workout" counts calendar days (Aaj / Kal / N din · date); before it said "Aaj" for a workout 23 hours ago.
+- `App.ptReload()` reloads PT data (tests). Tests: `t70`; `t44`, `t60`, `t62`, `t64`, `t65`, `t67`, `t68` updated.
 
 ## 9. Ideas for later (from the PT discussion)
 

@@ -297,7 +297,8 @@ Triceps|Bench Dip (Weighted)|Plate
 Forearms|Machine Wrist Curl|Machine
 Forearms|Machine Reverse Wrist Curl|Machine
 Shoulders|Shoulder Parallel Bar Dip|Bodyweight
-Shoulders|Shoulder Parallel Bar Dip (Weighted)|Bodyweight`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Shoulders|Shoulder Parallel Bar Dip (Weighted)|Bodyweight
+Chest|Decline Bench Press (Smith Machine)|Smith Machine`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);
@@ -333,7 +334,7 @@ function save() {
 }
 /* Called by cloud.js */
 const App = {
-  fresh, render: () => render(), lib: () => LIB,
+  fresh, render: () => render(), lib: () => LIB, ptReload: () => ptLoad(true),
   getS: () => S,
   setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { }
     if (u && !S && !LOCKED_SHOWN()) showLoading('Login ho raha hai…'); },
@@ -932,11 +933,11 @@ function ptLoad(force) {
   if (!USER || !window.cloudPT || ptBusy || (ACC && ACC.admin)) return;
   if (PT && PT.uid === USER.uid && !force && Date.now() - PT.at < 60000) return;
   if (!PT || PT.uid !== USER.uid) { try { const c = JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null'); PT = c && c.uid === USER.uid ? { ...c, at: 0 } : null; } catch (e) { PT = null; } }
-  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks]);
-  window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks };
+  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports]);
+  window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {} };
     try { localStorage.setItem(ptKey(u0), JSON.stringify(PT)); } catch (e) { } })
     .catch(() => { if (!USER || USER.uid !== u0) return; PT = PT && PT.uid === u0 ? { ...PT, at: Date.now(), err: !PT.doc && !PT.checks.length } : { uid: u0, at: Date.now(), doc: null, checks: [], err: true }; })
-    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks]) === before && !(PT && PT.err)) return;
+    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports]) === before && !(PT && PT.err)) return;
       if (S && !LOCKED() && !document.querySelector('.modal') && ((tab === 'pt' && !ptDirty()) || (tab === 'workout' && !sub && !S.active))) render(); });
 }
 const ptKeep = () => { if (PT && USER) try { localStorage.setItem(ptKey(USER.uid), JSON.stringify(PT)); } catch (e) { } };
@@ -947,7 +948,7 @@ const PTO = { /* answers are always English (questions follow the app language) 
   goal: [['fatloss', 'Fat loss', 'Lose body fat'], ['muscle', 'Muscle gain', 'Build size and strength'], ['stamina', 'Running stamina', 'Run longer and easier'], ['marathon', 'Marathon prep', 'Get ready for a race'], ['general', 'General fitness', 'Stay fit and active']],
   level: [['beginner', 'Beginner', 'Just started / under 6 months'], ['intermediate', 'Intermediate', '6 months – 2 years, regular'], ['advanced', 'Advanced', 'Over 2 years, solid form']],
   setup: [['gym', 'Commercial gym'], ['home_none', 'Home, no equipment'], ['home_db', 'Home, dumbbells / bands'], ['run_only', 'Running only (track or road)']],
-  inj: [['none', 'None'], ['knee', 'Knee'], ['back', 'Lower back'], ['shoulder', 'Shoulder'], ['neck', 'Neck'], ['ankle', 'Ankle'], ['wrist', 'Wrist'], ['hip', 'Hip'], ['other', 'Other']],
+  inj: [['none', 'None'], ['accident', 'Recent accident / injury'], ['knee', 'Knee'], ['back', 'Lower back'], ['shoulder', 'Shoulder'], ['neck', 'Neck'], ['ankle', 'Ankle'], ['wrist', 'Wrist'], ['hip', 'Hip'], ['other', 'Other']],
   cond: [['none', 'None'], ['bp', 'BP'], ['diabetes', 'Diabetes'], ['thyroid', 'Thyroid'], ['asthma', 'Asthma'], ['heart', 'Heart'], ['pcos', 'PCOS / PCOD'], ['other', 'Other']],
   diet: [['veg', 'Veg'], ['egg', 'Eggetarian'], ['nonveg', 'Non-veg']],
   smoke: [['none', 'No'], ['some', 'Sometimes'], ['daily', 'Daily']],
@@ -1076,12 +1077,22 @@ function vPTHome() {
   view.innerHTML = `<section class="pt-hero on slim"><span class="pt-on">PT chalu hai ✓</span><h1 class="pt-title">Mera PT</h1></section>
     ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
     ${ciCard}
+    ${ptReportCard()}
     <div class="card"><p class="h" style="margin-top:0">Is hafte <span class="small mute">(Sunday se)</span></p>
       <div class="pt-week">${Array.from({ length: Math.max(tgt, done) }, (_, i) => `<span class="${i < done ? 'on' : ''}"></span>`).join('')}</div>
       <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
     ${ptFormCard(a, ro)}
     ${ptCiCard(hist, a)}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); };
+}
+/* PT home: reports Abhinav writes after the form and after each Sunday check-in (newest first) */
+function ptReportCard() {
+  const R = (PT && PT.reports) || {}, ids = Object.keys(R).filter(k => R[k] && R[k].text).sort((a, b) => a === 'form' ? 1 : b === 'form' ? -1 : a < b ? 1 : -1);
+  if (!ids.length) return '';
+  const key = 'arclog_rpseen_' + (USER && USER.uid), seen = +(localStorage.getItem(key) || 0), newest = Math.max(...ids.map(k => R[k].at || 0));
+  try { localStorage.setItem(key, String(newest)); } catch (e) { }
+  return `<div class="card rp-card"><div class="row" style="align-items:center;margin-bottom:4px"><p class="h sp" style="margin:0">${L('Abhinav ki report', 'Report from Abhinav')}</p>${newest > seen ? `<span class="rp-new">${L('Nayi', 'New')}</span>` : ''}</div>
+    ${ids.map((k, i) => `<details class="rp-i"${i === 0 ? ' open' : ''}><summary><span class="sp"><b>${k === 'form' ? L('Assessment form ki report', 'Assessment report') : `${L('Hafte ki report', 'Weekly report')} · Sunday ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`).join('')}</div>`;
 }
 /* PT home: the form as numbers + tags + health rows */
 function ptFormCard(a, ro) {
@@ -1098,7 +1109,7 @@ function ptFormCard(a, ro) {
     <div class="pf-tags">${(a.goals || [a.goal]).map(x => tag(ptLab('goal', x), true)).join('')}${a.train ? tag(ptLab('train', a.train)) : ''}${tag(ptLab('level', a.level))}${tag(ptLab('setup', a.setup))}</div>
     <div class="pf-rows">${rowH('Injury', none(a.injuries), none(a.injuries) ? 'None' : esc(a.injuries.map(x => ptLab('inj', x)).join(', ')), a.injuryNote)}
       ${rowH('Health', none(a.conditions), none(a.conditions) ? 'None' : esc(a.conditions.map(x => ptLab('cond', x)).join(', ')), a.conditionNote)}
-      ${a.smoke ? rowH(L('Aadatein', 'Habits'), habitOk, habits, a.habitNote) : ''}</div>
+</div>
     <p class="small mute pf-sent">Bheja: ${accDate(PT.doc.submittedAt)}${PT.doc.updatedAt > PT.doc.submittedAt + 6e4 ? ' · Badla: ' + accDate(PT.doc.updatedAt) : ''}</p></div>`;
 }
 /* PT home: weight line + one card per Sunday check-in (newest first) */
@@ -1156,7 +1167,6 @@ function vPTForm() {
     <fieldset class="card"><legend class="h">Aadatein</legend><p class="small mute" style="margin:0">Sach batao, ye sirf Abhinav dekhenge. Isse plan aur recovery sahi banti hai.</p>
       <p class="l">Smoking / vape</p>${chips('smoke', PTO.smoke, v.smoke)}${fErr('smoke')}
       <p class="l">Sharab / alcohol</p>${chips('alcohol', PTO.alcohol, v.alcohol, false, 'col')}${fErr('alcohol')}
-      <p class="l">Gutka / khaini / tobacco</p>${chips('tobacco', PTO.tobacco, v.tobacco)}${fErr('tobacco')}
       <label class="l" for="ptHb">Detail likho <span class="mute small">(zaroori nahi)</span></label>
       <textarea class="in" id="ptHb" data-f="habitNote" rows="3" maxlength="500" placeholder="Jaise: din me 5 cigarette, weekend pe 2-3 peg, din me 4 chai, chhodna chahta hoon…">${esc(v.habitNote)}</textarea></fieldset>
     <button class="btn wide pt-cta" data-a="ptSave" type="button">${edit ? 'Changes save karo' : 'Form bhejo'}</button></form>`;
@@ -1216,7 +1226,7 @@ function ptCheck() {
     if (!(t >= 25 && t <= 250)) E.targetKg = 'Target weight 25 se 250 kg ke beech likho.';
     if (!v.goals.length) E.goals = 'Kam se kam ek goal chuno.';
     if (!v.train) E.train = 'Gym, Running ya Dono me se chuno.';
-    for (const [k, m] of [['smoke', 'Smoking ke liye kuch chuno.'], ['alcohol', 'Alcohol ke liye kuch chuno.'], ['tobacco', 'Tobacco ke liye kuch chuno.'], ['level', 'Level chuno.'], ['daysPerWeek', 'Din chuno.'], ['sessionMin', 'Session ka time chuno.'], ['setup', 'Kahan train karoge, ye chuno.'], ['diet', 'Diet chuno.'], ['job', 'Kaam kaisa hai, ye chuno.']]) if (!v[k]) E[k] = m;
+    for (const [k, m] of [['smoke', 'Smoking ke liye kuch chuno.'], ['alcohol', 'Alcohol ke liye kuch chuno.'], ['level', 'Level chuno.'], ['daysPerWeek', 'Din chuno.'], ['sessionMin', 'Session ka time chuno.'], ['setup', 'Kahan train karoge, ye chuno.'], ['diet', 'Diet chuno.'], ['job', 'Kaam kaisa hai, ye chuno.']]) if (!v[k]) E[k] = m;
     if (!v.injuries.length) E.injuries = 'Koi injury nahi hai to "Koi nahi" chuno.'; else if (v.injuries.includes('other') && String(v.injuryNote).trim().length < 3) E.injuries = '"Kuch aur" chuna hai to note me likho kya injury hai.';
     if (!v.conditions.length) E.conditions = 'Koi condition nahi hai to "Koi nahi" chuno.'; else if (v.conditions.includes('other') && String(v.conditionNote).trim().length < 3) E.conditions = '"Kuch aur" chuna hai to note me likho kya condition hai.';
     const sl = num(v.sleepHrs); if (!(sl >= 3 && sl <= 12)) E.sleepHrs = 'Neend 3 se 12 ghante ke beech likho.';
@@ -1241,8 +1251,8 @@ async function ptSave(noNav) {
     if (PTD.kind === 'form') {
       const cm = v.hUnit === 'cm' ? ptNum(v.heightCm) : (ptNum(v.ft) * 12 + (+v.inch || 0)) * 2.54, first = !ptSubmitted();
       const a = { name: clip(v.name, 40).replace(/\s+/g, ' '), age: +v.age, gender: v.gender, hUnit: v.hUnit, heightCm: Math.round(cm * 10) / 10, weightKg: kg1(ptNum(v.weightKg)), targetKg: kg1(ptNum(v.targetKg)),
-        train: v.train, goals: v.goals.slice(0, 5), level: v.level, daysPerWeek: +v.daysPerWeek, sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 9), injuryNote: clip(v.injuryNote, 500),
-        conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job, smoke: v.smoke, alcohol: v.alcohol, tobacco: v.tobacco, habitNote: clip(v.habitNote, 500) };
+        train: v.train, goals: v.goals.slice(0, 5), level: v.level, daysPerWeek: +v.daysPerWeek, sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 10), injuryNote: clip(v.injuryNote, 500),
+        conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job, smoke: v.smoke, alcohol: v.alcohol, ...(v.tobacco ? { tobacco: v.tobacco } : {}), habitNote: clip(v.habitNote, 500) };
       const r = await window.cloudPT.saveA(a, first);
       PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null;
       toast(r === 'queued' ? 'Phone me save hua, net aate hi Abhinav ko chala jayega' : first ? 'Form Abhinav ko chala gaya ✓' : 'Form save ho gaya ✓');
@@ -1267,7 +1277,7 @@ async function ptSave(noNav) {
 const expanded = new Set(); let viewing = null;
 const DEL = '<button class="swipe-del" data-a="delR" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button>';
 /* search saved workouts by name (same forgiving matching as exercises: "pushday" finds "Push day") */
-let rQuery = '';
+let rQuery = '', rSearchOn = false;
 const rMatch = (r, q) => { const w = String(q || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); if (!w.length) return true;
   const n = squash(r.name || ''), ex = squash(r.items.map(it => exById(it.ex).name).join(' ')); const full = squash(q);
   return n.includes(full) || w.every(x => n.includes(x)) || (full.length >= 3 && ex.includes(full)); };
@@ -1290,7 +1300,8 @@ function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it 
         <div class="rc-foot">${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
         ${o.start ? `<button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button>` : ''}</div></div>`; }
 function vStart() {
-  const last = S.workouts.at(-1), wk = weekStats();
+  const last = S.workouts.reduce((a, w) => !a || w.start > a.start ? w : a, null), wk = weekStats();
+  const ago = last ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(last.start).setHours(0, 0, 0, 0)) / 864e5) : 0;
   const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], todayI = (new Date().getDay() + 6) % 7;
   const done = new Set(S.workouts.filter(w => w.start >= mon.getTime()).map(w => (new Date(w.start).getDay() + 6) % 7));
@@ -1298,16 +1309,15 @@ function vStart() {
   view.innerHTML = `
     <section class="hero">
       <p class="hero-hi">${hello} 💪</p>
-      <div class="hero-row"><div><b>${monthCount()}</b><span>📅 Is mahine workouts</span></div><div><b>${weekPRs()}</b><span>🏆 Is hafte naye PR</span></div></div>
+      <div class="hero-row"><div><b>${monthCount()}</b><span>📅 Is mahine workouts</span></div>${last ? `<div class="hero-lw" data-a="lastW" data-id="${last.id}" role="button" tabindex="0" aria-label="${L('Pichhla workout kholo', 'Open last workout')}"><b>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : `${ago}<small> ${L('din pehle', 'days ago')}</small>`}</b><span>🕒 ${esc(last.name || 'Workout')} ›</span></div>` : `<div><b>—</b><span>🕒 ${L('Pichhla workout', 'Last workout')}</span></div>`}</div>
       <div class="week" aria-label="Is hafte ke din">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => `<span class="${done.has(k) ? 'on' : k < todayI ? 'skip' : ''} ${k === todayI ? 'today' : ''}" title="${done.has(k) ? 'Workout hua' : k < todayI ? 'Skip hua' : ''}">${d}</span>`).join('')}</div>
-      ${last ? `<div class="hero-last" data-a="lastW" data-id="${last.id}" role="button" tabindex="0" aria-label="Pichhla workout kholo"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><span class="sp"><span class="hl-k">Pichhla workout</span><b>${esc(last.name)}</b></span><span class="hl-d">${fmtDate(last.start)}</span><span class="hl-go" aria-hidden="true">›</span></div>` : '<div class="hero-last"><span class="sp hl-k">Aaj se shuru karte hain 💪</span></div>'}
     </section>
     <div class="start-sticky">
       <div class="start-row"><button class="btn alt start-empty" data-a="empty" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="sb-t"><b>Abhi shuru karo</b><small>Bina plan, exercise jodte jao</small></span></button>
         <button class="btn start-new" data-a="newR" type="button"><span class="sb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="sb-t"><b>Plan banao</b><small>Save karo, baar-baar use karo</small></span></button></div>
     </div>
-    <div class="sec-h"><h2>Mere workouts</h2></div>
-    ${S.routines.length > 1 ? rSearchBox() : ''}
+    <div class="sec-h"><h2>Mere workouts</h2>${S.routines.length > 1 ? `<button class="icon-btn r-sbtn${rSearchOn ? ' on' : ''}" data-a="rSearch" type="button" aria-label="${rSearchOn ? L('Search band karo', 'Close search') : L('Workout search karo', 'Search workouts')}" aria-expanded="${rSearchOn}">${rSearchOn ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}</button>` : ''}</div>
+    ${S.routines.length > 1 && rSearchOn ? rSearchBox() : ''}
     ${S.routines.length ? '<p class="small mute sticky-hint">Delete karne ke liye card ko left swipe karo.</p>' : ''}
     ${S.routines.length ? '' : '<div class="empty-r">Abhi koi saved workout nahi. "Plan banao" se apna pehla workout banao.</div>'}
     <div id="rcList">${rListHtml(r => rCard(r))}</div>`;
@@ -1320,8 +1330,11 @@ function vStart() {
     if (a === 'shareR') shareRoutine(S.routines.find(r => r.id === b.dataset.id));
     if (a === 'moreR') { expanded.has(b.dataset.id) ? expanded.delete(b.dataset.id) : expanded.add(b.dataset.id); render(); }
     if (a === 'viewR') { viewing = b.dataset.id; go('workout', 'rview'); }
-    if (a === 'lastW') go('history', b.dataset.id); };
-  view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); viewing = e.target.dataset.id; go('workout', 'rview'); } };
+    if (a === 'lastW') go('history', b.dataset.id);
+    if (a === 'rSearch') { rSearchOn = !rSearchOn; if (!rSearchOn) rQuery = ''; render(); if (rSearchOn) setTimeout(() => { const q = $('rQ'); q && q.focus(); }, 30); } };
+  view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); viewing = e.target.dataset.id; go('workout', 'rview'); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.hero-lw')) { e.preventDefault(); go('history', e.target.dataset.id); }
+    if (e.key === 'Escape' && e.target.id === 'rQ') { rSearchOn = false; rQuery = ''; render(); } };
   view.querySelectorAll('.swipe').forEach(el => swipeable(el));
 }
 function delRoutine(id) { const r = S.routines.find(x => x.id === id); if (!r || document.querySelector('.modal')) return;
@@ -1834,12 +1847,13 @@ function exMenu(i) {
   const { m } = modal(`<p class="h" style="margin-bottom:2px">${esc(exById(it.ex).name)}</p><p class="small mute" style="margin:0 0 8px">Ye settings sirf is chal rahe workout ke liye hain.</p>
     ${sw('move', 'Exercise sequence badlo', '⠿ pakad kar exercises ka order upar-neeche karo')}
     ${sw('ss', 'Superset edit karo', 'Har exercise par ⛓ Superset button dikhao')}
+    ${sw('notes', 'Note likho', 'Har exercise par Note button dikhao. Pehle se likhe notes hamesha dikhte hain.')}
     <button class="btn red wide" data-a="rmEx" type="button" style="margin-top:12px">Ye exercise hatao</button>`,
     (e, close) => { if (e.target.closest('[data-a=rmEx]')) { close(); ask(`"${exById(it.ex).name}" ko is workout se hatana hai? Iske sets bhi hat jayenge.`, () => { const k = A.items.indexOf(it); if (k >= 0) A.items.splice(k, 1); normGroups(A.items); save(); render(); toast('Exercise hata di'); }, true); } });
   m.addEventListener('change', e => { const t = e.target.dataset.t; if (!t) return; UI()[t] = e.target.checked; save(); render(); });
 }
 /* exercise cards shared by the running workout and History edit: same look, same actions */
-function wkCardsHtml(A) { return `${A.items.length ? `<p class="small mute wk-hint" style="margin:-4px 0 8px">${UI().move ? L('⠿ pakad kar order badlo. ', 'Hold ⠿ to change the order. ') : ''}${L('<b>Note</b> se exercise ka note likho. Set ya note hatane ke liye use left swipe karo. <b>⋮</b> se aur options.', 'Tap <b>Note</b> to write a note for the exercise. Swipe a set or note left to remove it. <b>⋮</b> for more options.')}</p>` : ''}
+function wkCardsHtml(A) { return `${A.items.length ? `<p class="small mute wk-hint" style="margin:-4px 0 8px">${UI().move ? L('⠿ pakad kar order badlo. ', 'Hold ⠿ to change the order. ') : ''}${UI().notes ? L('<b>Note</b> se exercise ka note likho. ', 'Tap <b>Note</b> to write a note for the exercise. ') : ''}${L('Set ya note hatane ke liye use left swipe karo. <b>⋮</b> se note, order aur superset ke options.', 'Swipe a set or note left to remove it. <b>⋮</b> for note, order and superset options.')}</p>` : ''}
     <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>`; }
 function wkBind(A, extraClick) {
   view.oninput = e => { const t = e.target;
@@ -1972,7 +1986,7 @@ function exCard(it, i) {
   const ex = exById(it.ex), showPrev = CURMODE === 'active', prev = showPrev ? lastSets(it.ex, CUR && CUR._before || Infinity) : null, T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
   const inf = SIA[i];
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b>${esc(ex.name)}</b>
-    ${noteIcon(it, i)}<button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
+    ${UI().notes ? noteIcon(it, i) : ''}<button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${noteStrip(it, i)}${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
     <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'} ${showPrev ? '' : 'noprev'}"><div class="set-h">${[['set', 'Set'], ...(showPrev ? [['prev', 'Pichhla']] : []), ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);

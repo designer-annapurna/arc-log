@@ -107,6 +107,12 @@ service cloud.firestore {
         allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
         allow create, update: if isAdmin();
       }
+      // reports the admin writes for the client after the form and each check-in; the client only reads them
+      match /reports/{rid} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow create, update: if isAdmin();
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);   // account delete
+      }
     }
     // the admin's own name / notes for a client: only the admin can see or change them
     match /admin_notes/{uid} { allow read, write: if isAdmin(); }
