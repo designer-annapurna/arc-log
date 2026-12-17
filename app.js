@@ -1232,7 +1232,7 @@ function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it 
         <div class="rc-top"><div class="sp"><div class="rc-title"><b class="rc-name">${esc(r.name || 'Bina naam ka workout')}</b>${ssBadge(nSS)}</div><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
           <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Workout')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
         ${ex.length ? (open ? `<ol class="rc-full">${r.items.map((it, k) => { const f = SI[k];
-            return `<li class="${f ? `ss-li${f.first ? '' : ' ss-nt'}${f.last ? '' : ' ss-nb'}` : ''}"${f ? ` style="--ss:${f.col}"` : ''}><span>${esc(exById(it.ex).name)}${f && f.first ? ` <span class="ss-chip on ss-mini">⛓ ${f.label.replace('Superset ', '')}</span>` : ''}</span><b>${it.sets}×</b></li>`; }).join('')}</ol>`
+            return `<li class="${f ? `ss-li${f.first ? '' : ' ss-nt'}${f.last ? '' : ' ss-nb'}` : ''}"${f ? ` style="--ss:${f.col}"` : ''}><span>${esc(exById(it.ex).name)}${f && f.first ? ` <span class="ss-chip on ss-mini">⛓ ${f.label.replace('Superset ', '')}</span>` : ''}${it.note ? `<small class="rc-note">${NOTE_IC}${esc(it.note)}</small>` : ''}</span><b>${it.sets}×</b></li>`; }).join('')}</ol>`
           : `<p class="rc-list">${r.items.map((it, k) => { const f = SI[k], n = esc(exById(it.ex).name);
             return (k ? (f && !f.first ? '<span class="ss-plus" style="color:' + f.col + '"> + </span>' : ' · ') : '') + (f ? `<span style="color:${f.col}">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
         <div class="rc-foot">${ex.length > 2 ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
@@ -1291,7 +1291,7 @@ function swipeable(el, onDel = () => delRoutine(el.dataset.id)) {
   let x0 = 0, y0 = 0, dx = 0, base = 0, drag = false, decided = false, horiz = false;
   const set = (v, anim) => { card.style.transition = anim ? 'transform .22s ease' : 'none'; card.style.transform = v ? `translateX(${v}px)` : ''; el.classList.toggle('open', v <= -OPEN / 2); if (v < 0) el.classList.add('mv'); else if (anim) setTimeout(() => { if (!card.style.transform) el.classList.remove('mv'); }, 240); else el.classList.remove('mv'); del.tabIndex = v <= -OPEN / 2 ? 0 : -1; del.setAttribute('aria-hidden', v <= -OPEN / 2 ? 'false' : 'true'); };
   const closeOthers = () => view.querySelectorAll('.swipe.open').forEach(o => { if (o !== el) { o.querySelector('.swipe-card').style.transition = 'transform .22s ease'; o.querySelector('.swipe-card').style.transform = ''; o.classList.remove('open'); setTimeout(() => o.classList.remove('mv'), 240); } });
-  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip, textarea')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
+  card.addEventListener('pointerdown', e => { if ((e.pointerType === 'mouse' && e.button) || e.target.closest('.grip, textarea') || e.target.closest('.swipe') !== el) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = true; decided = false; horiz = false; base = el.classList.contains('open') ? -OPEN : 0; });
   card.addEventListener('pointermove', e => { if (!drag) return; const mx = e.clientX - x0, my = e.clientY - y0;
     if (!decided && Math.hypot(mx, my) > 8) { decided = true; horiz = Math.abs(mx) > Math.abs(my); if (horiz) { closeOthers(); card.setPointerCapture(e.pointerId); const f = document.activeElement; if (f && card.contains(f)) f.blur(); } }
     if (!horiz) return; dx = mx; let v = base + dx; if (v > 0) v = 0; if (v < -OPEN) v = -OPEN - (-OPEN - v) * 0.25; set(v, false); });
@@ -1449,30 +1449,43 @@ let SIV = [];
 function vRoutineView() {
   const r = S.routines.find(x => x.id === viewing); if (!r) return go('workout');
   const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
-  view.innerHTML = `<div class="rv-head"><button class="rv-dup" data-a="dup" type="button" aria-label="Is workout ki copy banao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>${ssBadge(new Set(r.items.filter(x => x.g).map(x => x.g)).size)}
+  view.innerHTML = `<div class="rv-head"><button class="kebab rv-menu" data-a="rvMenu" type="button" aria-label="Aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button><h2 class="rv-name">${esc(r.name || 'Bina naam ka workout')}</h2>${ssBadge(new Set(r.items.filter(x => x.g).map(x => x.g)).size)}
       <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Date created: ${madeOn(r)}` : ''}</p>
       <div class="rv-actions rv-dock"><button class="icon-btn danger" data-a="delV" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="btn wide" data-a="start" type="button">▶ Shuru karo</button></div></div>
     ${r.items.length ? `<ol class="rv-list">${(SIV = ssInfo(normGroups(r.items))) && r.items.map((it, k) => { const e = exById(it.ex);
-      return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span>${noteStrip(it)}</span><b class="rv-sets">${it.sets}<small> sets</small></b></li>`; }).join('')}</ol>`
+      return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b>${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><b class="rv-sets">${it.sets}<small> sets</small></b>${noteStrip(it)}</li>`; }).join('')}</ol>`
       : '<div class="empty-r">Is workout me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'start') startWorkout(r);
     if (b.dataset.a === 'edit') { editing = r.id; go('workout', 'routine'); }
     if (b.dataset.a === 'share') shareRoutine(r);
-    if (b.dataset.a === 'dup') return dupRoutine(r);
+    if (b.dataset.a === 'rvMenu') return rvMenu(r);
     if (b.dataset.a === 'delV') ask(`"${r.name || 'Ye workout'}" workout delete karna hai?`, () => { trashPut('routine', r); S.routines = S.routines.filter(x => x !== r); viewing = null; keepSel(); save(); go('workout'); trashToast(); }, true); };
 }
 
-/* copy of a saved workout, right below it; the editor opens on the copy so it can be renamed or changed */
+/* ⋮ on a saved workout's page */
+function rvMenu(r) {
+  modal(`<p class="h" style="margin:0 0 10px">${esc(r.name || 'Workout')}</p>
+    <button class="share-opt" data-a="dup" type="button"><span class="so-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span><span class="sp"><b>Duplicate workout</b><br><span class="small mute">Isi ki copy banao, phir naam ya exercises badlo</span></span></button>`,
+    (e, close) => { if (!e.target.closest('[data-a=dup]')) return; close(); setTimeout(() => dupRoutine(r), 120); });
+}
+/* Duplicate: ask the name (the original's name filled in), save as is or save and keep adding; the copy goes to the top of the list */
 function dupRoutine(r) {
   if (RO()) return planOverSheet();
-  const base = String(r.name || 'Workout').replace(/\s*\(copy( \d+)?\)$/i, '');
-  let n = 1, name = `${base} (copy)`; while (S.routines.some(x => x.name === name)) name = `${base} (copy ${++n})`;
-  if (name.length > 40) name = base.slice(0, 40 - (name.length - base.length)).trimEnd() + name.slice(base.length);
-  const c = JSON.parse(JSON.stringify(r)); c.id = uid(); c.created = Date.now(); c.name = name; delete c.share;
-  S.routines.splice(S.routines.indexOf(r) + 1, 0, c); save();
-  viewing = c.id; editing = c.id; keepSel(); try { history.replaceState({ ...(history.state || ROOT), s: 'rview' }, ''); } catch (e) { }
-  go('workout', 'routine'); toast(`"${name}" ban gaya. Naam ya exercises badal lo.`);
+  const { m } = modal(`<p class="h" style="margin:0">Duplicate workout</p><p class="small mute" style="margin:2px 0 10px">"${esc(r.name || 'Workout')}" ki copy banegi. Naam chaho to badal lo.</p>
+    <label class="l" for="dupN">Naya workout ka naam</label><input class="in" id="dupN" maxlength="40" autocomplete="off" value="${esc(r.name || '')}">
+    <p class="small" id="dupErr" role="alert" style="color:var(--bad);margin:6px 2px 0;min-height:1.2em"></p>
+    <button class="btn wide" data-a="save" type="button">Save karo</button>
+    <button class="btn alt wide" data-a="edit" type="button" style="margin-top:8px">Save karke aur exercise jodo</button>`,
+    (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return;
+      const n = m.querySelector('#dupN').value.trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (!n) { m.querySelector('#dupErr').textContent = 'Workout ka naam likho.'; m.querySelector('#dupN').focus(); return; }
+      const c = JSON.parse(JSON.stringify(r)); c.id = uid(); c.created = Date.now(); c.name = n; delete c.share;
+      S.routines.unshift(c); save(); close();
+      if (a.dataset.a === 'edit') { viewing = c.id; editing = c.id; keepSel(); setTimeout(() => go('workout', 'routine'), 120); toast(`"${n}" ban gaya. Ab exercise jodo ya badlo.`); }
+      else { viewing = null; keepSel(); setTimeout(() => go('workout'), 120); toast(`"${n}" ban gaya, list me sabse upar hai ✓`); } });
+  m.querySelector('#dupN').oninput = () => { m.querySelector('#dupErr').textContent = ''; };
+  setTimeout(() => { const i = m.querySelector('#dupN'); i.focus(); i.select(); }, 250);
 }
 /* ---------- routine editor ---------- */
 let editing = null;
@@ -1518,6 +1531,7 @@ function vRoutineEdit() {
   view.querySelectorAll('.ri-wrap').forEach(w => swipeable(w, () => { const i = +w.dataset.i, it = r.items[i]; if (!it || document.querySelector('.modal')) return;
     ask(`"${exById(it.ex).name}" ko is workout se hatana hai?`, () => { r.items.splice(i, 1); normGroups(r.items); save(); render(); toast('Exercise hata di'); }, true); }));
   sortable($('exList'), (from, to) => { const [m] = r.items.splice(from, 1); r.items.splice(to, 0, m); normGroups(r.items); save(); render(); });
+  noteSwipes(r.items, () => { save(); render(); });
 }
 /* snapshot of the workout when the editor opened, to ask before leaving with unsaved changes */
 let editSnap = null;
@@ -1714,7 +1728,7 @@ function startWorkout(r) {
 }
 let rest = null, restTick = null, SIA = [];
 /* running workout name: plain heading, pencil opens a text box only when you want to rename */
-const awTitle = A => `<h2 class="aw-name">${esc(A.name || 'Workout')}</h2><button class="aw-edit" data-a="shareA" type="button" aria-label="Ye workout share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button><button class="aw-edit" data-a="rename" type="button" aria-label="Workout ka naam badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`;
+const awTitle = A => `<h2 class="aw-name">${esc(A.name || 'Workout')}</h2><button class="aw-edit lab" data-a="shareA" type="button" aria-label="Ye workout share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg><span>Share</span></button><button class="aw-edit lab" data-a="rename" type="button" aria-label="Workout ka naam badlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span>Naam</span></button>`;
 /* tap a column heading in a running exercise: a sheet explains what goes there */
 function hdInfo(k, it) {
   const T = exType(exById(it.ex)), u = T.k === 't' ? (T.u === 'sec' ? 'seconds' : 'minutes') : '';
@@ -1763,7 +1777,7 @@ function exMenu(i) {
   m.addEventListener('change', e => { const t = e.target.dataset.t; if (!t) return; UI()[t] = e.target.checked; save(); render(); });
 }
 /* exercise cards shared by the running workout and History edit: same look, same actions */
-function wkCardsHtml(A) { return `${A.items.length ? `<p class="small mute" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}Set hatane ke liye us set ko left swipe karo. ⋮ se aur options.</p>` : ''}
+function wkCardsHtml(A) { return `${A.items.length ? `<p class="small mute wk-hint" style="margin:-4px 0 8px">${UI().move ? '⠿ pakad kar order badlo. ' : ''}<b>Note</b> se exercise ka note likho. Set ya note hatane ke liye use left swipe karo. <b>⋮</b> se aur options.</p>` : ''}
     <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>`; }
 function wkBind(A, extraClick) {
   view.oninput = e => { const t = e.target;
@@ -1797,6 +1811,7 @@ function wkBind(A, extraClick) {
       shut(); return; }
     w.classList.add('gone'); setTimeout(() => { it.sets.splice(j, 1); save(); render(); toast(`Set ${j + 1} hata diya ✓`); }, 180); }));
   sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); normGroups(A.items); save(); render(); }, '.ex-wrap');
+  noteSwipes(A.items, () => { save(); render(); });
 }
 /* every set must be filled and ticked: list the open ones and point at them */
 function openSetsBlock(A, verb) {
@@ -1840,10 +1855,13 @@ const ADD_FAB = (a, cls = '') => `<button class="add-fab ${cls}" data-a="${a}" t
 let vvMax = 0;
 function kbCheck() { const vv = window.visualViewport, h = vv ? vv.height : innerHeight; vvMax = Math.max(vvMax, h);
   const a = document.activeElement, field = !!a && a.matches('input:not([type=checkbox]):not([type=radio]), textarea, select');
-  document.body.classList.toggle('typing', field && h < vvMax - 150); }   /* a field has focus and the screen got much shorter: the keyboard is up */
+  const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;   /* keyboard drawn over the page (the page itself did not shrink) */
+  document.documentElement.style.setProperty('--kb', kb + 'px');
+  document.body.classList.toggle('typing', field && h < vvMax - 150);   /* a field has focus and the screen got much shorter: the keyboard is up */
+  document.body.classList.toggle('kbover', field && kb > 100); }
 document.addEventListener('focusin', () => setTimeout(kbCheck, 250));
 document.addEventListener('focusout', () => setTimeout(kbCheck, 60));
-if (window.visualViewport) visualViewport.addEventListener('resize', kbCheck); else addEventListener('resize', kbCheck);
+if (window.visualViewport) { visualViewport.addEventListener('resize', kbCheck); visualViewport.addEventListener('scroll', kbCheck); } else addEventListener('resize', kbCheck);
 /* Update button on an edit page: dark till something changes, green after */
 function updBtn() {
   const b = view.querySelector('.upd'); if (!b) return;
@@ -1855,9 +1873,16 @@ document.addEventListener('click', () => setTimeout(updBtn, 0));
 /* a note per exercise (seat height, grip, how it felt): a note icon on the exercise opens a sheet to write it;
    a saved note shows as a yellow strip under the name (tap it to change). Read-only strips on the description pages. */
 const NOTE_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
-const noteIcon = (it, i) => `<button class="kebab note-ic ${it.note ? 'on' : ''}" data-a="note" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ${it.note ? 'note badlo' : 'note likho'}">${NOTE_IC}</button>`;
+const NOTE_PAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M9 12h6M9 16h4"/></svg>';
+const noteIcon = (it, i) => `<button class="note-ic ${it.note ? 'on' : ''}" data-a="note" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ${it.note ? 'note badlo' : 'note likho'}">${NOTE_PAD}<span>Note</span></button>`;
+const NOTE_DEL = '<button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>';
 const noteStrip = (it, i) => it.note ? (i == null ? `<p class="note-strip">${NOTE_IC}<span>${esc(it.note)}</span></p>`
-  : `<button class="note-strip" data-a="note" data-i="${i}" type="button" aria-label="Note badlo: ${esc(it.note)}">${NOTE_IC}<span>${esc(it.note)}</span></button>`) : '';
+  : `<div class="swipe note-sw" data-i="${i}">${NOTE_DEL}<button class="note-strip swipe-card" data-a="note" data-i="${i}" type="button" aria-label="Note badlo: ${esc(it.note)}. Hatane ke liye left swipe karo.">${NOTE_IC}<span>${esc(it.note)}</span></button></div>`) : '';
+/* left swipe on a note strip removes the note (same as removing a set) */
+function noteSwipes(items, after) {
+  view.querySelectorAll('.note-sw').forEach(w => swipeable(w, () => { const it = items[+w.dataset.i]; if (!it || document.querySelector('.modal')) return;
+    w.classList.add('gone'); setTimeout(() => { delete it.note; after(); toast('Note hata diya ✓'); }, 180); }));
+}
 const NOTE_TAGS = ['Seat / machine setting', 'Grip', 'Tempo', 'Form cue', 'Dard / khinchav'];
 function noteSheet(it, done) {
   const name = exById(it.ex).name;
@@ -1866,13 +1891,13 @@ function noteSheet(it, done) {
     <textarea class="in note-in" id="noteIn" rows="4" maxlength="300" placeholder="Jaise: seat 4 number, grip shoulder se thoda wide, 3 sec neeche">${esc(it.note || '')}</textarea>
     <p class="small mute note-cnt" id="noteCnt">${(it.note || '').length}/300</p>
     <button class="btn wide" data-a="ok" type="button">Note save karo</button>
-    ${it.note ? '<button class="btn alt wide" data-a="rm" type="button" style="margin-top:8px">Note hatao</button>' : ''}`,
+    <p class="small mute" style="margin:8px 2px 0;text-align:center">${it.note ? 'Note hatana ho to exercise par note ko left swipe karo.' : 'Note exercise ke neeche dikhega.'}</p>`,
     (e, close) => { const tg = e.target.closest('[data-tag]'), a = e.target.closest('[data-a]'), ta = m.querySelector('#noteIn');
       if (tg) { const v = ta.value.trimEnd(); ta.value = (v ? v + (/[.,;:]$/.test(v) ? ' ' : ', ') : '') + tg.dataset.tag + ': '; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); m.querySelector('#noteCnt').textContent = ta.value.length + '/300'; return; }
       if (!a) return;
-      const v = a.dataset.a === 'rm' ? '' : ta.value.replace(/\s+$/, '').replace(/[,:]\s*$/, '').trim().slice(0, 300);
+      const v = ta.value.replace(/\s+$/, '').replace(/[,:]\s*$/, '').trim().slice(0, 300), had = it.note || '';
       if (v) it.note = v; else delete it.note;
-      close(); done(); toast(v ? 'Note save ho gaya ✓' : 'Note hata diya'); });
+      close(); if (v !== had) { done(); if (v) toast('Note save ho gaya ✓'); } });
   const ta = m.querySelector('#noteIn'); ta.oninput = () => { m.querySelector('#noteCnt').textContent = ta.value.length + '/300'; };
   setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 250);
 }

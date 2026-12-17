@@ -191,7 +191,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .add-fab:active{transform:translateX(-50%) scale(.97)}
 .add-fab:focus-visible{outline:2px solid var(--ok);outline-offset:4px}
 .add-fab.over-dock,body.resting .add-fab{bottom:calc(var(--tabh,64px) + 86px)}
-body.typing .add-fab{display:none}
+body.kbover .add-fab,body.kbover.resting .add-fab{bottom:calc(var(--kb,0px) + 12px)}
 .fab-space{height:84px}.fab-space.dock{height:156px}
 .btn.upd.off{background:var(--card2);color:var(--mute);border:1px solid var(--line);box-shadow:none}
 .ex-note{margin:10px 0 0;font-size:14px;line-height:1.4;resize:vertical;min-height:0}
@@ -218,8 +218,26 @@ button.note-strip:active{background:rgba(255,196,64,.16)}
 .note-cnt{text-align:right;margin:4px 2px 10px}
 .sets.noprev .set-h,.sets.noprev .set-row{grid-template-columns:34px 1fr 1fr 48px}
 .sets.noprev.one .set-h,.sets.noprev.one .set-row{grid-template-columns:34px 1.5fr 48px}
-.rv-head{position:relative}.rv-head .rv-name{padding-right:92px}
+.rv-head{position:relative}.rv-head .rv-name{padding-right:44px}
 .rv-dup{position:absolute;right:0;top:4px;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-weight:700;font-size:14px}.rv-dup svg{width:17px;height:17px}
+
+/* v75 */
+.rv-menu{position:absolute;right:-6px;top:2px;width:42px;height:42px;margin:0;border-radius:12px}
+.rv-menu svg{width:22px;height:22px}
+.rv-row{flex-wrap:wrap}
+.rv-row>.note-strip{flex-basis:100%;margin:8px 0 0}
+.note-ic{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:44px;height:44px;margin:-6px 0 0;border:0;border-radius:10px;background:transparent;color:var(--mute);font-size:10.5px;font-weight:700;align-self:flex-start}
+.note-ic svg{width:19px;height:19px}
+.note-ic.on{color:var(--yel)}
+.swipe.note-sw{position:relative;margin:8px 0 2px;border-radius:4px 10px 10px 4px;overflow:hidden}
+.note-sw .note-strip{margin:0;position:relative;z-index:1}
+.note-sw .swipe-del{border-radius:0 10px 10px 0}
+.note-sw.gone{opacity:0;transition:opacity .18s}
+.rc-note{display:flex;gap:5px;align-items:flex-start;margin-top:3px;color:#e9d39a;font-size:12.5px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.rc-note svg{flex:none;width:12px;height:12px;margin-top:2px;color:var(--yel)}
+.aw-edit.lab{width:auto;min-width:46px;height:46px;padding:4px 6px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--mute)}
+.aw-edit.lab svg{width:17px;height:17px}
+.wk-hint b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -697,9 +715,9 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .ver-bar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:80;max-width:700px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#18230f;border:1px solid #3b5a22;box-shadow:0 10px 26px rgba(0,0,0,.55)}.ver-bar b{display:block}.ver-bar .sp span{font-size:13px;opacity:.75}
 </style>
 
-<script src="imgs.js?v=74"></script>
-<script src="howto.js?v=74"></script>
-<script src="app.js?v=74"></script>
-<script type="module" src="cloud.js?v=74"></script>
+<script src="imgs.js?v=75"></script>
+<script src="howto.js?v=75"></script>
+<script src="app.js?v=75"></script>
+<script type="module" src="cloud.js?v=75"></script>
 </body>
 </html>
