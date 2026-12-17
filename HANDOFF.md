@@ -45,7 +45,7 @@ Read this file fully before you change anything. It is everything the previous C
 | `admin.js` | Admin app code. The page itself lives in the **arc-admin** repo (`index.html` with `<base href="/arc-log/">`, `admin.webmanifest`, `admin-icon-192/512.png`, its own `sw.js`, README). The page sets `window.ADMIN_SW = '/arc-admin/sw.js'` and loads `admin.js?v=N` and `imgs.js?v=N` from `/arc-log/`; `admin.js` fetches `app.js?v=N` for the library. In arc-log, `admin.html` and `admin/index.html` are redirects. | **Clients** tab (default): approve / extend / revoke client access, stored in `access`, log in `access_log`, WhatsApp number in `config/app`. **Exercises** tab: rename, add or hide exercises, stored in `catalog`, with a log in `catalog_log` |
 | `firestore.rules` | Copy of the published Firestore rules (the console is the real source; keep both the same) |
 | `sw.js` | Service worker: network-first, keeps the shell cached for offline |
-| `img/*.webp` | 258 exercise images, 320px wide, webp quality 80 |
+| `img/*.webp` | 260 exercise images (every built-in exercise has one), 320px wide, webp quality 80 |
 | `dev/` | Test harness: a mock Firebase and Playwright scripts (see section 6) |
 
 ## 3. Data model
@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v77**.
+   The current version is **v78**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -115,6 +115,8 @@ Adding images:
 2. Convert each to 320px webp (quality 80) named `img/<slug>.webp`.
 3. Add the slug to `PHOTOS` in imgs.js.
 4. The slug is the exercise name in lowercase with non-alphanumerics turned into `-`. Use `imgName` if the exercise was renamed.
+
+Images can also be made in **Gemini** in his Chrome (v78): attach a similar existing image from `img/` as the style reference, describe the pose and the red-orange muscles, then show the result full-screen in the page and save it with a zoomed screenshot (the image itself can't be fetched: it is cross-origin). `prep.py`-style processing: near-white background to pure white, centre square crop, 320px webp q80. Gemini's image tool sometimes fails ("tool unavailable"); a new chat or Redo after a minute works.
 
 Image style used for every image: a realistic 3D anatomical illustration of an athletic man.
 - Smooth light-grey matte body, with the worked muscles highlighted in bright red-orange.
@@ -317,6 +319,9 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Progress picker:** the muscle chips row no longer gets squashed by a long list. Graph title translated in English.
 - **Library:** "Chest Dip" → "Chest Parallel Bar Dip", "Weighted Dip" → "Chest Parallel Bar Dip (Weighted)" (same ids, `imgName` keeps the photo and steps). New: "Shoulder Parallel Bar Dip" and "Shoulder Parallel Bar Dip (Weighted)" (no photo yet; steps in both how-to files). Weighted ones carry `k:'wr'`; admin `autoType` respects `k`. "Dumbbell Shoulder Press" photo removed from `PHOTOS` (it was the seated one).
 - Tests: `t68` (user app), `t69` (admin name); `t64`, `t65`, `t67` updated.
+
+### v78: Gemini images for the last three exercises
+- New images: `dumbbell-shoulder-press` (standing; replaces the seated picture removed in v77), `shoulder-parallel-bar-dip`, `shoulder-parallel-bar-dip-weighted`. Every built-in Chest / Back / Legs / Shoulders / Arms exercise now has an image.
 
 ## 9. Ideas for later (from the PT discussion)
 
