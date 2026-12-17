@@ -1525,7 +1525,13 @@ async function storyImage(r) {
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
 /* opening a shared link: #r/<id> → preview → add to my routines */
-let pendingShare = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1] || null;
+/* two kinds of workout links:
+   #r/<id>   made by the app's Share button (stored in Firestore shares/<id>)
+   #w=<text> written by hand or by an AI, no server needed. Text: "Name;Exercise*sets;A:Exercise*sets~note;…"
+             ";" or a new line between parts, "*" or " x " before the sets, "A:" / "B:" = same superset, "~" = note, "+" or %20 = space */
+const linkOf = h => { const r = String(h || '').match(/^#r\/([a-z0-9]{5,12})$/); if (r) return r[1];
+  const w = String(h || '').match(/^#w=(.+)$/s); if (w) { let t = w[1].replace(/\+/g, ' '); try { t = decodeURIComponent(t); } catch (x) { } return 'w:' + t.slice(0, 4000); } return null; };
+let pendingShare = linkOf(location.hash);
 const shareSeen = new Set();
 if (pendingShare) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
 async function openShared() {
@@ -1538,15 +1544,16 @@ async function openShared2() {
   let loading = document.querySelector('.modal.sh-loading');
   if (!loading) { loading = document.createElement('div'); loading.className = 'modal sh-loading'; loading.innerHTML = `<div class="sheet"><div class="sh-load" role="status"><span class="spin" aria-hidden="true"></span><p>Workout load ho raha hai…</p></div></div>`; document.body.appendChild(loading); }
   if (!window.cloudGetShare) { addEventListener('cloud-ready', openShared, { once: true }); return; }
-  let d = null; try { d = await window.cloudGetShare(id); } catch (x) { }
+  let d = null; if (id.startsWith('w:')) d = parseWLink(id.slice(2)); else try { d = await window.cloudGetShare(id); } catch (x) { }
   loading.remove();
   pendingShare = null; shareSeen.add(id); try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
   if (!d) { toast('Ye workout link kaam nahi kar raha'); return; }
-  const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && (x.name === it.name || x.imgName === it.name)) || allEx().find(x => x.name.toLowerCase() === String(it.name).toLowerCase()) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
+  const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && (x.name === it.name || x.imgName === it.name)) || matchEx(it.name) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
+  items.forEach(it => { if (it.e.id) { it.name = it.e.name; it.muscle = it.e.muscle; } });
   const { m, close } = modal(`<p class="small mute" style="margin:0">Kisi ne aapke saath workout share kiya</p>
     <h2 style="font-size:28px;margin:4px 0 4px">${esc(d.name || 'Workout')}</h2>
     <p class="small mute" style="margin:0 0 12px">${items.length} exercises · ${items.reduce((a, it) => a + (+it.sets || 0), 0)} sets</p>
-    <div class="sh-list">${items.map(it => `<div class="sh-row">${thumb(it.e.id ? it.e : { ...it.e, id: 'x' }, 'sm')}<span class="sp"><b>${esc(it.name)}</b><br><span class="small mute">${esc(MH[it.muscle] || it.muscle || '')}</span></span><b class="sh-sets">${+it.sets || 3}×</b></div>`).join('')}</div>
+    <div class="sh-list">${items.map(it => `<div class="sh-row">${thumb(it.e.id ? it.e : { ...it.e, id: 'x' }, 'sm')}<span class="sp"><b>${esc(it.name)}</b><br><span class="small mute">${it.e.id ? esc(MH[it.muscle] || it.muscle || '') : L('Nayi exercise (list me nahi thi)', 'New exercise (not in the list)')}${it.note ? ' · ' + esc(it.note) : ''}</span></span><b class="sh-sets">${+it.sets || 3}×</b></div>`).join('')}</div>
     ${items.some(it => it.g) ? '<p class="small mute" style="margin:8px 0 0">⛓ Is workout me supersets bhi hain.</p>' : ''}
     <button class="btn wide" data-a="add" type="button" style="margin-top:14px">+ Apne workouts me jodo</button>
     <button class="btn alt wide" data-a="no" type="button" style="margin-top:8px">Nahi chahiye</button>`,
@@ -1555,9 +1562,9 @@ async function openShared2() {
       const r = { id: uid(), created: Date.now(), name: (d.name || 'Workout').slice(0, 40), items: items.map(it => {
         let ex = it.e.id ? it.e : null;
         if (!ex) { ex = { id: 'c' + uid(), name: String(it.name).slice(0, 40), muscle: MUSCLES.includes(it.muscle) ? it.muscle : 'Full body', equip: it.equip || 'Other' }; S.custom.push(ex); }
-        return { ex: ex.id, sets: Math.min(Math.max(Math.round(+it.sets) || 3, 1), 12), ...(typeof it.g === 'string' && it.g ? { g: it.g.slice(0, 16) } : {}) }; }) };
+        return { ex: ex.id, sets: Math.min(Math.max(Math.round(+it.sets) || 3, 1), 12), ...(typeof it.g === 'string' && it.g ? { g: it.g.slice(0, 16) } : {}), ...(it.note ? { note: String(it.note).slice(0, 300) } : {}) }; }) };
       normGroups(r.items);
-      S.routines.unshift(r); save(); close(); tab = 'workout'; sub = null; render(); toast(`"${r.name}" aapke workouts me jud gaya ✓`); });
+      S.routines.unshift(r); save(); close(); tab = 'workout'; sub = null; render(); toast(L(`"${r.name}" aapke workouts me jud gaya ✓`, `"${r.name}" added to your workouts ✓`), 'ok'); });
   m.classList.add('shared');
   /* opened from a link, so there was no tap yet and Chrome skips its history entry: the phone's back button would close the app.
      A CloseWatcher catches that first back press instead (Android Chrome 120+): the sheet closes and the Workout page shows. */
@@ -1567,7 +1574,33 @@ async function openShared2() {
     const mo = new MutationObserver(() => { if (!m.isConnected) { mo.disconnect(); try { cw.destroy(); } catch (x) { } } }); mo.observe(document.body, { childList: true });
   } catch (x) { }
 }
-addEventListener('hashchange', () => { const h = (location.hash.match(/^#r\/([a-z0-9]{5,12})$/) || [])[1];
+/* "#w=" text link → the same shape as a stored share */
+function parseWLink(t) {
+  const parts = String(t).split(/[;\n]+/).map(x => x.trim()).filter(Boolean); if (parts.length < 2) return null;
+  const name = parts.shift().replace(/^name\s*[:=]\s*/i, '').slice(0, 40) || 'Workout', items = [];
+  for (const raw of parts.slice(0, 40)) {
+    let x = raw, g = null, note = '';
+    const gm = x.match(/^([A-H])\s*[:.)]\s*/i); if (gm) { g = 'w' + gm[1].toUpperCase(); x = x.slice(gm[0].length); }
+    const nm = x.indexOf('~'); if (nm >= 0) { note = x.slice(nm + 1).trim(); x = x.slice(0, nm); }
+    const sm = x.match(/\s*(?:\*|\bx\b|×)\s*(\d{1,2})\s*(?:sets?)?\s*$/i); let sets = 3; if (sm) { sets = +sm[1]; x = x.slice(0, sm.index); }
+    x = x.replace(/\s+/g, ' ').trim(); if (!x) continue;
+    items.push({ name: x.slice(0, 60), sets: Math.min(Math.max(sets, 1), 12), ...(g ? { g } : {}), ...(note ? { note: note.slice(0, 300) } : {}) });
+  }
+  return items.length ? { v: 1, name, items } : null;
+}
+/* find a library exercise for a name written by a person or an AI: same name (case, spaces and brackets ignored), else the one clear best search match */
+function matchEx(n) {
+  const k = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ''), want = k(n); if (!want) return null;
+  const pool = allEx().filter(e => !e.hidden);
+  const same = pool.find(e => k(e.name) === want || (e.imgName && k(e.imgName) === want)); if (same) return same;
+  /* "Romanian Deadlift (Barbell)" → "Romanian Deadlift": same name without the bracket, picking the one whose bracket or equipment fits */
+  const nb = x => k(String(x).replace(/\(.*?\)/g, '')), br = k((String(n).match(/\((.*?)\)/) || [])[1] || '');
+  const base = pool.filter(e => nb(e.name) === nb(n));
+  if (base.length) { const fit = base.find(e => br && (k((e.name.match(/\((.*?)\)/) || [])[1]) === br || k(e.equip) === br)) || base.find(e => !/\(/.test(e.name)); if (fit) return fit; }
+  const sc = pool.map(e => [e, exScore(e, n)]).filter(x => x[1] >= 60).sort((a, b) => b[1] - a[1]);
+  return sc.length && sc[0][1] >= 80 && (!sc[1] || sc[0][1] > sc[1][1]) ? sc[0][0] : null;
+}
+addEventListener('hashchange', () => { const h = linkOf(location.hash);
   if (!h) return; try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
   if (shareSeen.has(h)) return; pendingShare = h; openShared(); });
 

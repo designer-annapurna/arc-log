@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v86**.
+   The current version is **v87**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -386,6 +386,13 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Payments:** Firestore `payments/{id}` = `{ uid, name, amount (whole ₹), mode 'upi'|'cash', date 'YYYY-MM-DD', note, at, by }`, admin only (rules: `match /payments/{id} { allow read, write: if isAdmin(); }`). Payments tab: month switcher, month total, compare with last month, UPI / Cash split with a bar, list by day. "+ Payment" sheet: client search (or fixed from the client page), amount (digits only, ₹1–₹10,00,000), UPI (default) / Cash, date (today default, no future), note; shows the client's last payment as a one-tap amount. Tap a payment to edit or delete it. Every add / edit / delete also writes an `access_log` line (`pay`, `payEdit`, `payDel`).
 - **Client page:** new "₹ Paise" section: total paid, number of payments, last payment, "+ Payment likho", and the list. After giving / extending a plan, the Plan section shows a card "Plan de diya ✓ Paise mile?" (`PAYASK`) whose button opens the payment sheet with the plan as the note; × hides it, and it goes away once a payment is saved.
 - Tests: `t75` (admin, run with `W=360` too); `t50`, `t52` now reach Exercises / WhatsApp through More.
+
+### v87: workout links an AI (or anyone) can write
+- New link type `#w=<text>` next to the Share button's `#r/<id>`. No server: the workout is inside the link. Text = parts joined by `;` (or new lines): first the workout name, then one part per exercise `Name*sets~note`, optional `A:` / `B:` … prefix for supersets (neighbouring exercises with the same letter). `+` or `%20` = space; " x 4" / "×4" also work for sets; no sets = 3; sets 1–12; max 40 exercises.
+- `parseWLink()` turns the text into the same shape as a stored share; the existing preview sheet ("Add to my workouts") shows it, now with each exercise's note and "New exercise (not in the list)" for names it could not match.
+- `matchEx()`: exact name (case / spaces / brackets ignored), then the same name without the bracket (e.g. "Romanian Deadlift (Barbell)" → "Romanian Deadlift", choosing by bracket or equipment), then one clear best search match; otherwise a custom exercise is created on Add. Notes from the link are saved on the plan's exercises.
+- **`ai-guide.txt`** (served at /arc-log/ai-guide.txt) teaches another AI the link format, the rules for writing it, the example, what to reply, and the full exercise list (generated from the library, hidden ones left out). Regenerate the list when the library changes.
+- Tests: `t76`.
 
 ## 9. Ideas for later (from the PT discussion)
 
