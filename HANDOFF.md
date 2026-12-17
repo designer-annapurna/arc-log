@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v82**.
+   The current version is **v83**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -358,6 +358,14 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **History:** more space above and below the ⋮ button.
 - **Workout hero:** greets by first name. Two clear tiles ("Workouts this month", "Last workout" + name). A new user sees 3 short steps instead of zeros. The week strip has a "This week" label and a legend (Worked out / Missed).
 - Tests: `t72`.
+
+### v83: reports list, Progress clean-up
+- **Reports from Abhinav:** the newest weekly report is open, the next two are closed, and older ones plus the assessment-form report sit behind "Purani reports (N)". With fewer than 3 weekly reports the form report shows in the list.
+- **Progress:** the small week boxes under the weekly streak are gone. The exercise picker sheet keeps one height when you switch body part (it no longer jumps up and down). PR / Est. 1RM / Sessions tiles open a short explanation with the user's own numbers (`pstInfo`), like the set column headers in a running workout.
+- **Chart:** y-axis uses round steps (1, 2, 2.5, 5 × 10ⁿ) so two labels never show the same number; a single workout shows one date in the middle.
+- English plurals: "1 workout done this week", "1 time".
+- **Firebase cost note:** the free plan's Firestore limits are 50k reads, 20k writes and 20k deletes a day and 1 GiB stored. The app reads every workout of the user each time it opens (`load()` in cloud.js) and checks the session every 90 s, so reads per user grow with their history; writes come mostly from the running workout (saved 0.8 s after each change). If reads get close to the limit, load only workouts changed since the last sync and read the rest from the phone's cache.
+- Tests: `t73`.
 
 ## 9. Ideas for later (from the PT discussion)
 

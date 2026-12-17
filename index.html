@@ -165,6 +165,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .rp-i summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:40px}.rp-i summary::-webkit-details-marker{display:none}
 .rp-i summary::after{content:'›';font-size:22px;color:var(--mute);transform:rotate(90deg);transition:transform .2s}.rp-i[open] summary::after{transform:rotate(-90deg)}
 .rp-i summary .sp b{display:block}.rp-tx{margin:6px 0 8px;white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}.pt-acts .btn{margin:0}
+.rp-old{border-top:1px solid var(--line);margin-top:4px}.rp-old>summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-weight:700;font-size:14px;color:var(--ok);cursor:pointer}.rp-old>summary::-webkit-details-marker{display:none}.rp-old>summary::after{content:"▾"}.rp-old[open]>summary::after{content:"▴"}.rp-old .rp-i:first-of-type{border-top:1px solid var(--line)}
 .pf-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pf-stats>div{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 10px 9px;min-width:0}
 .pf-stats small{display:block;color:var(--mute);font-size:12px}
@@ -372,6 +373,8 @@ body.resting{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .filters button[aria-pressed=true]{background:var(--ok);color:#10140c;border-color:var(--ok);font-weight:700}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat div{background:var(--card2);border-radius:12px;padding:10px;text-align:center}
+.pg-stat button{background:var(--card2);border:1px solid transparent;border-radius:12px;padding:10px;text-align:center;color:inherit;font:inherit;cursor:pointer}.pg-stat button:active{border-color:var(--ok)}.pg-stat button span{display:block}
+.pst-i{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;border:1px solid currentColor;font-size:9px;font-style:normal;font-weight:800;vertical-align:1px;margin-left:2px;opacity:.8}
 .stat b{display:block;font-family:Anton,Impact;font-weight:400;font-size:24px}
 .stat span{font-size:12px;color:var(--mute)}
 .fig{position:relative;height:200px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
@@ -691,7 +694,7 @@ body:has(.modal){overflow:hidden}
 .pg-pick b{font-size:17px;line-height:1.2}
 .pg-chev{flex:none;width:34px;height:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;color:var(--ok)}
 .pg-chev svg{width:18px;height:18px}
-.pg-sheet{max-height:86vh;display:flex;flex-direction:column}
+.pg-sheet{height:min(86vh,760px);max-height:86vh;display:flex;flex-direction:column}.pg-sheet .pg-list{flex:1 1 auto;min-height:0}
 .pg-sheet>*:not(.pg-list){flex:none}.pg-sheet .filters{scrollbar-width:none;margin:0 -16px;padding:10px 16px 8px}.pg-sheet .filters::-webkit-scrollbar{display:none}
 .pg-list{overflow:auto;margin-top:6px;display:flex;flex-direction:column;gap:6px;padding-bottom:6px}
 .pg-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:inherit;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
@@ -771,11 +774,11 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .ver-bar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:80;max-width:700px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#18230f;border:1px solid #3b5a22;box-shadow:0 10px 26px rgba(0,0,0,.55)}.ver-bar b{display:block}.ver-bar .sp span{font-size:13px;opacity:.75}
 </style>
 
-<script src="imgs.js?v=82"></script>
-<script src="howto.js?v=82"></script>
-<script src="howto_en.js?v=82"></script>
-<script src="i18n.js?v=82"></script>
-<script src="app.js?v=82"></script>
-<script type="module" src="cloud.js?v=82"></script>
+<script src="imgs.js?v=83"></script>
+<script src="howto.js?v=83"></script>
+<script src="howto_en.js?v=83"></script>
+<script src="i18n.js?v=83"></script>
+<script src="app.js?v=83"></script>
+<script type="module" src="cloud.js?v=83"></script>
 </body>
 </html>

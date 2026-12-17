@@ -1099,7 +1099,11 @@ function ptReportCard() {
   const key = 'arclog_rpseen_' + (USER && USER.uid), seen = +(localStorage.getItem(key) || 0), newest = Math.max(...ids.map(k => R[k].at || 0));
   try { localStorage.setItem(key, String(newest)); } catch (e) { }
   return `<div class="card rp-card"><div class="row" style="align-items:center;margin-bottom:4px"><p class="h sp" style="margin:0">${L('Abhinav ki report', 'Report from Abhinav')}</p>${newest > seen ? `<span class="rp-new">${L('Nayi', 'New')}</span>` : ''}</div>
-    ${ids.map((k, i) => `<details class="rp-i"${i === 0 ? ' open' : ''}><summary><span class="sp"><b>${k === 'form' ? L('Assessment form ki report', 'Assessment report') : `${L('Hafte ki report', 'Weekly report')} · Sunday ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`).join('')}</div>`;
+    ${(() => { const one = (k, i) => `<details class="rp-i"${i === 0 ? ' open' : ''}><summary><span class="sp"><b>${k === 'form' ? L('Assessment form ki report', 'Assessment report') : `${L('Hafte ki report', 'Weekly report')} · Sunday ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`;
+      /* newest weekly report open, the next two closed, older ones (and the form report) behind one more tap */
+      const wkIds = ids.filter(k => k !== 'form'), top = wkIds.slice(0, 3), old = wkIds.slice(3).concat(ids.includes('form') ? ['form'] : []);
+      const showForm = ids.includes('form') && wkIds.length < 3;
+      return top.map(one).join('') + (showForm ? one('form', top.length) : '') + (!showForm && old.length ? `<details class="rp-old"><summary>${L(`Purani reports (${old.length})`, `Older reports (${old.length})`)}</summary>${old.map(k => one(k, 1)).join('')}</details>` : ''); })()}</div>`;
 }
 /* PT home: the form as numbers + tags + health rows */
 function ptFormCard(a, ro) {
@@ -2209,14 +2213,17 @@ function lineChart(svgHost, pts, unit, color = '#8ef14a', labels = false) {
   const draw = () => { const W = svgHost.clientWidth, H = svgHost.clientHeight, svg = svgHost.querySelector('svg'); if (!W || !pts.length) { svg.innerHTML = ''; return; }
     const pad = { l: 40, r: 12, t: 12, b: 24 }, xs = pts.map(p => p.x), ys = pts.map(p => p.y);
     let y0 = Math.min(...ys), y1 = Math.max(...ys); if (y0 === y1) { y0 -= 1; y1 += 1; } const span = y1 - y0; y0 -= span * .1; y1 += span * .1;
-    const x0 = Math.min(...xs), x1 = Math.max(...xs) === x0 ? x0 + 1 : Math.max(...xs);
+    /* round axis steps (1, 2, 2.5, 5 × 10ⁿ) so no two labels show the same number */
+    const raw = (y1 - y0) / 3, p10 = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(m => m * p10).find(v => v >= raw);
+    y0 = Math.floor(y0 / step) * step; y1 = Math.ceil(y1 / step) * step; if (y0 < 0 && Math.min(...ys) >= 0) y0 = 0;
+    const one = Math.max(...xs) === Math.min(...xs), x0 = Math.min(...xs) - (one ? 1 : 0), x1 = one ? x0 + 2 : Math.max(...xs);
     const X = x => pad.l + (x - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = y => pad.t + (1 - (y - y0) / (y1 - y0)) * (H - pad.t - pad.b);
     let g = '';
-    for (let k = 0; k <= 3; k++) { const v = y0 + (y1 - y0) * k / 3, yy = Y(v); g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#262931"/><text x="${pad.l - 6}" y="${yy + 4}" fill="#9aa0ab" font-size="11" text-anchor="end">${Math.round(v)}</text>`; }
+    for (let v = y0; v <= y1 + step / 2; v += step) { const yy = Y(v); g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#262931"/><text x="${pad.l - 6}" y="${yy + 4}" fill="#9aa0ab" font-size="11" text-anchor="end">${kg(+v.toFixed(2))}</text>`; }
     const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
     g += `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>` + pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${color}"/>`).join('');
     if (labels && pts.length <= 14) g += pts.map((p, i) => (i === 0 || i === pts.length - 1 || p.y !== pts[i - 1].y) ? `<text x="${X(p.x)}" y="${Y(p.y) - 9}" fill="#f3f4f6" font-size="11" font-weight="700" text-anchor="middle">${kg(p.y)}</text>` : '').join('');
-    g += `<text x="${pad.l}" y="${H - 6}" fill="#9aa0ab" font-size="11">${esc(fmtDate(x0))}</text><text x="${W - pad.r}" y="${H - 6}" fill="#9aa0ab" font-size="11" text-anchor="end">${esc(fmtDate(x1))}</text>`;
+    g += one ? `<text x="${X(xs[0])}" y="${H - 6}" fill="#9aa0ab" font-size="11" text-anchor="middle">${esc(fmtDate(xs[0]))}</text>` : `<text x="${pad.l}" y="${H - 6}" fill="#9aa0ab" font-size="11">${esc(fmtDate(x0))}</text><text x="${W - pad.r}" y="${H - 6}" fill="#9aa0ab" font-size="11" text-anchor="end">${esc(fmtDate(x1))}</text>`;
     svg.innerHTML = g; };
   const ro = new ResizeObserver(draw); ro.observe(svgHost); draw();
 }
@@ -2229,6 +2236,21 @@ function barChart(svgHost, bars, color = '#38d6ff') {
         ${b.v ? `<text x="${x + bw / 2}" y="${H - 28 - h}" fill="#f3f4f6" font-size="11" text-anchor="middle">${esc(b.t ?? Math.round(b.v))}</text>` : ''}`; }).join(''); };
   const ro = new ResizeObserver(draw); ro.observe(svgHost); draw();
 }
+/* Progress tiles: what PR / Est. 1RM / Sessions mean, with this exercise's own numbers */
+function pstInfo(k, ex, b, sess) {
+  const bs = sess.reduce((a, x) => !a || e1rm(x.best.w || 0, x.best.r || 0) > e1rm(a.w || 0, a.r || 0) ? x.best : a, null);
+  const D = {
+    pr: ['PR (Personal Record)', L(`Is exercise me aapne ab tak kisi bhi set me sabse bhaari weight kitna uthaya. Aapka PR: ${kg(b.w)} kg. Jab bhi isse zyada uthaoge, naya PR banega aur workout khatam karne par 🏆 dikhega.`,
+      `The heaviest weight you have lifted in any set of this exercise so far. Your PR: ${kg(b.w)} kg. Lift more than this and you set a new PR, shown with 🏆 when you finish the workout.`)],
+    rm: ['Est. 1RM (One-Rep Max)', L(`Andaza ki aap ek hi rep me max kitna weight utha sakte ho. Ye aapke best set (weight × reps) se formula se nikalta hai: weight × (1 + reps ÷ 30).${bs && bs.w ? ` Aapka best set ${kg(bs.w)} kg × ${bs.r} reps ≈ ${kg(b.e)} kg.` : ''} Asli me 1 rep max try karna zaroori nahi; isse pata chalta hai ki strength badh rahi hai.`,
+      `An estimate of the most weight you could lift for one rep. It comes from your best set (weight × reps): weight × (1 + reps ÷ 30).${bs && bs.w ? ` Your best set ${kg(bs.w)} kg × ${bs.r} reps ≈ ${kg(b.e)} kg.` : ''} You don't need to try a real one-rep max; it shows whether your strength is going up.`)],
+    ss: ['Sessions', L(`Kitne alag workouts me aapne ye exercise ki. Abhi tak: ${sess.length} baar. Ek workout me kitne bhi sets karo, woh 1 session gina jaata hai.`,
+      `How many different workouts you have done this exercise in. So far: ${sess.length}. However many sets you do in one workout, it counts as 1 session.`)]
+  }[k];
+  if (!D) return;
+  modal(`<div class="hd-sheet"><p class="hd-t">${esc(D[0])}</p><p class="hd-d" data-noi18n>${esc(D[1])}</p>
+    <button class="btn wide" data-a="ok" type="button">Samajh gaya!</button></div>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
+}
 /* weekly streak: weeks in a row (Mon–Sun) with at least one workout */
 function streakCard() {
   const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
@@ -2237,13 +2259,10 @@ function streakCard() {
   let cur = 0, k = cnt[0] ? 0 : 1; while (cnt[k]) { cur++; k++; }
   const keys = Object.keys(cnt).map(Number).sort((a, b) => a - b); let best = 0, run = 0, prev = null;
   keys.forEach(x => { run = prev !== null && x === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = x; });
-  const thisWeek = cnt[0] || 0, N = 10;
-  const dots = Array.from({ length: N }, (_, j) => { const w = N - 1 - j, n = cnt[w] || 0, d = new Date(mon); d.setDate(d.getDate() - 7 * w);
-    return `<div class="sk-w ${n ? 'on' : w === 0 ? 'now' : ''}" title="${d.getDate()}/${d.getMonth() + 1} wala hafta: ${n} workouts"><i>${n || ''}</i><span>${w === 0 ? 'Ye' : d.getDate() + '/' + (d.getMonth() + 1)}</span></div>`; }).join('');
+  const thisWeek = cnt[0] || 0;
   return `<section class="streak-card"><div class="sk-top"><div class="sk-fire" aria-hidden="true">🔥</div><div class="sp"><b class="sk-num">${cur}</b><span class="sk-lab"> ${L(`${cur === 1 ? 'hafte' : 'hafton'} ki streak`, 'week streak')}</span>
-      <p class="small mute" style="margin:2px 0 0">${thisWeek ? `Is hafte ${thisWeek} workout ho gaye ✓` : cur ? 'Is hafte ek workout karo, streak bachao!' : 'Is hafte workout karke streak shuru karo'}</p></div>
-      <div class="sk-best"><b>${best}</b><span>Best</span></div></div>
-    <div class="sk-row">${dots}</div></section>`;
+      <p class="small mute" style="margin:2px 0 0">${thisWeek ? L(`Is hafte ${thisWeek} workout ho ${thisWeek === 1 ? 'gaya' : 'gaye'} ✓`, `${thisWeek} workout${thisWeek === 1 ? '' : 's'} done this week ✓`) : cur ? 'Is hafte ek workout karo, streak bachao!' : 'Is hafte workout karke streak shuru karo'}</p></div>
+      <div class="sk-best"><b>${best}</b><span>Best</span></div></div></section>`;
 }
 function weeks(n, items, getTs, getV) {
   const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
@@ -2263,7 +2282,7 @@ function progPicker(used) {
   const muscles = MUSCLES.filter(x => used.some(e => e.muscle === x));
   const rows = () => {
     const list = info.filter(o => (mus === 'All' || o.e.muscle === mus) && exScore(o.e, q) > 0).sort((a, b) => (q ? exScore(b.e, q) - exScore(a.e, q) : 0) || b.last - a.last);
-    return list.map(o => `<button class="pg-row ${o.e.id === progEx ? 'on' : ''}" data-id="${o.e.id}" type="button">${thumb(o.e, 'sm')}<span class="sp"><b>${esc(o.e.name)}</b><span class="small mute">${esc(MH[o.e.muscle] || o.e.muscle)} · ${o.n} baar · ${fmtDate(o.last)}</span></span><span class="pg-pr"><b>${o.top}</b><span>PR</span></span></button>`).join('') || '<p class="mute" style="padding:12px 4px">Kuch nahi mila.</p>'; };
+    return list.map(o => `<button class="pg-row ${o.e.id === progEx ? 'on' : ''}" data-id="${o.e.id}" type="button">${thumb(o.e, 'sm')}<span class="sp"><b>${esc(o.e.name)}</b><span class="small mute">${esc(MH[o.e.muscle] || o.e.muscle)} · ${L(o.n + ' baar', o.n + (o.n === 1 ? ' time' : ' times'))} · ${fmtDate(o.last)}</span></span><span class="pg-pr"><b>${o.top}</b><span>PR</span></span></button>`).join('') || '<p class="mute" style="padding:12px 4px">Kuch nahi mila.</p>'; };
   const { m, close } = modal(`<p class="h" style="margin:0">Exercise chuno</p>
     <input class="in" id="pgQ" placeholder="Search…" type="search" autocomplete="off" style="margin-top:10px">
     ${muscles.length > 1 ? `<div class="filters" id="pgF">${['All', ...muscles].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div>` : ''}
@@ -2297,14 +2316,15 @@ function vProgress() {
   const unit = hasW ? 'kg' : PT.k === 't' ? PT.u : PT.k === 'd' ? 'm' : 'reps', bestTop = Math.max(...top.map(p => p.y)), lastTop = top.at(-1).y;
   view.innerHTML = `${streakCard()}
     <p class="h">Exercise progress</p>
-    <button class="card pg-pick" id="progSel" type="button" aria-haspopup="dialog">${thumb(exById(progEx))}<span class="sp"><b>${esc(exById(progEx).name)}</b><span class="small mute">${esc(MH[exById(progEx).muscle] || exById(progEx).muscle)} · ${sess.length} baar · aakhri ${fmtDate(sess.at(-1).t)}</span></span><span class="pg-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
-    <div class="stat" style="margin-top:10px"><div><b>${kg(b.w)}</b><span>PR (kg)</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></div><div><b>${sess.length}</b><span>Sessions</span></div></div>
+    <button class="card pg-pick" id="progSel" type="button" aria-haspopup="dialog">${thumb(exById(progEx))}<span class="sp"><b>${esc(exById(progEx).name)}</b><span class="small mute">${esc(MH[exById(progEx).muscle] || exById(progEx).muscle)} · ${L(sess.length + ' baar', sess.length + (sess.length === 1 ? ' time' : ' times'))} · aakhri ${fmtDate(sess.at(-1).t)}</span></span><span class="pg-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
+    <div class="stat pg-stat" style="margin-top:10px"><button type="button" data-pst="pr" aria-label="PR: matlab samjho"><b>${kg(b.w)}</b><span>PR (kg) <i class="pst-i" aria-hidden="true">i</i></span></button><button type="button" data-pst="rm" aria-label="Est. 1RM: matlab samjho"><b>${kg(b.e)}</b><span>Est. 1RM (kg) <i class="pst-i" aria-hidden="true">i</i></span></button><button type="button" data-pst="ss" aria-label="Sessions: matlab samjho"><b>${sess.length}</b><span>Sessions <i class="pst-i" aria-hidden="true">i</i></span></button></div>
     <div class="card" style="margin-top:10px"><p class="h" style="margin:0 0 2px;font-size:15px">${hasW ? 'Har baar ka sabse bhaari weight' : 'Har baar ka best'} (${unit})</p>
       <p class="small mute" style="margin:0 0 6px">Jab bhi ye exercise ki, us din ka sabse zyada ${hasW ? 'weight' : unit}. Abhi: <b style="color:var(--ink)">${kg(lastTop)} ${unit}</b> · Best: <b style="color:var(--ok)">${kg(bestTop)} ${unit}</b></p>
       <div class="fig" id="e1Fig"><svg></svg></div>
     ${hasW ? `<p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} reps · ${fmtDate(bestSet.t)}.</p>` : ''}</div>`;
   lineChart($('e1Fig'), top, unit, '#8ef14a', true);
   $('progSel').onclick = () => progPicker(used);
+  view.querySelectorAll('[data-pst]').forEach(x => x.onclick = () => pstInfo(x.dataset.pst, exById(progEx), b, sess));
 }
 
 /* ---------- running ---------- */
