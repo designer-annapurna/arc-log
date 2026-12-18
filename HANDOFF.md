@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v89**.
+   The current version is **v90**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -404,6 +404,16 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Slow Walk (minutes)** (Cardio, Bodyweight, minutes), **Quad Stretch (seconds)**, **Hamstring Stretch (seconds)**, **Calf Stretch (seconds)** (Legs, Bodyweight, seconds). Added at the end of `EXTRA` (y272–y275). Gemini images (same chat as v88), how-to steps in both languages (stretches at the top of `legs()`, Slow Walk in the name table).
 - **Shoulder Blade Squeeze** image replaced with the one the owner sent (back view with arrows).
 - `ai-guide.txt`: list regenerated (333 exercises); the time rule now mentions "(seconds)" stretches.
+
+### v90: owner's list of 18 Dec
+- **New exercises:** Spider Curl (Barbell) (Biceps), Overhead Cable Tricep Extension (Hammer Grip) (Triceps, V-bar), Close-Grip Pull-up (muscle set to **Biceps** as asked). The old "Spider Curl" is now "Spider Curl (Dumbbell)" and "Overhead Cable Tricep Extension" is "Overhead Cable Tricep Extension (Rope)" (same ids, `imgName` keeps the old photo / steps). Gemini images, steps in both languages (name table). `ai-guide.txt` list regenerated (336).
+- **Share keeps notes:** `sharePayload`, `activeAsPlan` and `histAsPlan` now carry each exercise's note; adding a shared workout saves them.
+- **Exercise picker:** picked exercises show 1, 2, 3… (pick order) instead of a tick, stay on top in that order, and are added in that order.
+- **2.5 kg check:** ticking a set whose weight is not a multiple of 2.5 kg asks "… kg likha hai, jo 2.5 ka multiple nahi hai. Sahi hai?" once (`toggleSet` `sure` is now a bit mask: 1 = weight ok, 2 = reps ok).
+- **Finish → saved plan:** besides exercises added in the running workout, plan exercises that were **removed** from it (every plan exercise is copied in at the start, so a missing one was taken out) are listed; "Haan, saved workout update karo" adds the new ones (same place) and removes the removed ones.
+- **Plan editor cards** show body part · equipment under the name.
+- **Workout cards** (My workouts and the share list) always have "Sab dikhao" when they have exercises, also short supersets that were cut off with "…".
+- Tests: `t77`.
 
 ## 9. Ideas for later (from the PT discussion)
 

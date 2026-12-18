@@ -283,12 +283,13 @@ Upright Row
 Y-Raise
 Z Press
 
-## Biceps (24)
+## Biceps (26)
 21s Bicep Curl
 Band Curl
 Barbell Curl
 Bayesian Cable Curl
 Cable Curl
+Close-Grip Pull-up
 Concentration Curl
 Cross-body Hammer Curl
 Drag Curl
@@ -305,11 +306,12 @@ Reverse Curl
 Rope Hammer Curl (Cable)
 Seated Dumbbell Curl
 Single-arm Cable Curl
-Spider Curl
+Spider Curl (Barbell)
+Spider Curl (Dumbbell)
 Wide-grip Barbell Curl
 Zottman Curl
 
-## Triceps (22)
+## Triceps (23)
 Band Tricep Pushdown
 Bench Dip
 Bench Dip (Weighted)
@@ -320,7 +322,8 @@ French Press
 JM Press
 Machine Tricep Extension
 One-arm Overhead Tricep Extension
-Overhead Cable Tricep Extension
+Overhead Cable Tricep Extension (Hammer Grip)
+Overhead Cable Tricep Extension (Rope)
 Overhead Tricep Extension
 Reverse-grip Tricep Pushdown
 Seated Dip Machine
