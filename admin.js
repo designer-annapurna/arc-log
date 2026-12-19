@@ -5,7 +5,7 @@ const ADMINS = ['adv12rocks@gmail.com'];
 const V = '13.5.1', FB = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(FB + 'firebase-app.js');
 const { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut } = await import(FB + 'firebase-auth.js');
-const { getFirestore, collection, getDocs, getDoc, doc, setDoc, deleteDoc, addDoc, query, orderBy, limit, serverTimestamp, Timestamp, writeBatch } = await import(FB + 'firebase-firestore.js');
+const { getFirestore, collection, getDocs, getDoc, doc, setDoc, deleteDoc, addDoc, query, orderBy, limit, serverTimestamp, Timestamp, writeBatch, where, documentId } = await import(FB + 'firebase-firestore.js');
 const app = initializeApp({ apiKey: 'AIzaSyAxuXm3UfHDP_QrekR90uvMFIRCcXHHjlw', authDomain: 'arc-log-3f700.firebaseapp.com', projectId: 'arc-log-3f700',
   storageBucket: 'arc-log-3f700.firebasestorage.app', messagingSenderId: '826482147669', appId: '1:826482147669:web:b86752462b01372b062fdc' }, 'arc-admin');
 /* the name 'arc-admin' gives this app its own saved login, so logging in or out here never changes the user app on the same phone */
@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=95', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=96', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -405,7 +405,8 @@ function weekPrompt(c, P, W, L) {
 - Energy this week: ${last.energy}/5
 - New pain / injury / health issue: ${last.pain ? 'YES: "' + (last.painNote || '') + '"' : 'No'}
 - How last week's plan felt: ${PTL.fb[last.feedback] || last.feedback}${last.feedbackNote ? ` — "${last.feedbackNote}"` : ''}
-- Available next week: ${last.nextDays} day${last.nextDays === 1 ? '' : 's'}${last.nextNote ? ` — "${last.nextNote}"` : ''}` : 'SUNDAY CHECK-IN\n- No check-in filled yet.';
+${last.dietPct != null ? `- Diet plan followed: ${last.dietPct}% of planned meals ticked (${last.dietDone}/${last.dietTot})
+` : ''}- Available next week: ${last.nextDays} day${last.nextDays === 1 ? '' : 's'}${last.nextNote ? ` — "${last.nextNote}"` : ''}` : 'SUNDAY CHECK-IN\n- No check-in filled yet.';
   return `WEEKLY UPDATE — ${a.name}, Week ${wk || 1}
 Keep using the same client profile and all injury / medical constraints from earlier in this chat.
 
@@ -461,6 +462,7 @@ async function secPT(c, body) {
         <span><small>Workouts</small><b>${st.days}/${tgt}</b></span><span><small>Run</small><b>${k1(st.km)}<em>km</em></b></span></div>
       <p class="ci-l"><span>Plan:</span> ${esc(PTL.fb[ci.feedback] || ci.feedback)}${ci.feedbackNote ? ` — "${esc(ci.feedbackNote)}"` : ''}</p>
       ${ci.pain ? `<p class="ci-l bad"><span>Dard / issue:</span> "${esc(ci.painNote)}"</p>` : ''}
+      ${ci.dietPct != null ? `<p class="ci-l"><span>Diet:</span> ${ci.dietPct}% meals ✓ (${ci.dietDone}/${ci.dietTot})</p>` : ''}
       <p class="ci-l"><span>Agla hafta:</span> ${ci.nextDays} din${ci.nextNote ? ` — "${esc(ci.nextNote)}"` : ''}</p>
       ${rpBlock(R, ci.id, 'Is hafte ki report')}</div>`; }).join('');
   const last7 = stats(W, now() - 7 * DAY, now());
@@ -571,7 +573,7 @@ async function saveAdminName(c, name) {
 async function adminDelete(c) {
   const refs = [doc(db, 'users', c.id)];
   for (const col of ['workouts', 'runs']) (await getDocs(collection(db, 'users', c.id, col))).docs.forEach(d => refs.push(d.ref));
-  (await getDocs(collection(db, 'pt', c.id, 'checkins'))).docs.forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', c.id, 'reports'))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } try { (await getDocs(collection(db, 'pt', c.id, 'plan'))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', c.id));
+  (await getDocs(collection(db, 'pt', c.id, 'checkins'))).docs.forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', c.id, 'reports'))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } for (const sc of ['plan', 'diet', 'dlog']) try { (await getDocs(collection(db, 'pt', c.id, sc))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', c.id));
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   await setAcc(c, { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'admin' }, 'delete', { items: refs.length - 1 });
   WCACHE.delete(c.id); CICACHE.delete(c.id); PTM.delete(c.id);
@@ -587,7 +589,7 @@ function setSec(sec) { if (!PAGE) return; PAGE.sec = sec; try { history.replaceS
 function vClient() {
   const c = CL.find(x => x.id === PAGE.id); if (!c) { PAGE = null; return render(); }
   const g = group(c), r = runway(c), [stText, stCls] = STATUS[g], own = c.name && c.name !== dispName(c) ? c.name : '';
-  const secs = g === 'deleted' ? [['det', 'Details'], ['pay', '₹ Paise'], ['plan', 'Record']] : [['plan', 'Plan'], ['pay', '₹ Paise'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ...(c.isPTClient || TPC.get(c.id) ? [['tp', 'Training']] : []), ['det', 'Details'], ['wk', 'Workouts']];
+  const secs = g === 'deleted' ? [['det', 'Details'], ['pay', '₹ Paise'], ['plan', 'Record']] : [['plan', 'Plan'], ['pay', '₹ Paise'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ...(c.isPTClient || TPC.get(c.id) ? [['tp', 'Training']] : []), ...(c.isPTClient || (DPC.get(c.id) || {}).cur ? [['dt', 'Diet']] : []), ['det', 'Details'], ['wk', 'Workouts']];
   if (!secs.some(s => s[0] === PAGE.sec)) PAGE.sec = secs[0][0];
   main.innerHTML = `<div class="cp">
     <div class="cp-top"><button class="iconb" type="button" data-back aria-label="Wapas">${I.back}</button><span class="st ${stCls}">${stText}</span></div>
@@ -607,6 +609,7 @@ function vClient() {
   else if (PAGE.sec === 'det') secDetails(c, body);
   else if (PAGE.sec === 'pt') secPT(c, body);
   else if (PAGE.sec === 'tp') secTP(c, body);
+  else if (PAGE.sec === 'dt') secDT(c, body);
   else if (PAGE.sec === 'pay') secPay(c, body);
   else secWorkouts(c, body);
 }
@@ -806,6 +809,352 @@ RULES
 
 EXERCISE LIST
 ${names}`;
+}
+/* ---------- diet plan (PT Phase 1, B): pt/{uid}/diet/current (+ diet/v<ver> per send), read by the client's app ----------
+   { name, note, start (first send, YYYY-MM-DD), ver, sentAt, by, tg: { kcal, p, c, f },
+     meals: [{ name, time, note, opts: [{ note, items: [{ n, q, u, kcal, p, c, f }] }] }] }   (1–8 meals, 1–3 options each)
+   The client's diet form is diet/form ({ f }), meal ticks pt/{uid}/dlog/{YYYY-MM-DD} ({ ver, pick, done, n }).
+   Templates (admin only): dtpl/{id} = { name, v: { name, note, tg, meals }, at, by }. The editor is a draft on this phone (arcadm_dp_<uid>). */
+/* Indian food list: [name, group, unit, kcal, protein, carbs, fat, usual qty]; values per 100 for g / ml, else per 1 unit. Approximate. */
+const FOODS = [
+  ['Roti (atta, plain)', 'Anaaj', 'piece', 85, 3, 18, 0.5, 2], ['Roti (ghee laga)', 'Anaaj', 'piece', 120, 3, 18, 4.5, 2], ['Bajra / jowar roti', 'Anaaj', 'piece', 110, 3, 21, 1.5, 2],
+  ['Paratha (plain)', 'Anaaj', 'piece', 180, 4, 25, 7, 1], ['Aloo paratha', 'Anaaj', 'piece', 260, 6, 36, 10, 1], ['Paneer paratha', 'Anaaj', 'piece', 290, 11, 30, 13, 1],
+  ['Chawal (white, cooked)', 'Anaaj', 'g', 130, 2.7, 28, 0.3, 150], ['Brown rice (cooked)', 'Anaaj', 'g', 112, 2.6, 23.5, 0.9, 150], ['Jeera rice', 'Anaaj', 'g', 160, 3, 28, 4, 150],
+  ['Khichdi', 'Anaaj', 'katori', 200, 7, 32, 5, 1], ['Poha', 'Nashta', 'plate', 250, 5, 42, 7, 1], ['Upma', 'Nashta', 'plate', 250, 6, 36, 9, 1],
+  ['Idli', 'Nashta', 'piece', 58, 2, 12, 0.2, 3], ['Dosa (plain)', 'Nashta', 'piece', 170, 4, 28, 4.5, 1], ['Masala dosa', 'Nashta', 'piece', 300, 6, 42, 12, 1],
+  ['Besan chilla', 'Nashta', 'piece', 120, 6, 14, 4, 2], ['Moong dal chilla', 'Nashta', 'piece', 110, 7, 14, 3, 2], ['Dhokla', 'Nashta', 'piece', 40, 1.6, 6.5, 1, 4],
+  ['Oats (dry)', 'Anaaj', 'g', 389, 16.9, 66, 6.9, 40], ['Daliya (dry)', 'Anaaj', 'g', 342, 12, 76, 1.3, 40], ['Muesli (dry)', 'Anaaj', 'g', 380, 10, 66, 8, 40], ['Cornflakes', 'Anaaj', 'g', 380, 7, 84, 0.9, 30],
+  ['Bread (white)', 'Anaaj', 'slice', 70, 2.3, 13, 0.9, 2], ['Bread (brown)', 'Anaaj', 'slice', 75, 3, 13, 1, 2], ['Quinoa (cooked)', 'Anaaj', 'g', 120, 4.4, 21, 1.9, 150],
+  ['Aloo (boiled)', 'Anaaj', 'g', 87, 1.9, 20, 0.1, 100], ['Shakarkandi (boiled)', 'Anaaj', 'g', 90, 2, 21, 0.1, 150],
+  ['Dal (cooked, tadka)', 'Dal', 'katori', 150, 9, 22, 3, 1], ['Rajma (cooked)', 'Dal', 'katori', 210, 11, 30, 5, 1], ['Chole (cooked)', 'Dal', 'katori', 240, 11, 32, 7, 1],
+  ['Sambar', 'Dal', 'katori', 130, 6, 18, 4, 1], ['Kala chana (boiled)', 'Dal', 'g', 160, 9, 27, 2.6, 100], ['Moong sprouts', 'Dal', 'g', 50, 4.5, 8, 0.4, 100],
+  ['Soya chunks (dry)', 'Dal', 'g', 345, 52, 33, 0.5, 30], ['Tofu', 'Dal', 'g', 76, 8, 1.9, 4.8, 100], ['Roasted chana', 'Dal', 'g', 370, 20, 58, 5, 30],
+  ['Doodh (toned)', 'Doodh', 'ml', 58, 3.1, 4.7, 3, 250], ['Doodh (full cream)', 'Doodh', 'ml', 88, 3.2, 4.8, 6.5, 250], ['Doodh (skimmed)', 'Doodh', 'ml', 35, 3.4, 5, 0.1, 250],
+  ['Dahi / curd', 'Doodh', 'g', 60, 3, 4.5, 3, 100], ['Greek yogurt (low fat)', 'Doodh', 'g', 70, 10, 4, 1.5, 100], ['Paneer', 'Doodh', 'g', 265, 18, 1.2, 20.8, 100],
+  ['Paneer (low fat)', 'Doodh', 'g', 200, 24, 4, 9, 100], ['Chaas / buttermilk', 'Doodh', 'glass', 40, 2, 3, 1.5, 1], ['Lassi (meethi)', 'Doodh', 'glass', 220, 7, 32, 7, 1],
+  ['Cheese slice', 'Doodh', 'piece', 60, 3.5, 1, 4.8, 1], ['Raita', 'Doodh', 'katori', 90, 4, 7, 5, 1],
+  ['Anda (whole, boiled)', 'Non-veg', 'piece', 72, 6.3, 0.4, 4.8, 2], ['Egg white', 'Non-veg', 'piece', 17, 3.6, 0.2, 0.1, 4], ['Omelette (2 eggs)', 'Non-veg', 'piece', 190, 13, 1, 15, 1],
+  ['Chicken breast (cooked)', 'Non-veg', 'g', 165, 31, 0, 3.6, 150], ['Chicken curry', 'Non-veg', 'katori', 240, 22, 6, 14, 1], ['Fish (cooked)', 'Non-veg', 'g', 140, 20, 0, 6, 150],
+  ['Fish curry', 'Non-veg', 'katori', 200, 20, 5, 11, 1], ['Mutton curry', 'Non-veg', 'katori', 300, 22, 6, 21, 1], ['Tuna (canned, in water)', 'Non-veg', 'g', 116, 26, 0, 1, 100],
+  ['Prawns (cooked)', 'Non-veg', 'g', 99, 24, 0.2, 0.3, 100], ['Chicken biryani', 'Non-veg', 'plate', 500, 25, 60, 18, 1],
+  ['Mixed veg sabzi', 'Sabzi', 'katori', 120, 3, 12, 7, 1], ['Aloo sabzi', 'Sabzi', 'katori', 170, 3, 22, 8, 1], ['Bhindi sabzi', 'Sabzi', 'katori', 130, 3, 12, 8, 1],
+  ['Lauki / tori sabzi', 'Sabzi', 'katori', 90, 2, 9, 5, 1], ['Palak paneer', 'Sabzi', 'katori', 260, 13, 8, 20, 1], ['Paneer bhurji', 'Sabzi', 'katori', 280, 17, 6, 21, 1],
+  ['Soya chunks sabzi', 'Sabzi', 'katori', 200, 18, 14, 8, 1], ['Salad (kheera, tamatar, pyaz)', 'Sabzi', 'katori', 30, 1.2, 6, 0.2, 1], ['Veg biryani', 'Sabzi', 'plate', 400, 9, 60, 13, 1],
+  ['Kela / banana', 'Fal', 'piece', 105, 1.3, 27, 0.4, 1], ['Seb / apple', 'Fal', 'piece', 95, 0.5, 25, 0.3, 1], ['Santra / orange', 'Fal', 'piece', 62, 1.2, 15, 0.2, 1],
+  ['Amrood / guava', 'Fal', 'piece', 68, 2.6, 14, 1, 1], ['Papita / papaya', 'Fal', 'g', 43, 0.5, 11, 0.3, 150], ['Tarbooz / watermelon', 'Fal', 'g', 30, 0.6, 7.6, 0.2, 200],
+  ['Anaar / pomegranate', 'Fal', 'g', 83, 1.7, 19, 1.2, 100], ['Aam / mango', 'Fal', 'g', 60, 0.8, 15, 0.4, 150], ['Angoor / grapes', 'Fal', 'g', 69, 0.7, 18, 0.2, 100], ['Khajoor / dates', 'Fal', 'piece', 28, 0.2, 7.5, 0, 2],
+  ['Badam / almond', 'Nuts', 'piece', 7, 0.25, 0.25, 0.6, 10], ['Akhrot / walnut (half)', 'Nuts', 'piece', 13, 0.3, 0.3, 1.3, 4], ['Kaju / cashew', 'Nuts', 'piece', 9, 0.3, 0.5, 0.7, 6],
+  ['Peanuts (roasted)', 'Nuts', 'g', 585, 24, 21, 50, 30], ['Peanut butter', 'Nuts', 'tbsp', 95, 4, 3.2, 8, 1], ['Chia seeds', 'Nuts', 'tbsp', 58, 2, 5, 3.7, 1],
+  ['Alsi / flax seeds', 'Nuts', 'tbsp', 53, 1.8, 2.9, 4.2, 1], ['Makhana', 'Nuts', 'g', 350, 9.7, 77, 0.1, 25],
+  ['Veg sandwich', 'Snacks', 'piece', 250, 7, 35, 9, 1], ['Samosa', 'Snacks', 'piece', 260, 4, 30, 14, 1], ['Namkeen / bhujia', 'Snacks', 'g', 540, 15, 45, 34, 30],
+  ['Biscuit (Marie)', 'Snacks', 'piece', 22, 0.4, 3.8, 0.5, 4], ['Pav bhaji', 'Snacks', 'plate', 450, 10, 60, 18, 1], ['Maggi (1 pack)', 'Snacks', 'plate', 350, 7, 47, 14, 1], ['Pizza', 'Snacks', 'slice', 270, 11, 33, 10, 2],
+  ['Chai (doodh, cheeni)', 'Drinks', 'cup', 80, 2, 11, 2.5, 1], ['Coffee (doodh, cheeni)', 'Drinks', 'cup', 90, 3, 11, 3, 1], ['Black coffee / green tea', 'Drinks', 'cup', 2, 0.3, 0, 0, 1],
+  ['Nariyal paani', 'Drinks', 'glass', 45, 0.5, 9, 0.5, 1], ['Fresh juice', 'Drinks', 'glass', 110, 1.7, 26, 0.5, 1], ['Cheeni / sugar', 'Drinks', 'tsp', 20, 0, 5, 0, 1],
+  ['Shahad / honey', 'Drinks', 'tsp', 21, 0, 5.7, 0, 1], ['Gud / jaggery', 'Drinks', 'g', 383, 0.4, 98, 0.1, 10],
+  ['Ghee', 'Ghee / oil', 'tsp', 45, 0, 0, 5, 1], ['Oil (any)', 'Ghee / oil', 'tsp', 45, 0, 0, 5, 1], ['Butter', 'Ghee / oil', 'tsp', 36, 0, 0, 4, 1],
+  ['Whey protein', 'Supplement', 'scoop', 120, 24, 3, 1.5, 1]
+].map(([n, g, u, kcal, p, c, f, q]) => ({ n, g, u, m: [kcal, p, c, f], q }));
+const FGROUPS = [...new Set(FOODS.map(x => x.g))], DUNITS = ['piece', 'g', 'ml', 'katori', 'plate', 'glass', 'cup', 'slice', 'tbsp', 'tsp', 'scoop'];
+const perOf = u => u === 'g' || u === 'ml' ? 100 : 1;
+const fkey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const foodBy = n => { const k = fkey(n); return k ? FOODS.find(x => fkey(x.n) === k) || FOODS.find(x => x.n.split(' / ').concat(x.n.replace(/\(.*?\)/g, '')).some(y => fkey(y) === k)) || null : null; };
+const r1 = v => Math.round((+v || 0) * 10) / 10;
+/* an item's macros from its per-unit base m = [kcal, p, c, f] */
+const itCalc = x => { const k = (+x.q || 0) / perOf(x.u), m = x.m || [0, 0, 0, 0]; return { kcal: Math.round(m[0] * k), p: r1(m[1] * k), c: r1(m[2] * k), f: r1(m[3] * k) }; };
+const itFood = (fd, q) => ({ n: fd.n, u: fd.u, q: q ?? fd.q, m: fd.m.slice() });
+const DMEALS = [['Breakfast', '08:00'], ['Mid-morning', '11:00'], ['Lunch', '13:30'], ['Evening snack', '17:00'], ['Pre-workout', '18:00'], ['Post-workout', '20:00'], ['Dinner', '21:00'], ['Bedtime', '22:30']];
+const DPC = new Map();   /* client id → { cur, form, log } */
+let DPD = null;   /* { cid, v, base, err, opt: { meal: open option } } */
+const dpKey = id => 'arcadm_dp_' + id;
+const dpBlank = () => ({ name: '', note: '', tg: { kcal: '', p: '', c: '', f: '' }, meals: [] });
+/* a sent plan → editable draft (per-unit base macros rebuilt from each item) */
+const dpClone = p => JSON.parse(JSON.stringify({ name: p.name || '', note: p.note || '', tg: { kcal: (p.tg || {}).kcal ?? '', p: (p.tg || {}).p ?? '', c: (p.tg || {}).c ?? '', f: (p.tg || {}).f ?? '' },
+  meals: (p.meals || []).map(m => ({ name: m.name || '', time: m.time || '', note: m.note || '', opts: (m.opts || []).map(o => ({ note: o.note || '', items: (o.items || []).map(x => {
+    if (x.m) return { n: x.n, q: x.q, u: x.u, m: x.m }; const k = (+x.q || 0) / perOf(x.u) || 1; return { n: x.n, q: +x.q || 0, u: x.u || 'piece', m: [+x.kcal / k || 0, +x.p / k || 0, +x.c / k || 0, +x.f / k || 0] }; }) })) })) }));
+const dpSum = items => items.reduce((t, x) => { const s = itCalc(x); return { kcal: t.kcal + s.kcal, p: t.p + s.p, c: t.c + s.c, f: t.f + s.f }; }, { kcal: 0, p: 0, c: 0, f: 0 });
+const dayTot = v => v.meals.reduce((t, m) => { const s = dpSum((m.opts[0] || { items: [] }).items); return { kcal: t.kcal + s.kcal, p: t.p + s.p, c: t.c + s.c, f: t.f + s.f }; }, { kcal: 0, p: 0, c: 0, f: 0 });
+async function loadDP(c, force) {
+  if (DPC.has(c.id) && !force) return DPC.get(c.id);
+  const from = ymdT(new Date(now() - 13 * DAY));
+  const [cu, fm, lg] = await Promise.all([getDoc(doc(db, 'pt', c.id, 'diet', 'current')), getDoc(doc(db, 'pt', c.id, 'diet', 'form')), getDocs(query(collection(db, 'pt', c.id, 'dlog'), where(documentId(), '>=', from))).catch(() => null)]);
+  const v = cu.exists() ? cu.data() : null, x = { cur: v ? { ...dpClone(v), start: v.start || '', ver: +v.ver || 1, sentAt: tsMs(v.sentAt) } : null,
+    form: fm.exists() ? { f: fm.data().f || null, at: tsMs(fm.data().at), updatedAt: tsMs(fm.data().updatedAt) } : null,
+    log: lg ? Object.fromEntries(lg.docs.map(d => [d.id, d.data()])) : {} };
+  DPC.set(c.id, x); return x;
+}
+function dpDraft(c) {
+  if (DPD && DPD.cid === c.id) return DPD;
+  let kept = null; try { kept = JSON.parse(localStorage.getItem(dpKey(c.id)) || 'null'); } catch (e) { }
+  const cur = (DPC.get(c.id) || {}).cur;
+  DPD = kept && kept.v ? { cid: c.id, v: kept.v, base: kept.base || 0, opt: {} } : cur ? { cid: c.id, v: dpClone(cur), base: cur.ver, opt: {} } : null;
+  return DPD;
+}
+const dpDirty = c => { const cur = (DPC.get(c.id) || {}).cur; return !!(DPD && DPD.cid === c.id && JSON.stringify(DPD.v) !== JSON.stringify(cur ? dpClone(cur) : null)); };
+function dpKeep(c) { try { if (DPD && dpDirty(c)) localStorage.setItem(dpKey(c.id), JSON.stringify({ v: DPD.v, base: DPD.base, at: now() })); else localStorage.removeItem(dpKey(c.id)); } catch (e) { } }
+/* targets from the assessment: Mifflin-St Jeor BMR × activity, then the first goal; protein by body weight, fat 25 % */
+function dpTargets(a) {
+  const w = +a.weightKg, h = +a.heightCm, age = +a.age; if (!(w && h && age)) return null;
+  const bmr = 10 * w + 6.25 * h - 5 * age + (a.gender === 'Male' ? 5 : a.gender === 'Female' ? -161 : -78);
+  const act = Math.min(1.75, (a.job === 'active' ? 1.35 : 1.2) + Math.min(0.35, (+a.daysPerWeek || 0) * 0.05)), tdee = bmr * act;
+  const g = (a.goals && a.goals[0]) || a.goal || 'general', mul = g === 'fatloss' ? 0.8 : g === 'muscle' ? 1.1 : g === 'stamina' || g === 'marathon' ? 1.05 : 1;
+  const kcal = Math.round(tdee * mul / 10) * 10, pk = g === 'fatloss' || g === 'muscle' ? 2 : 1.6, p = Math.round(pk * Math.min(w, (+a.targetKg || w) + 10));
+  const f = Math.round(kcal * 0.25 / 9), c = Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4));
+  return { kcal, p, c, f, why: `BMR ${Math.round(bmr)} × activity ${act.toFixed(2)} = ${Math.round(tdee)} kcal maintenance; goal "${PTL.goal[g] || g}" → ${mul === 1 ? 'same' : (mul < 1 ? '−' : '+') + Math.round(Math.abs(1 - mul) * 100) + '%'}. Protein ${pk} g/kg, fat 25%.` };
+}
+function dpCheck(v) {
+  const e = [], tg = v.tg, n = x => x === '' || x == null ? NaN : +x;
+  if (!(n(tg.kcal) >= 800 && n(tg.kcal) <= 6000)) e.push('Calories 800 se 6000 ke beech rakho.');
+  if (!(n(tg.p) >= 20 && n(tg.p) <= 400)) e.push('Protein 20 se 400 g ke beech rakho.');
+  if (!(n(tg.c) >= 0 && n(tg.c) <= 900)) e.push('Carbs 0 se 900 g ke beech rakho.');
+  if (!(n(tg.f) >= 10 && n(tg.f) <= 300)) e.push('Fat 10 se 300 g ke beech rakho.');
+  if (!v.meals.length) e.push('Kam se kam ek meal jodo.');
+  v.meals.forEach((m, i) => { const nm = m.name.trim() || `Meal ${i + 1}`; if (!m.name.trim()) e.push(`Meal ${i + 1}: naam likho.`);
+    if (m.time && !/^\d{2}:\d{2}$/.test(m.time)) e.push(`${nm}: time theek se chuno.`);
+    m.opts.forEach((o, k) => { if (!o.items.length) e.push(`${nm} · option ${k + 1}: khana jodo ya option hatao.`);
+      o.items.forEach(x => { if (!(+x.q > 0 && +x.q <= 5000)) e.push(`${nm} · ${x.n}: quantity 0 se zyada likho.`); }); }); });
+  return [...new Set(e)];
+}
+async function secDT(c, body) {
+  body.innerHTML = `<div class="center small-c"><div class="spin"></div></div>`;
+  try { await loadDP(c); } catch (x) { if (PAGE && PAGE.id === c.id && PAGE.sec === 'dt') body.innerHTML = `<p class="empty">${x && x.code === 'permission-denied' ? 'Diet padhne ki permission nahi mili. Naye Firestore rules publish karo.' : 'Diet load nahi hua. Internet check karke ↻ dabao.'}</p>`; return; }
+  if (!PAGE || PAGE.id !== c.id || PAGE.sec !== 'dt') return;
+  dpRender(c, body);
+}
+const DFL = { diet: { veg: 'Veg', egg: 'Eggetarian', nonveg: 'Non-veg', vegan: 'Vegan' }, trainTime: { morning: 'Subah', afternoon: 'Dopahar', evening: 'Shaam', night: 'Raat', varies: 'Fix nahi' },
+  avoid: { none: 'Kuch nahi', lactose: 'Doodh / lactose', gluten: 'Gluten (gehun)', nuts: 'Nuts / peanut', egg: 'Anda', onion_garlic: 'Pyaz-lehsun (Jain)', other: 'Kuch aur' },
+  cook: { home: 'Ghar ka khana (family)', self: 'Khud banata hai', pg: 'PG / hostel / tiffin', out: 'Zyada bahar ka' }, outside: { never: 'Kabhi nahi', w12: '1-2 baar / hafta', w35: '3-5 baar / hafta', daily: 'Roz' },
+  budget: { low: 'Kam', mid: 'Normal', high: 'Koi limit nahi' }, supps: { none: 'Kuch nahi', whey: 'Whey protein', creatine: 'Creatine', multi: 'Multivitamin', omega: 'Fish oil / omega-3', other: 'Kuch aur' } };
+const dfl = (k, v) => Array.isArray(v) ? v.map(x => DFL[k][x] || x).join(', ') : DFL[k][v] || v || '—';
+function dfHtml(X) {
+  if (!X.form || !X.form.f) return `<div class="card"><h3>Diet form</h3><p class="meta">Client ne abhi diet form nahi bhara. Assessment form ke baad PT tab me "Diet form bharo" dikhta hai.</p></div>`;
+  const f = X.form.f;
+  return `<div class="card"><details class="dp-form"><summary><h3>Diet form</h3><span class="meta">${dtt(X.form.updatedAt || X.form.at)} · ${esc(dfl('diet', f.diet))} · ${f.meals} meals · ${esc(dfl('budget', f.budget))} budget</span></summary>
+    ${f.avoid && !f.avoid.includes('none') ? `<div class="med"><b>Ye nahi khata</b><p>${esc(dfl('avoid', f.avoid))}${f.avoidNote ? ` — "${esc(f.avoidNote)}"` : ''}</p></div>` : ''}
+    <dl class="dl"><div><dt>Ek din ka khana</dt><dd class="pre">"${esc(f.dayFood)}"</dd></div>${f.likes ? `<div><dt>Pasand</dt><dd>"${esc(f.likes)}"</dd></div>` : ''}
+      <div><dt>Uthna / sona</dt><dd>${esc(f.wake)} / ${esc(f.sleep)}</dd></div><div><dt>Workout time</dt><dd>${esc(dfl('trainTime', f.trainTime))}</dd></div>
+      <div><dt>Khana kaun banata</dt><dd>${esc(dfl('cook', f.cook))}</dd></div><div><dt>Bahar ka khana</dt><dd>${esc(dfl('outside', f.outside))}</dd></div>
+      <div><dt>Paani / chai</dt><dd>${f.water} L / ${f.tea} cup</dd></div><div><dt>Supplements</dt><dd>${esc(dfl('supps', f.supps))}${f.suppNote ? ` — "${esc(f.suppNote)}"` : ''}</dd></div>
+      ${f.note ? `<div><dt>Note</dt><dd>"${esc(f.note)}"</dd></div>` : ''}</dl></details></div>`;
+}
+/* the last 7 days of meal ticks (only days since the diet started) */
+function dlHtml(X) {
+  const cur = X.cur; if (!cur) return '';
+  const days = [], d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6); let done = 0, tot = 0;
+  for (let i = 0; i < 7; i++, d.setDate(d.getDate() + 1)) { const id = ymdT(d), l = X.log[id], on = !cur.start || id >= cur.start, n = (l && +l.n) || cur.meals.length, k = l ? Math.min(n, (l.done || []).length) : 0;
+    if (on) { done += k; tot += n; } days.push(`<span class="dl-d ${!on ? 'off' : k >= n ? 'all' : k ? 'some' : 'none'}"><small>${TDOW[(d.getDay() + 6) % 7]}</small><b>${on ? `${k}/${n}` : '–'}</b></span>`); }
+  return `<div class="card"><h3>Pichle 7 din: meals ✓</h3><div class="dl-strip">${days.join('')}</div><p class="meta">${tot ? `<b>${Math.round(done / tot * 100)}%</b> meals tick kiye (${done}/${tot}). Client ✓ lagata hai jab meal kha leta hai.` : 'Abhi koi din nahi.'}</p></div>`;
+}
+const dpMac = s => `${Math.round(s.kcal)} kcal · P ${r1(s.p)} · C ${r1(s.c)} · F ${r1(s.f)}`;
+function dpRender(c, body) {
+  const X = DPC.get(c.id), cur = X.cur, D = dpDraft(c), P = ptDoc(c), hasForm = !!(P && P.a);
+  const aiBtns = `<div class="tp-ai">${hasForm ? '<button class="btn alt" type="button" data-dpa="prompt">AI ke liye diet prompt copy karo</button>' : ''}<button class="btn alt" type="button" data-dpa="paste">AI ka diet paste karo</button></div>`;
+  const tplBtns = `<div class="tp-ai"><button class="btn alt" type="button" data-dpa="tpl">Template se shuru karo</button>${D && D.v.meals.length ? '<button class="btn alt" type="button" data-dpa="tsave">Template save karo</button>' : ''}${cur ? '<button class="btn alt" type="button" data-dpa="hist">History (bheje hue)</button>' : ''}</div>`;
+  if (!D) { body.innerHTML = dfHtml(X) + `<div class="card tp-empty"><h3>Diet plan</h3><p class="meta">${c.isPTClient ? 'Abhi koi diet plan nahi bheja. Targets (calories, protein) do aur har meal ke 2-3 options banao. Client ko app me "Aaj ka diet" dikhega, wo meals ✓ karega.' : 'PT band hai. Plan bana sakte ho, client ko tab dikhega jab PT chalu hoga.'}</p>
+      <button class="btn wide" type="button" data-dpa="new">+ Naya diet plan banao</button>${tplBtns}${aiBtns}</div>`; return dpWire(c, body); }
+  const v = D.v, dirty = dpDirty(c), errs = D.err || [], tot = dayTot(v), tg = v.tg, sug = hasForm ? dpTargets(P.a) : null;
+  const diff = (a, b, u) => { if (b === '' || b == null || !+b) return ''; const d = Math.round(a - b); return `<i class="${Math.abs(d) <= +b * 0.05 ? 'ok' : d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${d}${u}</i>`; };
+  body.innerHTML = dfHtml(X) + dlHtml(X) + `<div class="card tp-head"><div class="tp-st">${cur ? `<span class="st st-on">Bheja · v${cur.ver}</span><span class="meta">${dtt(cur.sentAt)}</span>` : '<span class="st st-pend">Abhi bheja nahi</span>'}${dirty ? '<span class="tp-draft">Draft (badlav bheje nahi)</span>' : ''}</div>
+      <label class="l" for="dpN">Plan ka naam</label><input class="in" id="dpN" maxlength="60" placeholder="Jaise: Fat loss · Veg · 1800" value="${esc(v.name)}">
+      <label class="l" for="dpNote">Client ke liye note <span class="meta">(diet card ke upar dikhega)</span></label><textarea class="in" id="dpNote" rows="2" maxlength="500" placeholder="Jaise: tel kam, roz 3 litre paani, cheeni band">${esc(v.note)}</textarea></div>
+    <div class="card"><h3>Targets (roz)</h3><div class="dp-tg">${[['kcal', 'Calories', 'kcal'], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fat', 'g']].map(([k, t, u]) => `<label><span>${t}</span><input class="in" type="number" inputmode="numeric" min="0" data-tg="${k}" value="${esc(tg[k])}" placeholder="${u}"></label>`).join('')}</div>
+      ${sug ? `<button class="btn alt wide" type="button" data-dpa="calc">Form se calculate karo (${sug.kcal} kcal · ${sug.p} g protein)</button><p class="meta">${esc(sug.why)}</p>` : '<p class="meta">Assessment form aane ke baad yahan se targets calculate kar sakte ho.</p>'}
+      <div class="dp-tot"><b>Plan ka total</b> <span class="meta">(har meal ka option 1)</span><div class="dp-tg2"><span>${Math.round(tot.kcal)} kcal ${diff(tot.kcal, tg.kcal, '')}</span><span>P ${Math.round(tot.p)} g ${diff(tot.p, tg.p, '')}</span><span>C ${Math.round(tot.c)} g ${diff(tot.c, tg.c, '')}</span><span>F ${Math.round(tot.f)} g ${diff(tot.f, tg.f, '')}</span></div></div></div>
+    <div class="dp-meals">${v.meals.map((m, i) => { const k = Math.min(D.opt[i] || 0, m.opts.length - 1), o = m.opts[k], s = dpSum(o.items);
+      return `<div class="card dp-meal" data-mi="${i}"><div class="dp-mh"><input class="in dp-mn" maxlength="40" data-mf="name" data-mi="${i}" placeholder="Meal ka naam" value="${esc(m.name)}" aria-label="Meal ka naam"><input class="in dp-mt" type="time" data-mf="time" data-mi="${i}" value="${esc(m.time)}" aria-label="Time">
+          <span class="tp-mv"><button class="iconb" type="button" data-dpa="mup" data-mi="${i}" aria-label="Upar" ${i ? '' : 'disabled'}>↑</button><button class="iconb" type="button" data-dpa="mdn" data-mi="${i}" aria-label="Neeche" ${i < v.meals.length - 1 ? '' : 'disabled'}>↓</button><button class="iconb tp-x" type="button" data-dpa="mrm" data-mi="${i}" aria-label="Meal hatao">✕</button></span></div>
+        <div class="dp-ot" role="tablist">${m.opts.map((oo, kk) => `<button type="button" role="tab" data-dpa="opt" data-mi="${i}" data-k="${kk}" aria-selected="${kk === k}">Option ${kk + 1}<small>${Math.round(dpSum(oo.items).kcal)} kcal</small></button>`).join('')}${m.opts.length < 3 ? `<button type="button" class="dp-oadd" data-dpa="oadd" data-mi="${i}">+ Option</button>` : ''}</div>
+        <div class="dp-items">${o.items.map((x, j) => { const s2 = itCalc(x); return `<div class="dp-it"><span class="sp"><b>${esc(x.n)}</b><span class="meta">${dpMac(s2)}</span></span>
+            <label class="dp-q"><input class="in" type="number" inputmode="decimal" min="0" step="any" data-q="${j}" data-mi="${i}" value="${esc(x.q)}" aria-label="${esc(x.n)} quantity"><span>${esc(x.u)}</span></label><button class="iconb tp-x" type="button" data-dpa="irm" data-mi="${i}" data-j="${j}" aria-label="${esc(x.n)} hatao">✕</button></div>`; }).join('') || '<p class="meta">Is option me abhi kuch nahi.</p>'}</div>
+        <div class="two dp-add"><button class="btn alt" type="button" data-dpa="food" data-mi="${i}">+ Khana jodo</button><button class="btn alt" type="button" data-dpa="custom" data-mi="${i}">+ Apna khana</button></div>
+        <p class="dp-osum">Option ${k + 1}: <b>${dpMac(s)}</b></p>
+        <input class="in tp-note" maxlength="200" data-of="note" data-mi="${i}" placeholder="Option ${k + 1} ka note (zaroori nahi): jaise paneer ki jagah tofu chalega" value="${esc(o.note)}">
+        <input class="in tp-note" maxlength="200" data-mf="note" data-mi="${i}" placeholder="Meal ka note (zaroori nahi): jaise workout ke 1 ghante pehle" value="${esc(m.note)}">
+        <div class="tp-links">${m.opts.length > 1 ? `<button class="linkb red-t" type="button" data-dpa="orm" data-mi="${i}">Option ${k + 1} hatao</button>` : ''}${m.opts.length < 3 ? `<button class="linkb" type="button" data-dpa="ocopy" data-mi="${i}">Option ${k + 1} copy karke naya option</button>` : ''}</div></div>`; }).join('')}</div>
+    ${v.meals.length < 8 ? '<button class="btn alt wide" type="button" data-dpa="madd">+ Meal jodo</button>' : '<p class="meta">8 meals ho gaye (sabse zyada).</p>'}
+    ${tplBtns}${aiBtns}
+    ${errs.length ? `<div class="alert-s tp-err" role="alert"><b>Bhejne se pehle theek karo:</b><br>${errs.map(esc).join('<br>')}</div>` : ''}
+    <div class="tp-send"><button class="btn wide" type="button" data-dpa="send">${cur ? 'Badlav client ko bhejo' : 'Client ko bhejo'}</button>
+      <div class="tp-links">${dirty && cur ? '<button class="linkb" type="button" data-dpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb" type="button" data-dpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-dpa="end">Diet plan band karo</button>' : ''}</div></div>`;
+  dpWire(c, body);
+}
+function dpWire(c, body) {
+  const D = () => DPD && DPD.cid === c.id ? DPD : null;
+  const re = () => { const y = scrollY; dpRender(c, body); scrollTo(0, y); };
+  const edit = f => { f(); if (D()) D().err = null; dpKeep(c); re(); };
+  const mark = () => { const st = body.querySelector('.tp-st'); if (st && !st.querySelector('.tp-draft') && dpDirty(c)) st.insertAdjacentHTML('beforeend', '<span class="tp-draft">Draft (badlav bheje nahi)</span>'); };
+  body.oninput = e => { const t = e.target, d = D(); if (!d) return; const v = d.v, mi = +t.dataset.mi;
+    if (t.id === 'dpN') v.name = t.value; else if (t.id === 'dpNote') v.note = t.value;
+    else if (t.dataset.tg) v.tg[t.dataset.tg] = t.value === '' ? '' : Math.max(0, Math.round(+t.value));
+    else if (t.dataset.mf) v.meals[mi][t.dataset.mf] = t.value;
+    else if (t.dataset.of) v.meals[mi].opts[Math.min(d.opt[mi] || 0, v.meals[mi].opts.length - 1)].note = t.value;
+    else if (t.dataset.q != null) { const o = v.meals[mi].opts[Math.min(d.opt[mi] || 0, v.meals[mi].opts.length - 1)], x = o.items[+t.dataset.q]; if (!x) return; x.q = t.value === '' ? '' : Math.max(0, +t.value);
+      const row = t.closest('.dp-it'), s = itCalc(x); if (row) row.querySelector('.meta').textContent = dpMac(s); const os = t.closest('.dp-meal').querySelector('.dp-osum b'); if (os) os.textContent = dpMac(dpSum(o.items)); }
+    else return;
+    dpKeep(c); mark(); };
+  body.onchange = e => { if (e.target.dataset.q != null || e.target.dataset.tg) re(); };
+  body.onclick = async e => {
+    const b = e.target.closest('[data-dpa]'); if (!b) return; const a = b.dataset.dpa, mi = +b.dataset.mi, P = ptDoc(c);
+    if (a === 'new') { DPD = { cid: c.id, v: dpBlank(), base: 0, opt: {} }; const s = P && P.a && dpTargets(P.a); if (s) Object.assign(DPD.v.tg, { kcal: s.kcal, p: s.p, c: s.c, f: s.f });
+      const n = (((DPC.get(c.id) || {}).form || {}).f || {}).meals || 4, pick = { 2: [0, 6], 3: [0, 2, 6], 4: [0, 2, 3, 6], 5: [0, 1, 2, 3, 6], 6: [0, 1, 2, 3, 6, 7] }[n] || [0, 2, 3, 6];
+      DPD.v.meals = pick.map(k => ({ name: DMEALS[k][0], time: DMEALS[k][1], note: '', opts: [{ note: '', items: [] }] })); dpKeep(c); return re(); }
+    if (a === 'prompt') { if (P && P.a) return promptSheet(c, 'Diet plan ka AI prompt', dpPrompt(c, P, DPC.get(c.id)), 'aiDietAt'); return; }
+    if (a === 'paste') return dpPaste(c, body);
+    if (a === 'tpl') return dpTplSheet(c, body);
+    if (a === 'hist') return dpHistSheet(c, body);
+    if (!D()) return; const v = D().v, m = v.meals[mi], ok = () => Math.min(D().opt[mi] || 0, m.opts.length - 1);
+    if (a === 'calc') { const s = P && P.a && dpTargets(P.a); if (s) edit(() => Object.assign(v.tg, { kcal: s.kcal, p: s.p, c: s.c, f: s.f })); return toast('Targets form se bhar diye ✓'); }
+    if (a === 'tsave') return dpTplSave(c);
+    if (a === 'opt') { D().opt[mi] = +b.dataset.k; return re(); }
+    if (a === 'oadd') return edit(() => { m.opts.push({ note: '', items: [] }); D().opt[mi] = m.opts.length - 1; });
+    if (a === 'ocopy') return edit(() => { m.opts.push(JSON.parse(JSON.stringify(m.opts[ok()]))); D().opt[mi] = m.opts.length - 1; });
+    if (a === 'orm') { const k = ok(); return confirmAcc(`Option ${k + 1} hatana hai?`, `${m.name || 'Is meal'} ka option ${k + 1} hat jayega.`, 'Haan, hatao', () => edit(() => { m.opts.splice(k, 1); D().opt[mi] = Math.max(0, k - 1); })); }
+    if (a === 'mup' || a === 'mdn') return edit(() => { const j = a === 'mup' ? mi - 1 : mi + 1; if (j < 0 || j >= v.meals.length) return; [v.meals[mi], v.meals[j]] = [v.meals[j], v.meals[mi]]; D().opt = {}; });
+    if (a === 'mrm') return confirmAcc(`${m.name || 'Ye meal'} hatana hai?`, 'Is meal ke saare options hat jayenge.', 'Haan, hatao', () => edit(() => { v.meals.splice(mi, 1); D().opt = {}; }));
+    if (a === 'madd') return dpMealSheet(name => edit(() => { const p = DMEALS.find(x => x[0] === name); v.meals.push({ name, time: p ? p[1] : '', note: '', opts: [{ note: '', items: [] }] }); }));
+    if (a === 'irm') return edit(() => m.opts[ok()].items.splice(+b.dataset.j, 1));
+    if (a === 'food') return dpFoodPick(x => edit(() => m.opts[ok()].items.push(x)));
+    if (a === 'custom') return dpCustom(x => edit(() => m.opts[ok()].items.push(x)));
+    if (a === 'drop') return confirmAcc('Draft hatana hai?', 'Ye diet plan abhi client ko bheja nahi gaya. Hatane ke baad wapas nahi aayega.', 'Haan, hatao', () => { try { localStorage.removeItem(dpKey(c.id)); } catch (x) { } DPD = null; re(); });
+    if (a === 'undo') return confirmAcc('Badlav chhodne hain?', 'Jo diet plan client ke paas hai wahi wapas aa jayega.', 'Haan, chhodo', () => { try { localStorage.removeItem(dpKey(c.id)); } catch (x) { } DPD = null; re(); });
+    if (a === 'end') return confirmAcc(`${dispName(c)} ka diet plan band karna hai?`, 'Client ke app se "Aaj ka diet" hat jayega. History ke versions rahenge.', 'Haan, band karo', async () => {
+      try { await deleteDoc(doc(db, 'pt', c.id, 'diet', 'current')); await loadDP(c, true); try { localStorage.removeItem(dpKey(c.id)); } catch (x) { } DPD = null; toast('Diet plan band ho gaya'); re(); }
+      catch (x) { toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye rules publish hue?' : 'Nahi hua. Dobara try karo.', true); } });
+    if (a === 'send') {
+      v.name = v.name.trim().slice(0, 60); v.note = v.note.trim().slice(0, 500);
+      const err = dpCheck(v); if (err.length) { D().err = err; re(); const el = body.querySelector('.tp-err'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      const cur = (DPC.get(c.id) || {}).cur, ver = Math.max(cur ? cur.ver : 0, D().base || 0) + 1;
+      const meals = v.meals.map(m2 => ({ name: m2.name.trim().slice(0, 40), time: m2.time || '', note: String(m2.note || '').trim().slice(0, 200),
+        opts: m2.opts.map(o => ({ note: String(o.note || '').trim().slice(0, 200), items: o.items.slice(0, 15).map(x => ({ n: String(x.n).slice(0, 60), q: Math.round(+x.q * 100) / 100, u: x.u, ...itCalc(x) })) })) }));
+      const data = { name: v.name || 'Diet plan', note: v.note, start: cur && cur.start ? cur.start : ymdT(new Date()), tg: { kcal: +v.tg.kcal, p: +v.tg.p, c: +v.tg.c, f: +v.tg.f }, meals, ver, sentAt: serverTimestamp(), by: USER.email };
+      b.disabled = true; b.textContent = 'Bhej rahe hain…';
+      try { const bt = writeBatch(db); bt.set(doc(db, 'pt', c.id, 'diet', 'current'), data); bt.set(doc(db, 'pt', c.id, 'diet', 'v' + ver), data); await bt.commit();
+        try { localStorage.removeItem(dpKey(c.id)); } catch (x) { } DPD = null; await loadDP(c, true); toast(`Diet plan bhej diya ✓ (v${ver}). Client ko app kholte hi dikhega.`); re(); }
+      catch (x) { b.disabled = false; b.textContent = 'Client ko bhejo'; toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye Firestore rules publish karo.' : 'Diet plan nahi gaya. Internet check karke dobara try karo.', true); } }
+  };
+}
+function dpMealSheet(cb) {
+  const { m, close } = sheet(`<h2>Meal jodo</h2><div class="dp-mlist">${DMEALS.map(([n, t]) => `<button type="button" class="tp-pick" data-mn="${esc(n)}"><span class="sp"><b>${esc(n)}</b><span class="meta">${t}</span></span><span class="tp-plus">+</span></button>`).join('')}</div>
+    <label class="l" for="dpMN">Ya apna naam</label><div class="row"><input class="in" id="dpMN" maxlength="40" placeholder="Jaise: Shaam ki chai"><button class="btn" type="button" data-own>Jodo</button></div><p class="err" id="dpMNE" role="alert"></p>`);
+  m.addEventListener('click', e => { const p = e.target.closest('[data-mn]'); if (p) { close(); return cb(p.dataset.mn); }
+    if (e.target.closest('[data-own]')) { const n = $('dpMN').value.trim(); if (n.length < 2) { $('dpMNE').textContent = 'Naam kam se kam 2 akshar ka.'; return; } close(); cb(n.slice(0, 40)); } });
+}
+function dpFoodPick(cb) {
+  let fq = '', fg = 'Sab';
+  /* best matches first: name starts with the search, then a word starts with it, then anywhere */
+  const rank = x => { if (!fq) return 0; const n = x.n.toLowerCase(), q = fq.toLowerCase(); return n.startsWith(q) ? 0 : n.split(/[^a-z0-9]+/).some(w => w.startsWith(fkey(q))) ? 1 : 2; };
+  const list = () => FOODS.filter(x => (fg === 'Sab' || x.g === fg) && (!fq || fkey(x.n).includes(fkey(fq)))).sort((a, b) => rank(a) - rank(b)).map(x => { const s = itCalc({ ...x }); return `<button type="button" class="tp-pick" data-fn="${esc(x.n)}"><span class="sp"><b>${esc(x.n)}</b><span class="meta">${x.q} ${esc(x.u)} · ${dpMac(s)}</span></span><span class="tp-plus">+</span></button>`; }).join('') || '<p class="meta">Kuch nahi mila. "+ Apna khana" se jodo.</p>';
+  const { m, close } = sheet(`<h2>Khana jodo</h2><p class="meta">Values andaazan hain (ghar ke khane ke hisaab se). Jodne ke baad quantity badal sakte ho.</p><input class="in" id="dpQ" type="search" placeholder="Naam se dhoondo: roti, paneer, dal…" autocomplete="off">
+    <div class="chips tp-chips">${['Sab', ...FGROUPS].map(g => `<button type="button" data-fg="${esc(g)}" aria-pressed="${g === 'Sab'}">${esc(g)}</button>`).join('')}</div><div class="tp-plist" id="dpL">${list()}</div>`);
+  m.querySelector('.sheet').classList.add('tp-sheet');
+  m.addEventListener('input', e => { if (e.target.id === 'dpQ') { fq = e.target.value.trim(); $('dpL').innerHTML = list(); } });
+  m.addEventListener('click', e => { const g = e.target.closest('[data-fg]'); if (g) { fg = g.dataset.fg; m.querySelectorAll('[data-fg]').forEach(x => x.setAttribute('aria-pressed', x === g)); $('dpL').innerHTML = list(); return; }
+    const p = e.target.closest('[data-fn]'); if (!p) return; const fd = FOODS.find(x => x.n === p.dataset.fn); if (!fd) return; close(); cb(itFood(fd)); });
+}
+function dpCustom(cb) {
+  const { m, close } = sheet(`<h2>Apna khana jodo</h2><p class="meta">List me nahi hai to yahan likho. Calories aur macros is quantity ke liye likho.</p>
+    <label class="l" for="dcN">Naam</label><input class="in" id="dcN" maxlength="60" placeholder="Jaise: Sattu drink">
+    <div class="two"><div><label class="l" for="dcQ">Quantity</label><input class="in" id="dcQ" type="number" inputmode="decimal" min="0" step="any" value="1"></div><div><label class="l" for="dcU">Unit</label><select class="in" id="dcU">${DUNITS.map(u => `<option>${u}</option>`).join('')}</select></div></div>
+    <div class="dp-tg"><label><span>kcal</span><input class="in" id="dcK" type="number" inputmode="numeric" min="0"></label><label><span>Protein g</span><input class="in" id="dcP" type="number" inputmode="decimal" min="0" step="any"></label><label><span>Carbs g</span><input class="in" id="dcC" type="number" inputmode="decimal" min="0" step="any"></label><label><span>Fat g</span><input class="in" id="dcF" type="number" inputmode="decimal" min="0" step="any"></label></div>
+    <p class="err" id="dcE" role="alert"></p><div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Jodo</button></div>`);
+  m.addEventListener('click', e => { if (!e.target.closest('[data-ok]')) return; const n = $('dcN').value.trim(), q = +$('dcQ').value, u = $('dcU').value, k = +$('dcK').value, p = +$('dcP').value || 0, cc = +$('dcC').value || 0, f = +$('dcF').value || 0, er = t => { $('dcE').textContent = t; };
+    if (n.length < 2) return er('Naam likho.'); if (!(q > 0 && q <= 5000)) return er('Quantity 0 se zyada likho.'); if (!(k >= 0 && k <= 3000) || $('dcK').value === '') return er('Calories likho (0 se 3000).');
+    if ([p, cc, f].some(x => x < 0 || x > 500)) return er('Protein, carbs, fat 0 se 500 g ke beech.');
+    const per = q / perOf(u); close(); cb({ n: n.slice(0, 60), q, u, m: [k / per, p / per, cc / per, f / per] }); });
+}
+/* templates: dtpl/{id}, admin only */
+async function dpTplSave(c) {
+  const v = DPD.v, { m, close } = sheet(`<h2>Template save karo</h2><p class="meta">Ye diet plan template ban jayega. Doosre clients ke liye "Template se shuru karo" se use kar sakte ho.</p>
+    <label class="l" for="dtN">Template ka naam</label><input class="in" id="dtN" maxlength="60" value="${esc(v.name)}" placeholder="Jaise: Veg fat loss 1600"><p class="err" id="dtE" role="alert"></p>
+    <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Save karo</button></div>`);
+  m.addEventListener('click', async e => { const b = e.target.closest('[data-ok]'); if (!b) return; const n = $('dtN').value.trim(); if (n.length < 2) { $('dtE').textContent = 'Naam likho.'; return; }
+    b.disabled = true; try { await addDoc(collection(db, 'dtpl'), { name: n.slice(0, 60), v: JSON.parse(JSON.stringify(v)), at: serverTimestamp(), by: USER.email }); close(); toast('Template save ho gaya ✓'); }
+    catch (x) { b.disabled = false; $('dtE').textContent = x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye Firestore rules publish karo.' : 'Save nahi hua. Dobara try karo.'; } });
+}
+async function dpTplSheet(c, body) {
+  const { m, close } = sheet(`<h2>Template se shuru karo</h2><div id="dtL"><div class="center small-c"><div class="spin"></div></div></div>`);
+  let T = [];
+  const draw = () => { $('dtL').innerHTML = T.length ? T.map(t => { const s = dayTot(t.v); return `<div class="dp-tr"><span class="sp"><b>${esc(t.name)}</b><span class="meta">${Math.round(s.kcal)} kcal · P ${Math.round(s.p)} g · ${t.v.meals.length} meals${t.at ? ' · ' + dts(t.at) : ''}</span></span><button class="btn sm" type="button" data-use="${t.id}">Use karo</button><button class="iconb tp-x" type="button" data-del="${t.id}" aria-label="${esc(t.name)} delete">✕</button></div>`; }).join('') : '<p class="meta">Abhi koi template nahi. Diet plan banake "Template save karo" dabao.</p>'; };
+  try { const s = await getDocs(collection(db, 'dtpl')); T = s.docs.map(d => ({ id: d.id, ...d.data(), at: tsMs(d.data().at) })).filter(t => t.v && Array.isArray(t.v.meals)).sort((a, b) => (b.at || 0) - (a.at || 0)); draw(); }
+  catch (x) { $('dtL').innerHTML = `<p class="err">${x && x.code === 'permission-denied' ? 'Templates ke liye naye Firestore rules publish karo.' : 'Load nahi hua. Dobara try karo.'}</p>`; return; }
+  m.addEventListener('click', e => { const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]');
+    if (u) { const t = T.find(x => x.id === u.dataset.use); if (!t) return; const go = () => { close(); DPD = { cid: c.id, v: dpClone(t.v), base: ((DPC.get(c.id) || {}).cur || {}).ver || 0, opt: {} }; const P = ptDoc(c), s = P && P.a && dpTargets(P.a); dpKeep(c); dpRender(c, body); toast(`"${t.name}" se draft bana ✓. ${s ? 'Targets is client ke hisaab se check karo.' : ''}`); };
+      return DPD && DPD.cid === c.id && dpDirty(c) ? confirmAcc('Abhi wala draft badalna hai?', 'Editor ka draft hat ke template aa jayega.', 'Haan, badlo', go) : go(); }
+    if (d) { const t = T.find(x => x.id === d.dataset.del); if (!t) return; confirmAcc(`"${t.name}" delete karna hai?`, 'Template hamesha ke liye hat jayega. Jin clients ko plan bheja hai unpar asar nahi.', 'Haan, delete', async () => {
+      try { await deleteDoc(doc(db, 'dtpl', t.id)); T = T.filter(x => x !== t); draw(); toast('Template delete ho gaya'); } catch (x) { toast('Delete nahi hua.', true); } }); } });
+}
+async function dpHistSheet(c, body) {
+  const { m, close } = sheet(`<h2>Bheje hue diet plans</h2><div id="dhL"><div class="center small-c"><div class="spin"></div></div></div>`);
+  let H = [];
+  try { const s = await getDocs(collection(db, 'pt', c.id, 'diet')); H = s.docs.filter(d => /^v\d+$/.test(d.id)).map(d => ({ ...d.data(), sentAt: tsMs(d.data().sentAt) })).sort((a, b) => (b.ver || 0) - (a.ver || 0)); }
+  catch (x) { $('dhL').innerHTML = '<p class="err">Load nahi hua. Dobara try karo.</p>'; return; }
+  $('dhL').innerHTML = H.map((h, i) => `<details class="dp-h"${i ? '' : ' open'}><summary><b>v${h.ver} · ${esc(h.name || 'Diet plan')}</b><span class="meta">${dtt(h.sentAt)} · ${h.tg ? h.tg.kcal + ' kcal · P ' + h.tg.p + ' g' : ''} · ${(h.meals || []).length} meals</span></summary>
+    ${(h.meals || []).map(mm => `<p class="dp-hm"><b>${esc(mm.name)}</b>${mm.time ? ' · ' + esc(mm.time) : ''}<br>${(mm.opts || []).map((o, k) => `<span class="meta">Option ${k + 1}: ${(o.items || []).map(x => `${esc(x.n)} ${x.q} ${esc(x.u)}`).join(', ')}</span>`).join('<br>')}</p>`).join('')}
+    <button class="btn alt sm" type="button" data-hv="${h.ver}">Isse draft banao</button></details>`).join('') || '<p class="meta">Abhi koi version nahi.</p>';
+  m.addEventListener('click', e => { const b = e.target.closest('[data-hv]'); if (!b) return; const h = H.find(x => String(x.ver) === b.dataset.hv); if (!h) return;
+    const go = () => { close(); DPD = { cid: c.id, v: dpClone(h), base: ((DPC.get(c.id) || {}).cur || {}).ver || 0, opt: {} }; dpKeep(c); dpRender(c, body); toast(`v${h.ver} se draft bana ✓. Check karke bhejo.`); };
+    DPD && DPD.cid === c.id && dpDirty(c) ? confirmAcc('Abhi wala draft badalna hai?', 'Editor ka draft hat ke purana version aa jayega.', 'Haan, badlo', go) : go(); });
+}
+/* AI: prompt with the profile + diet form, and the AI's JSON back into the editor */
+function dpPrompt(c, P, X) {
+  const f = X && X.form && X.form.f, s = dpTargets(P.a), tg = DPD && DPD.cid === c.id && +DPD.v.tg.kcal ? DPD.v.tg : s;
+  const foods = FGROUPS.map(g => `${g}: ${FOODS.filter(x => x.g === g).map(x => `${x.n} [${x.u}]`).join(' | ')}`).join('\n');
+  return `${profileText(c, P.a, P)}
+${f ? `
+DIET FORM
+- Eats: ${dfl('diet', f.diet)} | Meals a day: ${f.meals} | Wakes ${f.wake}, sleeps ${f.sleep} | Works out: ${dfl('trainTime', f.trainTime)}
+- A normal day now: "${f.dayFood}"${f.likes ? `\n- Likes: "${f.likes}"` : ''}
+- Avoids / allergies: ${dfl('avoid', f.avoid)}${f.avoidNote ? ` — "${f.avoidNote}"` : ''}
+- Who cooks: ${dfl('cook', f.cook)} | Eats out: ${dfl('outside', f.outside)} | Budget: ${dfl('budget', f.budget)}
+- Water ${f.water} L/day, tea/coffee ${f.tea} cups/day | Supplements: ${dfl('supps', f.supps)}${f.suppNote ? ` — "${f.suppNote}"` : ''}${f.note ? `\n- Note: "${f.note}"` : ''}` : '\nDIET FORM\n- Not filled yet. Use the diet type from the profile.'}
+
+DAILY TARGETS: ${tg ? `${tg.kcal} kcal, protein ${tg.p} g, carbs ${tg.c} g, fat ${tg.f} g` : 'decide sensible targets and say why'}
+
+TASK
+Make a one-day Indian diet plan (the same every day) that hits the targets within about 5%. Simple home food the client can really make, within the budget, respecting the diet type, avoid list, allergies and medical conditions. Main meals get 2–3 options with similar calories and protein so the client can swap.
+
+REPLY FORMAT
+First 3–5 short lines in simple Hinglish for me. Then ONLY this JSON in one code block:
+{
+  "name": "short plan name",
+  "note": "1-2 lines for the client, simple Hinglish",
+  "targets": { "kcal": 1800, "protein": 130, "carbs": 180, "fat": 55 },
+  "meals": [
+    { "name": "Breakfast", "time": "08:00", "note": "optional", "options": [
+      { "note": "optional", "items": [ { "food": "Besan chilla", "qty": 2, "unit": "piece" }, { "food": "Dahi / curd", "qty": 150, "unit": "g" } ] },
+      { "items": [ { "food": "Poha", "qty": 1, "unit": "plate" }, { "food": "Sattu drink", "qty": 1, "unit": "glass", "kcal": 160, "protein": 9, "carbs": 26, "fat": 2 } ] } ] }
+  ]
+}
+RULES
+- Prefer foods from the list below, written exactly as there, with the unit in [brackets]. For g and ml give grams / ml.
+- A food that is not in the list must have kcal, protein, carbs and fat for that qty.
+- 1 to 8 meals, max 3 options per meal, max 15 foods per option. Times as HH:MM (24 h).
+
+FOOD LIST (unit in brackets)
+${foods}`;
+}
+function dpParse(txt) {
+  const t = String(txt).replace(/```(json)?/gi, '').trim(), j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+  const v = dpBlank(), miss = [], tg = j.targets || {};
+  v.name = String(j.name || '').slice(0, 60); v.note = String(j.note || '').slice(0, 500);
+  for (const [k, a] of [['kcal', 'kcal'], ['p', 'protein'], ['c', 'carbs'], ['f', 'fat']]) if (+tg[a] > 0) v.tg[k] = Math.round(+tg[a]);
+  v.meals = (Array.isArray(j.meals) ? j.meals : []).slice(0, 8).map((m, i) => ({ name: String(m.name || `Meal ${i + 1}`).slice(0, 40), time: /^\d{1,2}:\d{2}$/.test(m.time || '') ? String(m.time).padStart(5, '0') : '', note: String(m.note || '').slice(0, 200),
+    opts: (Array.isArray(m.options) ? m.options : []).slice(0, 3).map(o => ({ note: String(o.note || '').slice(0, 200), items: (Array.isArray(o.items) ? o.items : []).slice(0, 15).map(x => {
+      const fd = foodBy(x.food || x.name), q = +x.qty > 0 ? +x.qty : fd ? fd.q : 1, u = DUNITS.includes(x.unit) ? x.unit : fd ? fd.u : 'piece';
+      if (fd && (!x.unit || x.unit === fd.u)) return itFood(fd, q);
+      if (!(+x.kcal >= 0) || x.kcal == null) miss.push(String(x.food || x.name || '?'));
+      const per = q / perOf(u) || 1; return { n: String(x.food || x.name || 'Food').slice(0, 60), q, u, m: [(+x.kcal || 0) / per, (+x.protein || 0) / per, (+x.carbs || 0) / per, (+x.fat || 0) / per] }; }) })).filter(o => o.items.length) })).filter(m => m.opts.length);
+  return { v, miss };
+}
+function dpPaste(c, body) {
+  const { m, close } = sheet(`<h2>AI ka diet paste karo</h2><p class="meta">AI ne jo JSON diya (\`{ "name": … "meals": [ … ] }\`) wo poora yahan paste karo. Bhejne se pehle editor me dekh sakte ho.</p>
+    <textarea class="in pt-prompt" id="dpTx" placeholder='{ "name": "Veg fat loss", "meals": [ … ] }'></textarea><p class="err" id="dpTxE" role="alert"></p>
+    <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Editor me kholo</button></div>`);
+  m.addEventListener('click', e => { if (!e.target.closest('[data-ok]')) return; let r;
+    try { r = dpParse($('dpTx').value); } catch (x) { $('dpTxE').textContent = 'Ye JSON padh nahi paya. AI se kaho "sirf JSON do" aur poora paste karo.'; return; }
+    if (!r.v.meals.length) { $('dpTxE').textContent = 'Isme koi meal nahi mila.'; return; }
+    const go = () => { close(); DPD = { cid: c.id, v: r.v, base: ((DPC.get(c.id) || {}).cur || {}).ver || 0, opt: {} }; dpKeep(c); dpRender(c, body); toast(r.miss.length ? `Diet khul gaya. ${r.miss.length} khane ki calories nahi mili (0 kcal), check karo.` : 'Diet editor me khul gaya ✓. Check karke bhejo.'); };
+    if (DPD && DPD.cid === c.id && dpDirty(c)) return confirmAcc('Abhi wala draft badalna hai?', 'Editor ka abhi wala draft hat ke AI wala diet aa jayega.', 'Haan, badlo', go);
+    go(); });
 }
 /* Plan: approve / give / extend / unlimited / resume, and the risky actions at the bottom */
 let PAYASK = null;   /* { id, note, n }: right after a plan was given, the Plan section asks for the payment */

@@ -7,7 +7,7 @@ const FB = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(FB + 'firebase-app.js');
 const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } = await import(FB + 'firebase-auth.js');
-const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, getDocFromServer, writeBatch, setDoc, updateDoc, increment, onSnapshot, serverTimestamp } = await import(FB + 'firebase-firestore.js');
+const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, getDocFromServer, writeBatch, setDoc, updateDoc, increment, onSnapshot, serverTimestamp, query, where, documentId } = await import(FB + 'firebase-firestore.js');
 const ADMIN = 'adv12rocks@gmail.com';
 
 const app = initializeApp({
@@ -218,16 +218,27 @@ window.cloudPT = {
     const u = ptUser(), [d, cs, rp] = await Promise.all([getDoc(doc(db, 'pt', u.uid)), getDocs(collection(db, 'pt', u.uid, 'checkins')),
       getDocs(collection(db, 'pt', u.uid, 'reports')).catch(() => null)]);   // reports: written by the admin (null if the rules don't allow it yet)
     const pl = await getDoc(doc(db, 'pt', u.uid, 'plan', 'current')).catch(() => null);   // training plan from the coach (null: none, or rules not published yet)
+    /* diet (v96): the coach's plan, the client's diet form, and meal ticks of the last 21 days (null: rules not published yet) */
+    const from = (t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)(new Date(Date.now() - 21 * 864e5));
+    const [dc, df, dl] = await Promise.all([getDoc(doc(db, 'pt', u.uid, 'diet', 'current')).catch(() => null), getDoc(doc(db, 'pt', u.uid, 'diet', 'form')).catch(() => null),
+      getDocs(query(collection(db, 'pt', u.uid, 'dlog'), where(documentId(), '>=', from))).catch(() => null)]);
     const x = d.exists() ? d.data() : null;
     return { doc: x ? { a: x.a || null, submittedAt: msOf(x.submittedAt), updatedAt: msOf(x.updatedAt), requestAt: msOf(x.requestAt), requestNote: x.requestNote || '' } : null,
       checks: cs.docs.map(c => { const v = c.data(); return { ...v, id: c.id, at: msOf(v.at), updatedAt: msOf(v.updatedAt) }; }).sort((a, b) => a.id < b.id ? -1 : 1),
       reports: rp ? Object.fromEntries(rp.docs.map(r => { const v = r.data(); return [r.id, { text: String(v.text || '').slice(0, 2000), at: msOf(v.at) }]; })) : null,
-      plan: pl === null ? undefined : pl.exists() ? (v => ({ name: String(v.name || ''), start: String(v.start || ''), weeks: +v.weeks || 1, note: String(v.note || ''), ver: +v.ver || 1, sentAt: msOf(v.sentAt), days: Array.isArray(v.days) ? v.days : [] }))(pl.data()) : null };
+      plan: pl === null ? undefined : pl.exists() ? (v => ({ name: String(v.name || ''), start: String(v.start || ''), weeks: +v.weeks || 1, note: String(v.note || ''), ver: +v.ver || 1, sentAt: msOf(v.sentAt), days: Array.isArray(v.days) ? v.days : [] }))(pl.data()) : null,
+      diet: dc === null ? undefined : dc.exists() ? (v => ({ name: String(v.name || ''), note: String(v.note || ''), start: String(v.start || ''), ver: +v.ver || 1, sentAt: msOf(v.sentAt), tg: v.tg || {}, meals: Array.isArray(v.meals) ? v.meals : [] }))(dc.data()) : null,
+      dietForm: df === null ? undefined : df.exists() ? (v => ({ f: v.f || null, at: msOf(v.at), updatedAt: msOf(v.updatedAt) }))(df.data()) : null,
+      dlog: dl ? Object.fromEntries(dl.docs.map(x => { const v = x.data(); return [x.id, { ver: +v.ver || 0, pick: v.pick || {}, done: Array.isArray(v.done) ? v.done : [], n: +v.n || 0, at: msOf(v.updatedAt) }]; })) : null };
   },
   saveA(a, first) { const u = ptUser();
     return soon(setDoc(doc(db, 'pt', u.uid), first ? { a, submittedAt: serverTimestamp(), updatedAt: serverTimestamp() } : { a, updatedAt: serverTimestamp() }, { merge: true })); },
   request(note, source) { const u = ptUser();
     return soon(setDoc(doc(db, 'pt', u.uid), { requestAt: serverTimestamp(), requestNote: String(note || '').slice(0, 300), source: source === 'link' ? 'link' : 'app' }, { merge: true })); },
+  saveDF(f, first) { const u = ptUser();
+    return soon(setDoc(doc(db, 'pt', u.uid, 'diet', 'form'), { f, ...(first ? { at: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true })); },
+  /* one day's meal ticks: { ver, pick: { meal: option }, done: [meal…], n: meals that day } */
+  dayLog(id, data) { const u = ptUser(); return soon(setDoc(doc(db, 'pt', u.uid, 'dlog', id), { ver: data.ver, pick: data.pick, done: data.done, n: data.n, updatedAt: serverTimestamp() }), 5000); },
   checkin(id, data, first) { const u = ptUser();
     return soon(setDoc(doc(db, 'pt', u.uid, 'checkins', id), { ...data, ...(first ? { at: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true })); }
 };
@@ -281,12 +292,12 @@ window.cloudDelete = () => {
         else await reauthenticateWithPopup(u, google);
         const uid = u.uid, refs = [doc(db, 'users', uid)];
         for (const c of ['workouts', 'runs']) (await getDocs(collection(db, 'users', uid, c))).forEach(d => refs.push(d.ref));
-        (await getDocs(collection(db, 'pt', uid, 'checkins'))).forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', uid, 'reports'))).forEach(d => refs.push(d.ref)); } catch (x) { } try { (await getDocs(collection(db, 'pt', uid, 'plan'))).forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', uid));   /* PT form and check-ins go too */
+        (await getDocs(collection(db, 'pt', uid, 'checkins'))).forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', uid, 'reports'))).forEach(d => refs.push(d.ref)); } catch (x) { } for (const sc of ['plan', 'diet', 'dlog']) try { (await getDocs(collection(db, 'pt', uid, sc))).forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', uid));   /* PT form and check-ins go too */
         for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
         uidNow = null; clearTimeout(timer); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
         /* leave a note for the admin: details and plan stay in access/{uid}, shown under Deleted */
         try { await updateDoc(doc(db, 'access', uid), { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'self' }); } catch (x) { }
-        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); localStorage.removeItem('arclog_pending_profile'); localStorage.removeItem('arclog_pt_' + uid); } catch (x) { }
+        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); localStorage.removeItem('arclog_pending_profile'); localStorage.removeItem('arclog_pt_' + uid); localStorage.removeItem('arclog_dl_' + uid); } catch (x) { }
         await deleteUser(u); close(); App.toast('Account aur data delete ho gaya');
       } catch (x) { a.disabled = false; err.textContent = msg(x); }
     });

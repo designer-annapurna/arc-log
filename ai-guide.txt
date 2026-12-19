@@ -403,35 +403,34 @@ Thruster
 Turkish Get-up
 Wall Ball
 
-## Cardio (16)
+## Cardio (11)
 Assault Bike (minutes)
 Elliptical (minutes)
 High Knees (seconds)
-Incline Treadmill Walk (minutes)
 Jump Rope (minutes)
 Jumping Jacks
 Rowing Machine (minutes)
 Ski Erg (minutes)
-Slow Walk (minutes)
 Spin Bike (minutes)
-Sprint (meters)
 Stair Climber (minutes)
 Stationary Bike (minutes)
 Swimming (minutes)
-Treadmill Run (minutes)
-Treadmill Walk (minutes)
 
-## Running (13)
+## Running (17)
 Easy Run
 Fartlek
 Hill Repeats
+Incline Treadmill Walk
 Intervals
 Long Run
 Outdoor Walk
 Progression Run
 Recovery Run
 Run-Walk
+Slow Walk
+Sprint
 Strides
 Tempo Run
 Time Trial
 Treadmill Run
+Treadmill Walk

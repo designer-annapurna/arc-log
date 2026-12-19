@@ -1,5 +1,5 @@
 rules_version = '2';
-// Arc Log: Firestore rules (v95). Copy of what is published in Firebase console → Firestore → Rules.
+// Arc Log: Firestore rules (v96). Copy of what is published in Firebase console → Firestore → Rules.
 // Client access: access/{uid} decides who may use the app. Only the admin can change it.
 //   status 'active' + (unlimited OR expiresAt in the future)  → read and write own data
 //   status 'active' + expiresAt passed                        → read only (history dikhti hai, naya logging band)
@@ -90,12 +90,32 @@ service cloud.firestore {
     function ciOk(uid, wk) {
       let d = request.resource.data;
       return wk.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && d.keys().hasOnly(['week', 'at', 'updatedAt', 'weightKg', 'energy', 'pain', 'painNote', 'feedback', 'feedbackNote', 'nextDays', 'nextNote'])
+        && d.keys().hasOnly(['week', 'at', 'updatedAt', 'weightKg', 'energy', 'pain', 'painNote', 'feedback', 'feedbackNote', 'nextDays', 'nextNote', 'dietPct', 'dietDone', 'dietTot'])
+        && (!('dietPct' in d) || (d.dietPct is int && d.dietPct >= 0 && d.dietPct <= 100 && d.dietDone is int && d.dietTot is int))
         && d.updatedAt == request.time && (resource != null || d.at == request.time)
         && d.weightKg is number && d.weightKg >= 20 && d.weightKg <= 300
         && d.energy is int && d.energy >= 1 && d.energy <= 5 && d.pain is bool
         && d.nextDays is int && d.nextDays >= 0 && d.nextDays <= 7
         && str(d, 'painNote', 500) && str(d, 'feedbackNote', 500) && str(d, 'nextNote', 300) && str(d, 'feedback', 20)
+        && ptOn(uid);
+    }
+    // the client's diet form (diet/form)
+    function dfOk(uid) {
+      let d = request.resource.data;
+      let f = d.f;
+      return d.keys().hasOnly(['f', 'at', 'updatedAt']) && d.updatedAt == request.time && (resource != null || d.at == request.time)
+        && f is map && f.keys().hasOnly(['diet', 'meals', 'dayFood', 'likes', 'avoid', 'avoidNote', 'wake', 'sleep', 'trainTime', 'cook', 'outside', 'budget', 'water', 'tea', 'supps', 'suppNote', 'note'])
+        && f.meals is int && f.meals >= 2 && f.meals <= 6 && str(f, 'dayFood', 800) && str(f, 'likes', 300) && str(f, 'avoidNote', 300) && str(f, 'suppNote', 300) && str(f, 'note', 400)
+        && str(f, 'diet', 10) && str(f, 'wake', 5) && str(f, 'sleep', 5) && str(f, 'trainTime', 12) && str(f, 'cook', 8) && str(f, 'outside', 8) && str(f, 'budget', 8)
+        && f.avoid is list && f.avoid.size() <= 8 && f.supps is list && f.supps.size() <= 7
+        && f.water is number && f.water >= 0.5 && f.water <= 8 && f.tea is int && f.tea >= 0 && f.tea <= 15
+        && ptOn(uid);
+    }
+    // one day's meal ticks (dlog/{YYYY-MM-DD})
+    function dlOk(uid, day) {
+      let d = request.resource.data;
+      return day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.keys().hasOnly(['ver', 'pick', 'done', 'n', 'updatedAt']) && d.updatedAt == request.time
+        && d.ver is int && d.n is int && d.n >= 0 && d.n <= 8 && d.done is list && d.done.size() <= 8 && d.pick is map && d.pick.size() <= 8
         && ptOn(uid);
     }
     match /pt/{uid} {
@@ -115,6 +135,18 @@ service cloud.firestore {
         allow create, update: if isAdmin();
         allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);   // account delete
       }
+      // diet: 'current' + 'v<ver>' from the coach (admin writes), 'form' = the client's diet form
+      match /diet/{did} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow create, update: if isAdmin() || (signedIn() && request.auth.uid == uid && did == 'form' && dfOk(uid));
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);   // account delete
+      }
+      // meals the client ticked, one doc per day
+      match /dlog/{day} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow create, update: if signedIn() && request.auth.uid == uid && dlOk(uid, day);
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      }
       // reports the admin writes for the client after the form and each check-in; the client only reads them
       match /reports/{rid} {
         allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
@@ -124,6 +156,8 @@ service cloud.firestore {
     }
     // the admin's own name / notes for a client: only the admin can see or change them
     match /admin_notes/{uid} { allow read, write: if isAdmin(); }
+    // diet plan templates (admin only)
+    match /dtpl/{id} { allow read, write: if isAdmin(); }
 
     // app settings set on the admin page (client WhatsApp number)
     match /config/{id} {

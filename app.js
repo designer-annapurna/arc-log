@@ -336,6 +336,16 @@ LIB.push(...EXTRA);
   const sw = by('Shoulder Parallel Bar Dip (Weighted)'); if (sw) sw.k = 'wr';
   const ST = {"Cable Pullover (V-bar)": ["Cable ko sabse upar set karo aur V-bar lagao.", "Do kadam peeche lo, kamar se thoda aage jhuko, haath lagbhag seedhe.", "Haath seedhe rakhte hue V-bar ko jaangh tak arc me neeche khincho.", "Neeche lats ko squeeze karo.", "Dheere wapas upar le jao."], "Seated Cable Row (Zig-zag)": ["Seat par baitho, pair platform par jamao, ghutne halke mude.", "Zig-zag bar ko kandhe jitni chaudi grip se pakdo.", "Seena upar, kandhe neeche aur peeche, pet tight.", "Handle ko pet ki taraf khincho, kohniyan body ke paas.", "Shoulder blades daba kar 1 second ruko, phir dheere haath seedhe karo."], "Seated Cable Row (Mid Grip)": ["Seat par baitho, pair platform par jamao, ghutne halke mude.", "Seedhi bar ko kandhe jitna chauda pakdo.", "Seena upar, kandhe neeche aur peeche, pet tight.", "Handle ko pet ki taraf khincho, kohniyan body ke paas.", "Shoulder blades daba kar 1 second ruko, phir dheere haath seedhe karo."], "Seated Cable Row (Close Grip)": ["Seat par baitho, pair platform par jamao, ghutne halke mude.", "V handle ko dono haath se pakdo, hatheliyan aamne-saamne.", "Seena upar, kandhe neeche aur peeche, pet tight.", "Handle ko pet ki taraf khincho, kohniyan body se chipki hui.", "Shoulder blades daba kar 1 second ruko, phir dheere haath seedhe karo."], "Seated Cable Row (Wide Grip)": ["Seat par baitho, pair platform par jamao, ghutne halke mude.", "Lambi bar ko kandhe se kaafi chauda pakdo.", "Seena upar, kandhe neeche aur peeche, pet tight.", "Handle ko chest ke neeche wale hisse ki taraf khincho, kohniyan bahar ki taraf khuli.", "Shoulder blades daba kar 1 second ruko, phir dheere haath seedhe karo."]};
   for (const k in ST) { const e = by(k); if (e) e.steps = ST[k]; }
+  /* v96: runs and walks moved from Cardio to Running (logged as km + time). "Treadmill Run (minutes)" was the same as
+     Running → Treadmill Run, so it is hidden and its old sets are moved there (runMig below). Photo and steps keep the old name. */
+  for (const [n, was] of [['Incline Treadmill Walk (minutes)', 'min'], ['Treadmill Walk (minutes)', 'min'], ['Slow Walk (minutes)', 'min'], ['Sprint (meters)', 'm'], ['Treadmill Run (minutes)', 'min']]) {
+    const e = by(n); if (!e) continue; e.imgName = n; e.name = n.replace(/ \((minutes|meters)\)$/, ''); e.muscle = 'Running'; e.was = was; }
+  { const d = LIB.find(e => e.imgName === 'Treadmill Run (minutes)'), t = LIB.find(e => e.name === 'Treadmill Run' && !e.was); if (d && t) { d.hidden = true; d.to = t.id; } }
+  /* in the list: Sprint next to Strides, the walks after Outdoor Walk */
+  { const mv = LIB.filter(e => e.was), at = n => LIB.findIndex(e => e.name === n && !e.was);
+    for (const e of mv) LIB.splice(LIB.indexOf(e), 1);
+    const sp = mv.find(e => e.name === 'Sprint'); if (sp) LIB.splice(at('Strides') + 1, 0, sp);
+    LIB.splice(at('Outdoor Walk') + 1, 0, ...['Treadmill Walk', 'Incline Treadmill Walk', 'Slow Walk', 'Treadmill Run'].map(n => mv.find(e => e.name === n && e !== sp)).filter(Boolean)); }
   /* Arms split into Biceps / Triceps / Forearms */
   for (const e of LIB) if (e.muscle === 'Arms') { const n = e.name.toLowerCase();
     e.muscle = /wrist|pinch|dead hang/.test(n) ? 'Forearms' : /curl/.test(n) ? 'Biceps' : 'Triceps'; } }
@@ -459,7 +469,24 @@ const TRASH_DAYS = 30;
 function trashPut(kind, item) { if (!item) return; S.trash = [{ id: uid(), kind, at: Date.now(), item: JSON.parse(JSON.stringify(item)) }, ...(S.trash || [])].slice(0, 60); }
 const trashLive = list => (Array.isArray(list) ? list : []).filter(t => t && t.item && (t.kind === 'routine' || t.kind === 'workout') && isFinite(t.at) && t.at > Date.now() - TRASH_DAYS * 864e5);
 const trashToast = () => toast(`Delete ho gaya. More → Delete kiye hue me ${TRASH_DAYS} din tak rahega.`, 'ok');
+/* v96, once per account: sets of the exercises moved to Running become km + time (minutes → seconds, meters → km),
+   and the hidden duplicate points to the exercise that stays */
+function runMig(d) {
+  if (!d || d.mig96) return d;
+  const M = new Map(LIB.filter(e => e.was).map(e => [e.id, e]));
+  const fixItem = it => { const e = it && M.get(it.ex); if (!e) return; if (e.to) it.ex = e.to;
+    if (Array.isArray(it.sets)) it.sets = it.sets.map(x => { if (!x || typeof x !== 'object') return x; const o = { ...x }; delete o.w;
+      if (e.was === 'min') { o.r = o.r != null && isFinite(o.r) ? Math.round(o.r * 60) : o.r; o.km = o.km ?? null; }
+      else { o.km = o.r != null && isFinite(o.r) ? Math.round(o.r / 10) / 100 : null; o.r = null; }
+      return o; }); };
+  const fixList = w => w && Array.isArray(w.items) && w.items.forEach(fixItem);
+  (d.workouts || []).forEach(fixList); fixList(d.active);
+  (d.routines || []).forEach(r => r && Array.isArray(r.items) && r.items.forEach(it => { const e = M.get(it.ex); if (e && e.to) it.ex = e.to; }));
+  (d.trash || []).forEach(t => t && t.item && (t.kind === 'workout' ? fixList(t.item) : Array.isArray(t.item.items) && t.item.items.forEach(it => { const e = M.get(it.ex); if (e && e.to) it.ex = e.to; })));
+  d.mig96 = 1; return d;
+}
 function normalize(d) {
+  d = runMig(d);
   const f = fresh();
   return { ...f, ...d, settings: { ...f.settings, ...((d && d.settings) || {}) }, workouts: (d && d.workouts) || [], runs: (d && d.runs) || [], custom: (d && d.custom) || [], routines: (d && d.routines) || f.routines, active: (d && d.active) || null, trash: trashLive(d && d.trash), profile: cleanProfile(d && d.profile) };
 }
@@ -887,7 +914,7 @@ addEventListener('popstate', e => {
     askLeaveH(() => history.back(), true); return; }
   if (tab === 'history' && String(sub).startsWith('e:') && (e.state || ROOT).s !== sub) hDraft = null;
   /* PT form / check-in: back only keeps a draft on the phone, it never sends */
-  if (tab === 'pt' && (sub === 'form' || sub === 'ci') && (e.state || ROOT).s !== sub && ptDirty()) { if (ptDraftKeep()) toast(L('Draft save hua. Form abhi bheja nahi gaya.', 'Draft saved. The form has not been sent.')); PTD = null; }
+  if (tab === 'pt' && PTSUB(sub) && (e.state || ROOT).s !== sub && ptDirty()) { if (ptDraftKeep()) toast(L('Draft save hua. Form abhi bheja nahi gaya.', 'Draft saved. The form has not been sent.')); PTD = null; }
   if (tab === 'workout' && sub === 'routine' && (e.state || ROOT).s !== 'routine' && editDirty() && !dropEmptyOk()) {
     /* step forward again to the editor's own entry (made by a tap, so the phone's back button respects it) and ask there */
     ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
@@ -1015,7 +1042,7 @@ $('profBtn').addEventListener('click', () => { if (tab === 'workout' && sub === 
 /* each tab keeps the page you were on: coming back by the bottom bar opens it again (tap the tab once more for its main page).
    Editors are not kept: leaving them already asks to save or drop. */
 const TABSUB = {};
-const keepableSub = (t, s) => !!s && !(t === 'workout' && s === 'routine') && !(t === 'history' && String(s).startsWith('e:')) && !(t === 'pt' && (s === 'form' || s === 'ci'));
+const keepableSub = (t, s) => !!s && !(t === 'workout' && s === 'routine') && !(t === 'history' && String(s).startsWith('e:')) && !(t === 'pt' && PTSUB(s));
 function tabSubOk(t, s) {
   if (!S || !keepableSub(t, s)) return false;
   if (t === 'workout') return s === 'rview' && !S.active && S.routines.some(r => r.id === viewing);
@@ -1097,7 +1124,7 @@ function render() {
   if (RO() && tab === 'more' && sub && sub !== 'profile') sub = null;
   ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, pt: vPT, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
   profBtn();
-  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), planBarHtml() + ptBar()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) setTimeout(planNewCheck, 400); }
+  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), planBarHtml() + dietBarHtml() + ptBar()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) setTimeout(planNewCheck, 400); }
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
   cwSync();
 }
@@ -1121,11 +1148,13 @@ function ptLoad(force) {
   if (!USER || !window.cloudPT || ptBusy || (ACC && ACC.admin)) return;
   if (PT && PT.uid === USER.uid && !force && Date.now() - PT.at < 60000) return;
   if (!PT || PT.uid !== USER.uid) { try { const c = JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null'); PT = c && c.uid === USER.uid ? { ...c, at: 0 } : null; } catch (e) { PT = null; } }
-  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan]);
-  window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {}, plan: r.plan === undefined ? (PT && PT.plan) || null : r.plan };
+  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm]);
+  window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {}, plan: r.plan === undefined ? (PT && PT.plan) || null : r.plan,
+      diet: r.diet === undefined ? (PT && PT.diet) || null : r.diet, dietForm: r.dietForm === undefined ? (PT && PT.dietForm) || null : r.dietForm };
+    if (dlMerge(r.dlog)) PT.dlch = Date.now();
     try { localStorage.setItem(ptKey(u0), JSON.stringify(PT)); } catch (e) { } })
     .catch(() => { if (!USER || USER.uid !== u0) return; PT = PT && PT.uid === u0 ? { ...PT, at: Date.now(), err: !PT.doc && !PT.checks.length } : { uid: u0, at: Date.now(), doc: null, checks: [], err: true }; })
-    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan]) === before && !(PT && PT.err)) return;
+    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm]) === before && !(PT && PT.dlch > Date.now() - 5000) && !(PT && PT.err)) return;
       if (S && !LOCKED() && !document.querySelector('.modal') && ((tab === 'pt' && !ptDirty()) || (tab === 'workout' && !sub && !S.active))) render(); });
 }
 const ptKeep = () => { if (PT && USER) try { localStorage.setItem(ptKey(USER.uid), JSON.stringify(PT)); } catch (e) { } };
@@ -1146,6 +1175,14 @@ const PTO = { /* answers are always English (questions follow the app language) 
   job: [['desk', 'Desk job (mostly sitting)'], ['active', 'Active job (on your feet)']],
   mins: [20, 30, 45, 60, 75, 90, 120],
   energy: [[1, 'Very low'], [2, 'Low'], [3, 'OK'], [4, 'Good'], [5, 'Full charge']],
+  /* diet form (v96) */
+  dDiet: [['veg', 'Veg'], ['egg', 'Eggetarian'], ['nonveg', 'Non-veg'], ['vegan', 'Vegan']],
+  dTrain: [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['night', 'Night'], ['varies', 'Not fixed']],
+  avoid: [['none', 'None'], ['lactose', 'Milk / lactose'], ['gluten', 'Gluten (wheat)'], ['nuts', 'Nuts / peanuts'], ['egg', 'Egg'], ['onion_garlic', 'Onion-garlic (Jain)'], ['other', 'Other']],
+  cook: [['home', 'Home food', 'Family cooks'], ['self', 'I cook myself'], ['pg', 'PG / hostel / tiffin'], ['out', 'Mostly outside food']],
+  outside: [['never', 'Never'], ['w12', '1-2 times a week'], ['w35', '3-5 times a week'], ['daily', 'Daily']],
+  budget: [['low', 'Tight'], ['mid', 'Normal'], ['high', 'No limit']],
+  supps: [['none', 'None'], ['whey', 'Whey protein'], ['creatine', 'Creatine'], ['multi', 'Multivitamin'], ['omega', 'Fish oil / omega-3'], ['other', 'Other']],
   fb: [['easy', 'Too easy', 'Could do a lot more'], ['right', 'Just right', 'Hard but doable'], ['hard', 'Too hard', 'Could not finish'], ['confusing', 'Confusing exercise', 'Did not understand an exercise']]
 };
 const ptLab = (k, v) => { const o = (PTO[k] || []).find(x => x[0] === v); return o ? o[1] : ''; };
@@ -1155,7 +1192,8 @@ const ptNum = v => { const s = String(v ?? '').trim().replace(',', '.'); return 
 const kg1 = v => Math.round(v * 10) / 10;
 
 /* ---------- draft + leave warning ---------- */
-function ptDirty() { return !!(PTD && tab === 'pt' && (sub === 'form' || sub === 'ci') && PTD.kind === sub && JSON.stringify(PTD.v) !== PTD.snap); }
+const PTSUB = s => s === 'form' || s === 'ci' || s === 'diet';
+function ptDirty() { return !!(PTD && tab === 'pt' && PTSUB(sub) && PTD.kind === sub && JSON.stringify(PTD.v) !== PTD.snap); }
 function ptDraft(kind) {
   if (PTD && PTD.kind === kind && PTD.week === (kind === 'ci' ? ymd(sundayOf()) : null)) return PTD;
   let v;
@@ -1163,6 +1201,9 @@ function ptDraft(kind) {
     v = { name: a.name || p.name || '', age: a.age || p.age || '', gender: a.gender || p.gender || '', hUnit: a.hUnit || 'cm', heightCm: a.heightCm || '', ft: a.heightCm ? ftIn(a.heightCm)[0] : '', inch: a.heightCm ? ftIn(a.heightCm)[1] : '',
       weightKg: a.weightKg || '', targetKg: a.targetKg || '', train: a.train || '', goals: a.goals || (a.goal ? [a.goal] : []), level: a.train === 'run' && !a.runLevel ? '' : a.level || '', runLevel: a.runLevel || (a.train === 'run' ? a.level || '' : ''), daysPerWeek: a.daysPerWeek || 0, sessionMin: a.sessionMin || 0, setup: a.setup || '',
       injuries: a.injuries || [], injuryNote: a.injuryNote || '', conditions: a.conditions || [], conditionNote: a.conditionNote || '', diet: a.diet || '', sleepHrs: a.sleepHrs || '', job: a.job || '', smoke: a.smoke || '', alcohol: a.alcohol || '', tobacco: a.tobacco || '', habitNote: a.habitNote || '' }; }
+  else if (kind === 'diet') { const f = (PT && PT.dietForm && PT.dietForm.f) || {}, a = (PT && PT.doc && PT.doc.a) || {};
+    v = { diet: f.diet || a.diet || '', meals: f.meals || 0, dayFood: f.dayFood || '', likes: f.likes || '', avoid: f.avoid || [], avoidNote: f.avoidNote || '', wake: f.wake || '', sleep: f.sleep || '', trainTime: f.trainTime || '',
+      cook: f.cook || '', outside: f.outside || '', budget: f.budget || '', water: f.water ?? '', tea: f.tea ?? '', supps: f.supps || [], suppNote: f.suppNote || '', note: f.note || '' }; }
   else { const c = ptThisCi(), lastW = PT && PT.checks.length ? PT.checks[PT.checks.length - 1].weightKg : PT && PT.doc && PT.doc.a ? PT.doc.a.weightKg : '';
     v = c ? { weightKg: c.weightKg, energy: c.energy, pain: c.pain, painNote: c.painNote || '', feedback: c.feedback, feedbackNote: c.feedbackNote || '', nextDays: c.nextDays, nextNote: c.nextNote || '' }
       : { weightKg: lastW || '', energy: 0, pain: null, painNote: '', feedback: '', feedbackNote: '', nextDays: PT && PT.doc && PT.doc.a ? PT.doc.a.daysPerWeek : null, nextNote: '' }; }
@@ -1177,6 +1218,9 @@ function ptDraftGet(kind) { try { const k = ptDraftKey(kind), d = k && JSON.pars
 function ptDraftKeep() { if (!PTD) return false; try { const k = ptDraftKey(PTD.kind); if (!k) return false;
   if (JSON.stringify(PTD.v) === PTD.snap) { localStorage.removeItem(k); return false; } localStorage.setItem(k, JSON.stringify({ v: PTD.v, at: Date.now() })); return true; } catch (e) { return false; } }
 function ptDraftDrop(kind) { try { const k = ptDraftKey(kind); if (k) localStorage.removeItem(k); } catch (e) { } }
+/* a draft kept on the phone but not sent: a yellow sign on the cards that open that form */
+const ptDraftSign = kind => { const d = ptDraftGet(kind); if (!d) return '';
+  return `<p class="pt-dsign" data-noi18n><span class="pt-dpill">📝 ${L('Draft', 'Draft')}</span>${L('Bhara hua phone pe save hai, abhi bheja nahi gaya.', 'Saved on this phone, not sent yet.')}${d.at ? ` <span class="mute">${accDate(d.at)}</span>` : ''}</p>`; };
 /* the submit button says how much is left; it stays tappable (a tap shows what is missing) */
 function ptCta() { const b = view.querySelector('[data-a=ptSave]'); if (!b || !PTD || b.disabled) return; const n = Object.keys(ptCheck()).length;
   b.classList.toggle('pt-cta-wait', n > 0); const base = b.dataset.base || (b.dataset.base = b.textContent);
@@ -1201,11 +1245,11 @@ function ptLinkCheck() {
 /* ---------- Workout page strips ---------- */
 function ptBar() {
   if (!isPT() || RO() || !PT) return '';
-  if (!ptSubmitted() && !PT.err) return `<div class="pt-bar"><span class="sp"><b>PT ke liye assessment form bharo</b><span>5 minute lagenge. Isi se Abhinav aapka plan banayenge.</span></span><button class="btn sm" data-a="ptForm" type="button">Form bharo</button></div>`;
+  if (!ptSubmitted() && !PT.err) return `<div class="pt-bar"><span class="sp"><b>${ptDraftGet('form') ? L('📝 Form ka draft save hai, bheja nahi', '📝 Form draft saved, not sent') : 'PT ke liye assessment form bharo'}</b><span>${ptDraftGet('form') ? L('Bacha hua bhar ke bhejo, tabhi Abhinav plan banayenge.', 'Fill the rest and send it so Abhinav can make your plan.') : '5 minute lagenge. Isi se Abhinav aapka plan banayenge.'}</span></span><button class="btn sm" data-a="ptForm" type="button">Form bharo</button></div>`;
   if (!ciDue()) return '';
   let later = ''; try { later = localStorage.getItem('arclog_ci_later_' + USER.uid) || ''; } catch (e) { }
   if (later === ymd(new Date())) return '';
-  return `<div class="pt-bar"><span class="sp"><b>Sunday check-in baaki hai</b><span>Weight, energy aur feedback. 2 minute, isse agle hafte ka plan banega.</span></span>
+  return `<div class="pt-bar"><span class="sp"><b>${ptDraftGet('ci') ? L('📝 Check-in ka draft save hai, bheja nahi', '📝 Check-in draft saved, not sent') : 'Sunday check-in baaki hai'}</b><span>Weight, energy aur feedback. 2 minute, isse agle hafte ka plan banega.</span></span>
     <span class="pt-bar-acts"><button class="btn sm" data-a="ptCi" type="button">Bharo</button><button class="linkb" data-a="ptLater" type="button">Baad me</button></span></div>`;
 }
 $('view').addEventListener('click', e => { const b = e.target.closest('[data-a=ptForm],[data-a=ptCi],[data-a=ptLater]'); if (!b || tab !== 'workout') return; e.stopPropagation();
@@ -1297,15 +1341,145 @@ function planCardHtml() {
     <div class="pl-strip" role="group" aria-label="${L('Hafte ke din', 'Days of the week')}">${strip}</div>
     <p class="pl-day-h"><b>${DOW()[di]}${isToday ? ' · ' + L('Aaj', 'Today') : ''}</b>${day.rest ? '' : ` · ${esc(day.name || '')}`}</p>${list}</div>`;
 }
+/* ---------- diet (PT Phase 1: A form, C client diet) ----------
+   pt/{uid}/diet/form = { f, at, updatedAt } (the client's diet form), pt/{uid}/diet/current = the coach's plan:
+   { name, note, start 'YYYY-MM-DD' (first send), ver, sentAt, tg: { kcal, p, c, f }, meals: [{ name, time, note, opts: [{ note, items: [{ n, q, u, kcal, p, c, f }] }] }] }.
+   Meal ticks per day: pt/{uid}/dlog/{YYYY-MM-DD} = { ver, pick: { meal: option }, done: [meal…], n } and a copy on the phone (arclog_dl_<uid>). */
+const dfDone = () => !!(PT && PT.dietForm && PT.dietForm.f);
+const dlKey = () => 'arclog_dl_' + (USER && USER.uid);
+let DL = null, DLU = '';
+function dlAll() { if (!USER) return {}; if (DL && DLU === USER.uid) return DL; DLU = USER.uid; try { DL = JSON.parse(localStorage.getItem(dlKey()) || '{}') || {}; } catch (e) { DL = {}; } return DL; }
+function dlMerge(cloud) { if (!cloud || !USER) return false; const A = dlAll(); let ch = false;
+  for (const [k, v] of Object.entries(cloud)) { const o = A[k]; if (!o || (v.at || 0) > (o.at || 0) && !o.pend) { A[k] = { ...v }; ch = true; } }
+  const old = ymd(new Date(Date.now() - 40 * 864e5)); for (const k of Object.keys(A)) if (k < old) { delete A[k]; ch = true; }
+  if (ch) try { localStorage.setItem(dlKey(), JSON.stringify(A)); } catch (e) { } return ch; }
+const dlGet = id => dlAll()[id] || null;
+function dlPut(id, rec) { const A = dlAll(); A[id] = { ...rec, at: Date.now(), pend: 1 }; try { localStorage.setItem(dlKey(), JSON.stringify(A)); } catch (e) { }
+  if (window.cloudPT && window.cloudPT.dayLog) window.cloudPT.dayLog(id, rec).then(r => { if (r !== 'queued' && A[id]) { delete A[id].pend; try { localStorage.setItem(dlKey(), JSON.stringify(A)); } catch (e) { } } }).catch(() => { }); }
+const dtNum = v => Math.round(+v || 0);
+const optSum = o => (o && Array.isArray(o.items) ? o.items : []).reduce((t, x) => ({ kcal: t.kcal + (+x.kcal || 0), p: t.p + (+x.p || 0), c: t.c + (+x.c || 0), f: t.f + (+x.f || 0) }), { kcal: 0, p: 0, c: 0, f: 0 });
+const dtQty = x => { const q = +x.q; return q ? `${+q.toFixed(2)} ${x.u || ''}`.trim() : ''; };
+const dtItems = o => (o && o.items || []).map(x => `${esc(x.n)}${dtQty(x) ? ` <span class="mute">${esc(dtQty(x))}</span>` : ''}`).join(' · ');
+/* today's record: which option of each meal, which meals are done */
+function dtDay(id = ymd(new Date())) { const D = PT && PT.diet, l = dlGet(id), same = l && l.ver === (D && D.ver);
+  return { pick: same ? { ...(l.pick || {}) } : {}, done: same ? (l.done || []).slice() : [], n: D ? D.meals.length : 0, ver: D ? D.ver : 0 }; }
+const dtPick = (d, mi) => { const m = PT.diet.meals[mi], k = +d.pick[mi] || 0; return m && m.opts && m.opts[k] ? k : 0; };
+function dtEaten(d) { const D = PT.diet; let t = { kcal: 0, p: 0, c: 0, f: 0 }, plan = { kcal: 0, p: 0, c: 0, f: 0 };
+  D.meals.forEach((m, i) => { const s = optSum((m.opts || [])[dtPick(d, i)]); for (const k in plan) plan[k] += s[k]; if (d.done.includes(i)) for (const k in t) t[k] += s[k]; }); return { t, plan }; }
+/* share of planned meals ticked, from day `from` to `to` (YYYY-MM-DD, never past today, never before the diet started) */
+function dietRange(from, to) {
+  const D = PT && PT.diet; if (!D || !D.meals.length) return null;
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(D.start) ? D.start : ymd(new Date(D.sentAt || Date.now())), today = ymd(new Date());
+  let done = 0, tot = 0; const d = new Date(from + 'T00:00:00');
+  for (let i = 0; i < 7; i++, d.setDate(d.getDate() + 1)) { const id = ymd(d); if (id > to || id > today) break; if (id < start) continue;
+    const l = dlGet(id), n = (l && l.n) || D.meals.length; tot += n; done += Math.min(n, l ? (l.done || []).length : 0); }
+  return tot ? { pct: Math.round(done / tot * 100), done, tot } : null;
+}
+const dietWeekNow = () => { const s = sundayOf(); return dietRange(ymd(s), ymd(new Date())); };
+const dietForCi = sunId => { const s = new Date(sunId + 'T00:00:00'); s.setDate(s.getDate() - 6); return dietRange(ymd(s), sunId); };
+const dtSeenKey = () => 'arclog_dtseen_' + (USER && USER.uid);
+const dtBar = (v, max) => `<i class="dt-fill" style="width:${Math.max(0, Math.min(100, max ? v / max * 100 : 0)).toFixed(1)}%"></i>`;
+/* PT tab: today's diet */
+function dietCardHtml() {
+  const D = PT && PT.diet; if (!D || !D.meals.length) return '';
+  let seen = 0; try { seen = +(localStorage.getItem(dtSeenKey()) || 0); localStorage.setItem(dtSeenKey(), String(D.sentAt || D.ver)); } catch (e) { }
+  const d = dtDay(), { t, plan } = dtEaten(d), tg = D.tg || {}, wk = dietWeekNow(), ro = RO(), K = tg.kcal || dtNum(plan.kcal), P = tg.p || dtNum(plan.p);
+  return `<div class="card dt-card" id="dtCard"><div class="row" style="align-items:center"><p class="h sp" style="margin:0">${L('Aaj ka diet', 'Today\'s diet')}</p>${(D.sentAt || D.ver) > seen ? `<span class="rp-new">${L('Naya plan', 'New plan')}</span>` : ''}</div>
+    <p class="small mute" style="margin:2px 0 12px">${esc(D.name || L('Diet plan', 'Diet plan'))} · ${d.done.length}/${D.meals.length} ${L('meals ho gaye', 'meals done')}</p>
+    <div class="dt-tot"><div><small>${L('Calories', 'Calories')}</small><p><b>${dtNum(t.kcal)}</b><span>/ ${dtNum(K)} kcal</span></p><span class="dt-track">${dtBar(t.kcal, K)}</span></div>
+      <div><small>Protein</small><p><b>${dtNum(t.p)}</b><span>/ ${dtNum(P)} g</span></p><span class="dt-track p">${dtBar(t.p, P)}</span></div></div>
+    <p class="small mute dt-cf">Carbs ${dtNum(t.c)}${tg.c ? '/' + dtNum(tg.c) : ''} g · Fat ${dtNum(t.f)}${tg.f ? '/' + dtNum(tg.f) : ''} g</p>
+    ${D.note ? `<p class="pl-note" data-noi18n>${esc(D.note)}</p>` : ''}
+    <div class="dt-meals">${D.meals.map((m, i) => { const k = dtPick(d, i), o = (m.opts || [])[k], s = optSum(o), on = d.done.includes(i), n = (m.opts || []).length;
+      return `<div class="dt-m ${on ? 'done' : ''}"><button class="dt-tick" type="button" data-dm="${i}" aria-pressed="${on}" aria-label="${esc(m.name)}: ${on ? L('khaya, hatane ke liye dabao', 'eaten, tap to undo') : L('khaya to dabao', 'tap when eaten')}"${ro ? ' disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        <div class="sp"><div class="dt-mh"><b data-noi18n>${esc(m.name)}</b>${m.time ? `<span class="small mute">${esc(m.time)}</span>` : ''}</div>
+          <p class="dt-items" data-noi18n>${dtItems(o) || '—'}</p><p class="dt-mac">${dtNum(s.kcal)} kcal · ${dtNum(s.p)} g protein</p>
+          ${o && o.note ? `<p class="dt-mn" data-noi18n>${esc(o.note)}</p>` : ''}${m.note ? `<p class="dt-mn" data-noi18n>${esc(m.note)}</p>` : ''}
+          ${n > 1 ? `<button class="dt-sw" type="button" data-ds="${i}"${ro ? ' disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg>${L(`Option ${k + 1}/${n} · badlo`, `Option ${k + 1}/${n} · swap`)}</button>` : ''}</div></div>`; }).join('')}</div>
+    ${wk ? `<p class="small dt-wk">${L('Is hafte (Sunday se)', 'This week (from Sunday)')}: <b>${wk.pct}%</b> ${L('meals', 'meals')} ✓ <span class="mute">(${wk.done}/${wk.tot})</span></p>` : ''}</div>`;
+}
+function dietTick(mi) {
+  if (RO() || !PT || !PT.diet) return; const id = ymd(new Date()), d = dtDay(id);
+  d.done = d.done.includes(mi) ? d.done.filter(x => x !== mi) : [...d.done, mi].sort((a, b) => a - b);
+  dlPut(id, d); keepScroll();
+  if (d.done.includes(mi) && d.done.length === d.n) toast(L('Aaj ke saare meals ho gaye ✓', 'All of today\'s meals done ✓'), 'ok');
+}
+function dietSwap(mi) {
+  if (RO() || !PT || !PT.diet) return; const m = PT.diet.meals[mi]; if (!m) return; const id = ymd(new Date()), d = dtDay(id), cur = dtPick(d, mi);
+  modal(`<p class="h">${esc(m.name)}: ${L('option chuno', 'pick an option')}</p><p class="small mute" style="margin:-4px 0 12px">${L('Abhinav ne jo options diye hain, unme se jo aaj khaoge wo chuno.', 'Pick the one you will eat today, from the options your coach gave.')}</p>
+    <div class="dt-opts">${m.opts.map((o, k) => { const s = optSum(o); return `<button class="dt-opt ${k === cur ? 'on' : ''}" type="button" data-op="${k}" aria-pressed="${k === cur}"><span class="dt-on">Option ${k + 1}${k === cur ? ' ✓' : ''}</span>
+      <span class="dt-items" data-noi18n>${dtItems(o) || '—'}</span><span class="dt-mac">${dtNum(s.kcal)} kcal · ${dtNum(s.p)} g protein · C ${dtNum(s.c)} g · F ${dtNum(s.f)} g</span>${o.note ? `<span class="dt-mn" data-noi18n>${esc(o.note)}</span>` : ''}</button>`; }).join('')}</div>
+    <button class="btn alt wide" data-a="x" type="button" style="margin-top:10px">${L('Band karo', 'Close')}</button>`, (e, close) => {
+      const b = e.target.closest('[data-op]'); if (b) { const k = +b.dataset.op; close(); if (k === cur) return; d.pick[mi] = k; dlPut(id, d); keepScroll(); toast(L(`${m.name}: option ${k + 1} chuna ✓`, `${m.name}: option ${k + 1} picked ✓`), 'ok'); return; }
+      if (e.target.closest('[data-a=x]')) close(); });
+}
+/* Workout page: a short line for today's diet */
+function dietBarHtml() {
+  if (!isPT() || RO() || !PT || !PT.diet || !PT.diet.meals.length) return '';
+  const D = PT.diet, d = dtDay(), { t } = dtEaten(d), all = d.done.length === D.meals.length;
+  return `<div class="pl-bar dt-bar ${all ? 'done' : ''}"><span class="pl-ic" aria-hidden="true">🍽</span><span class="sp"><b>${L('Aaj ka diet', 'Today\'s diet')} · ${d.done.length}/${D.meals.length} meals${all ? ' ✓' : ''}</b><span>${dtNum(t.kcal)}${D.tg && D.tg.kcal ? ' / ' + dtNum(D.tg.kcal) : ''} kcal · ${dtNum(t.p)}${D.tg && D.tg.p ? ' / ' + dtNum(D.tg.p) : ''} g protein</span></span><button class="btn alt sm" data-a="dtGo" type="button">${L('Kholo', 'Open')}</button></div>`;
+}
+$('view').addEventListener('click', e => { const b = e.target.closest('[data-a=dtGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation();
+  go('pt'); setTimeout(() => { const c = $('dtCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); }, true);
+/* PT tab: the diet form card (fill / the filled form) */
+function dietFormCardHtml(ro) {
+  if (!ptSubmitted()) return '';
+  if (!dfDone()) return ro ? '' : `<div class="card dt-fcard due"><p class="h" style="margin-top:0">${L('Diet form bharo', 'Fill the diet form')}</p>
+    <p class="small mute" style="margin:0 0 10px">${L('Aap kya khate ho, kab khate ho, kya nahi khate. 3-4 minute. Isi se Abhinav aapka diet plan banayenge.', 'What you eat, when, and what you avoid. 3-4 minutes. Abhinav makes your diet plan from this.')}</p>
+    ${ptDraftSign('diet')}<button class="btn wide" data-a="go-diet" type="button">${ptDraftGet('diet') ? L('Diet form poora karke bhejo', 'Finish and send the diet form') : L('Diet form bharo', 'Fill the diet form')}</button></div>`;
+  const f = PT.dietForm.f, lab = (k, v) => esc(ptLab(k, v)), many = (k, arr) => !arr || !arr.length || arr.includes('none') ? L('Kuch nahi', 'None') : esc(arr.map(x => ptLab(k, x)).join(', '));
+  return `<div class="card dt-fcard"><div class="row" style="align-items:center;margin-bottom:10px"><p class="h sp" style="margin:0">${L('Mera diet form', 'My diet form')}</p>${ro ? '' : `<button class="btn alt sm" data-a="go-diet" type="button">${ptDraftGet('diet') ? L('Draft kholo', 'Open draft') : 'Edit'}</button>`}</div>${ro ? '' : ptDraftSign('diet')}
+    <div class="pf-tags"><span class="pf-tag on">${lab('dDiet', f.diet)}</span><span class="pf-tag">${f.meals} ${L('meals / din', 'meals / day')}</span><span class="pf-tag">${L('Workout', 'Workout')}: ${lab('dTrain', f.trainTime)}</span><span class="pf-tag">${lab('cook', f.cook)}</span></div>
+    <div class="pf-rows"><div class="pf-row ${!f.avoid || f.avoid.includes('none') ? 'ok' : 'warn'}"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${L('Nahi khate', 'Avoid')}</span><span class="pf-v">${many('avoid', f.avoid)}${f.avoidNote ? `<small>${esc(f.avoidNote)}</small>` : ''}</span></div>
+      <div class="pf-row ok"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${L('Supplements', 'Supplements')}</span><span class="pf-v">${many('supps', f.supps)}</span></div>
+      <div class="pf-row ok"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${L('Din', 'Day')}</span><span class="pf-v">${esc(f.wake)} – ${esc(f.sleep)} · ${L('paani', 'water')} ${f.water} L</span></div></div></div>`;
+}
+/* the diet form (A): its own form, after the assessment */
+function vPTDiet() {
+  if (!PT) return ptLoading();
+  const D = ptDraft('diet'), v = D.v, edit = dfDone();
+  view.innerHTML = `${backBtn(edit ? L('Diet form edit karo', 'Edit diet form') : 'Diet form')}
+    <p class="small mute" style="margin:-4px 0 14px">${L('Sab sawaal zaroori hain, "zaroori nahi" wale chhod sakte ho. Jaisa sach me khate ho waisa likho, isi se plan banega.', 'All questions are needed except the ones marked optional. Write what you really eat; the plan is made from this.')}</p>${ptDraftNote(D)}
+    <form class="pt-form" id="ptF" novalidate>
+    <fieldset class="card"><legend class="h">${L('Khana', 'Food')}</legend>
+      <p class="l">${L('Aap kya khate ho?', 'What do you eat?')}</p>${chips('diet', PTO.dDiet, v.diet)}${fErr('diet')}
+      <p class="l">${L('Din me kitni baar khate ho?', 'How many times a day do you eat?')}</p>${chips('meals', [2, 3, 4, 5, 6], v.meals, false, 'num')}${fErr('meals')}
+      <label class="l" for="dfDay">${L('Ek normal din me kya kya khate ho? Subah se raat tak, time ke saath', 'What do you eat on a normal day? Morning to night, with times')}</label>
+      <textarea class="in" id="dfDay" data-f="dayFood" rows="5" maxlength="800" placeholder="${L('Jaise: 8 baje chai + 2 biscuit, 10 baje 2 paratha + dahi, 2 baje dal chawal sabzi, 5 baje chai + namkeen, 9 baje 3 roti sabzi', 'E.g. 8 am tea + 2 biscuits, 10 am 2 parathas + curd, 2 pm dal rice sabzi, 5 pm tea + namkeen, 9 pm 3 rotis + sabzi')}">${esc(v.dayFood)}</textarea>${fErr('dayFood')}
+      <label class="l" for="dfLk">${L('Pasand ka khana', 'Foods you like')} <span class="mute small">(${L('zaroori nahi', 'optional')})</span></label>
+      <textarea class="in" id="dfLk" data-f="likes" rows="2" maxlength="300" placeholder="${L('Jaise: paneer, rajma, poha, dosa', 'E.g. paneer, rajma, poha, dosa')}">${esc(v.likes)}</textarea></fieldset>
+    <fieldset class="card"><legend class="h">${L('Jo nahi khate', 'What you avoid')}</legend>
+      <p class="l">${L('Allergy ya jo cheez nahi khate', 'Allergies or foods you don\'t eat')} <span class="mute small">(${L('ek se zyada chun sakte ho', 'pick all that apply')})</span></p>${chips('avoid', PTO.avoid, v.avoid, true)}
+      <textarea class="in" id="dfAv" data-f="avoidNote" rows="2" maxlength="300" placeholder="${L('Detail likho: jaise doodh se pet kharab, mushroom pasand nahi', 'Details: e.g. milk upsets my stomach, I don\'t like mushrooms')}" aria-label="${L('Jo nahi khate uski detail', 'Details')}">${esc(v.avoidNote)}</textarea>${fErr('avoid')}</fieldset>
+    <fieldset class="card"><legend class="h">${L('Routine', 'Routine')}</legend>
+      <div class="he-two"><div><label class="l" for="dfWk">${L('Uthne ka time', 'Wake-up time')}</label><input class="in" id="dfWk" data-f="wake" type="time" value="${esc(v.wake)}"></div>
+        <div><label class="l" for="dfSl">${L('Sone ka time', 'Bedtime')}</label><input class="in" id="dfSl" data-f="sleep" type="time" value="${esc(v.sleep)}"></div></div>${fErr('wake')}
+      <p class="l">${L('Workout kab karte ho?', 'When do you work out?')}</p>${chips('trainTime', PTO.dTrain, v.trainTime)}${fErr('trainTime')}
+      <p class="l">${L('Khana kaun banata hai?', 'Who cooks your food?')}</p>${chips('cook', PTO.cook, v.cook, false, 'col')}${fErr('cook')}
+      <p class="l">${L('Bahar ka khana kitni baar?', 'How often do you eat out?')}</p>${chips('outside', PTO.outside, v.outside, false, 'col')}${fErr('outside')}
+      <p class="l">${L('Diet ka budget', 'Food budget')}</p>${chips('budget', PTO.budget, v.budget)}${fErr('budget')}</fieldset>
+    <fieldset class="card"><legend class="h">${L('Paani, chai, supplements', 'Water, tea, supplements')}</legend>
+      <div class="he-two"><div><label class="l" for="dfWt">${L('Paani (litre / din)', 'Water (litres / day)')}</label><input class="in" id="dfWt" data-f="water" type="number" inputmode="decimal" min="0.5" max="8" step="0.5" placeholder="${L('Jaise 2.5', 'E.g. 2.5')}" value="${esc(v.water)}"></div>
+        <div><label class="l" for="dfTe">${L('Chai / coffee (cup / din)', 'Tea / coffee (cups / day)')}</label><input class="in" id="dfTe" data-f="tea" type="number" inputmode="numeric" min="0" max="15" placeholder="${L('Jaise 2', 'E.g. 2')}" value="${esc(v.tea)}"></div></div>${fErr('water')}${fErr('tea')}
+      <p class="l">${L('Abhi koi supplement lete ho?', 'Any supplements now?')}</p>${chips('supps', PTO.supps, v.supps, true)}
+      <textarea class="in" id="dfSu" data-f="suppNote" rows="2" maxlength="300" placeholder="${L('Brand ya kitna lete ho (zaroori nahi)', 'Brand or how much (optional)')}" aria-label="Supplement detail">${esc(v.suppNote)}</textarea>${fErr('supps')}
+      <label class="l" for="dfNt">${L('Kuch aur batana hai?', 'Anything else?')} <span class="mute small">(${L('zaroori nahi', 'optional')})</span></label>
+      <textarea class="in" id="dfNt" data-f="note" rows="2" maxlength="400" placeholder="${L('Jaise: Tuesday vrat, meetha bahut pasand, raat ko late khata hoon', 'E.g. fast on Tuesdays, sweet tooth, I eat late at night')}">${esc(v.note)}</textarea></fieldset>
+    <button class="btn wide pt-cta" data-a="ptSave" type="button">${edit ? L('Changes save karo', 'Save changes') : L('Diet form bhejo', 'Send diet form')}</button></form>`;
+  ptWire();
+}
+
 /* ---------- the PT tab ---------- */
 const PT_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17"/><path d="M9 13l2 2 4-4"/></svg>';
 const backBtn = t => `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">${t}</p></div>`;
 function vPT() {
   if (!(ACC && ACC.admin)) ptLoad();
-  if ((sub === 'form' || sub === 'ci') && (!isPT() || RO())) sub = null;
+  if (PTSUB(sub) && (!isPT() || RO())) sub = null;
   if (sub === 'ci' && !(ciDue() || ptThisCi())) sub = null;
-  if (sub !== 'form' && sub !== 'ci') PTD = null;
+  if (sub === 'diet' && PT && !ptSubmitted()) sub = null;
+  if (!PTSUB(sub)) PTD = null;
   if (sub === 'form') return vPTForm();
+  if (sub === 'diet') return vPTDiet();
   if (sub === 'ci') return vPTCi();
   if (!isPT()) return vPTOpt();
   return vPTHome();
@@ -1341,7 +1515,7 @@ function vPTHome() {
     view.innerHTML = `<section class="pt-hero on"><span class="pt-on">PT chalu hai ✓</span><h1 class="pt-title">Pehle aapko<br>jaan lein</h1>
         <p>Ek chhota form: goal, level, schedule, injury aur diet. Isi se Abhinav aapka pehla plan banayenge. Hinglish ya English, jaise chaho likho.</p></section>
       ${PT.err ? '<div class="card"><p class="small" style="margin:0;color:var(--yel)">Internet nahi mila, isliye purana form check nahi ho paya. Net on karke PT tab dobara kholo.</p></div>' : ''}
-      ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai, isliye abhi form nahi bhar sakte.</p>${waBtn('renew')}</div>` : '<button class="btn wide pt-cta" data-a="go-form" type="button">Assessment form bharo</button>'}`;
+      ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai, isliye abhi form nahi bhar sakte.</p>${waBtn('renew')}</div>` : (ptDraftSign('form') + `<button class="btn wide pt-cta" data-a="go-form" type="button">${ptDraftGet('form') ? L('Form poora karke bhejo', 'Finish and send the form') : 'Assessment form bharo'}</button>`)}`;
     view.onclick = e => { if (e.target.closest('[data-a=go-form]')) go('pt', 'form'); };
     return;
   }
@@ -1349,22 +1523,26 @@ function vPTHome() {
   const mine = ptThisCi(), due = ciDue(), first = PT.doc.submittedAt >= sun.getTime();
   const wk = S.workouts.filter(w => w.start >= sun.getTime()), runs = S.runs.filter(r => r.date >= ymd(sun)), km = runs.reduce((s, r) => s + (+r.km || 0), 0);
   const tgt = a.daysPerWeek || 0, done = new Set(wk.map(w => ymd(new Date(w.start)))).size;
-  const ciCard = due ? `<div class="card pt-ci due"><p class="h" style="margin-top:0">Is hafte ka check-in baaki</p><p class="small mute" style="margin:0 0 10px">Sunday ${ptDay(ymd(sun))} ka. Weight, energy aur feedback, 2 minute.</p><button class="btn wide" data-a="go-ci" type="button">Check-in bharo</button></div>`
+  const ciCard = due ? `<div class="card pt-ci due"><p class="h" style="margin-top:0">Is hafte ka check-in baaki</p><p class="small mute" style="margin:0 0 10px">Sunday ${ptDay(ymd(sun))} ka. Weight, energy aur feedback, 2 minute.</p>${ptDraftSign('ci')}<button class="btn wide" data-a="go-ci" type="button">${ptDraftGet('ci') ? L('Check-in poora karke bhejo', 'Finish and send the check-in') : 'Check-in bharo'}</button></div>`
     : mine ? `<div class="card pt-ci"><div class="row" style="align-items:center"><span class="sp"><b>✓ Is Sunday ka check-in ho gaya</b><br><span class="small mute">Agla check-in: Sunday, ${ptDay(ymd(next))}</span></span>${ro ? '' : '<button class="btn alt sm" data-a="go-ci" type="button">Edit</button>'}</div></div>`
     : `<div class="card pt-ci"><b>Agla check-in: Sunday, ${ptDay(ymd(first ? next : sun))}</b><p class="small mute" style="margin:4px 0 0">${first ? 'Form isi hafte bhara hai, pehla check-in agle Sunday.' : ''}</p></div>`;
   const hist = PT.checks.slice().reverse();
   view.innerHTML = `<section class="pt-hero on slim"><h1 class="pt-title">Mera PT<span class="pt-tick" role="img" aria-label="${L('PT chalu hai', 'PT is on')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></h1></section>
     ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
+    ${dfDone() || ro ? '' : dietFormCardHtml(ro)}
     ${planCardHtml()}
+    ${dietCardHtml()}
     ${ciCard}
     ${ptReportCard()}
     <div class="card"><p class="h" style="margin-top:0">Is hafte <span class="small mute">(Sunday se)</span></p>
       <div class="pt-week">${Array.from({ length: Math.max(tgt, done) }, (_, i) => `<span class="${i < done ? 'on' : ''}"></span>`).join('')}</div>
       <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
     ${ptFormCard(a, ro)}
+    ${dfDone() ? dietFormCardHtml(ro) : ''}
     ${ptCiCard(hist, a)}`;
   view.onclick = e => { const d = e.target.closest('[data-pld]'); if (d) { PLDAY = +d.dataset.pld; const y = scrollY; vPTHome(); scrollTo(0, y); return; }
-    const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); if (b.dataset.a === 'plStart') planStart(+b.dataset.di); };
+    const t = e.target.closest('[data-dm],[data-ds]'); if (t) return t.dataset.dm != null ? dietTick(+t.dataset.dm) : dietSwap(+t.dataset.ds);
+    const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); if (b.dataset.a === 'go-diet') go('pt', 'diet'); if (b.dataset.a === 'plStart') planStart(+b.dataset.di); };
 }
 /* PT home: reports Abhinav writes after the form and after each Sunday check-in (newest first) */
 function ptReportCard() {
@@ -1386,7 +1564,7 @@ function ptFormCard(a, ro) {
   const rowH = (lab, ok, val, note) => `<div class="pf-row ${ok ? 'ok' : 'warn'}"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${lab}</span><span class="pf-v">${val}${note ? `<small>${esc(note)}</small>` : ''}</span></div>`;
   const habits = a.smoke ? [['Smoking', 'smoke'], ['Alcohol', 'alcohol'], ['Tobacco', 'tobacco']].map(([l, k]) => `${l}: ${esc(ptLab(k, a[k]))}`).join(' · ') : '';
   const habitOk = !a.smoke || ['smoke', 'alcohol', 'tobacco'].every(k => a[k] === 'none');
-  return `<div class="card pf-card"><div class="row" style="align-items:center;margin-bottom:12px"><p class="h sp" style="margin:0">Mera form</p>${ro ? '' : '<button class="btn alt sm" data-a="go-form" type="button">Edit</button>'}</div>
+  return `<div class="card pf-card"><div class="row" style="align-items:center;margin-bottom:12px"><p class="h sp" style="margin:0">Mera form</p>${ro ? '' : `<button class="btn alt sm" data-a="go-form" type="button">${ptDraftGet('form') ? L('Draft kholo', 'Open draft') : 'Edit'}</button>`}</div>${ro ? '' : ptDraftSign('form')}
     <div class="pf-stats">
       <div><small>Weight</small><b>${kg1(a.weightKg)}<i>kg</i></b><span>→ ${kg1(a.targetKg)} kg${d ? ` (${d > 0 ? '+' : ''}${d})` : ''}</span></div>
       <div><small>Height</small><b>${a.heightCm ? Math.round(a.heightCm) : '—'}<i>cm</i></b><span>${a.heightCm ? `${ftIn(a.heightCm)[0]}'${ftIn(a.heightCm)[1]}"` : ''}</span></div>
@@ -1409,7 +1587,7 @@ function ptCiCard(hist, a) {
   const dots = n => `<span class="ci-en" aria-label="Energy ${n}/5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
   return `<div class="card"><p class="h" style="margin-top:0">Check-ins</p>${spark}<div class="ci-list">${hist.map((c, i) => { const prev = hist[i + 1], dw = prev ? kg1(c.weightKg - prev.weightKg) : 0, [dd, mm] = ptDay(c.id).split(' ');
     return `<div class="ci-i"><span class="ci-date"><b>${dd}</b><small>${mm || ''}</small></span><span class="sp"><span class="ci-top"><b>${kg1(c.weightKg)} kg</b>${dw ? `<span class="ci-d ${toward(dw, prev.weightKg, a) ? 'good' : 'bad'}">${dw > 0 ? '+' : ''}${dw}</span>` : ''}<span class="ci-wk">Week ${c.week || PT.checks.indexOf(c) + 1}</span></span>
-      <span class="ci-meta">${dots(+c.energy || 0)}<span class="ci-fb">${esc(ptLab('fb', c.feedback))}</span>${c.pain ? '<span class="ci-pain">Dard / issue</span>' : ''}</span></span></div>`; }).join('')}</div></div>`;
+      <span class="ci-meta">${dots(+c.energy || 0)}<span class="ci-fb">${esc(ptLab('fb', c.feedback))}</span>${c.pain ? '<span class="ci-pain">Dard / issue</span>' : ''}${c.dietPct != null ? `<span class="ci-fb">🍽 ${c.dietPct}%</span>` : ''}</span></span></div>`; }).join('')}</div></div>`;
 }
 /* is a weight change in the direction of the client's target? */
 const toward = (dw, from, a) => !a || !a.targetKg ? dw < 0 : Math.sign(dw) === Math.sign(a.targetKg - from);
@@ -1480,12 +1658,13 @@ function vPTCi() {
     <fieldset class="card"><legend class="h">Agla hafta</legend>
       <p class="l">Agle hafte kitne din train kar paoge?</p>${chips('nextDays', [0, 1, 2, 3, 4, 5, 6, 7], v.nextDays, false, 'num')}
       <textarea class="in" id="ciNn" data-f="nextNote" rows="2" maxlength="300" placeholder="Jaise: Wednesday busy hoon, travel hai (zaroori nahi)" aria-label="Agle hafte ki note">${esc(v.nextNote)}</textarea>${fErr('nextDays')}</fieldset>
+    ${(dw => dw ? `<fieldset class="card"><legend class="h">Diet</legend><p class="dt-ci"><b>${dw.pct}%</b><span>${L(`meals is hafte khaye (${dw.done}/${dw.tot}). Ye aapke ✓ se apne aap gina gaya, Abhinav ko check-in ke saath jayega.`, `of this week's meals eaten (${dw.done}/${dw.tot}). Counted from your ✓ ticks; it goes to Abhinav with the check-in.`)}</span></p></fieldset>` : '')(dietForCi(sun))}
     <button class="btn wide pt-cta" data-a="ptSave" type="button">${edit ? 'Changes save karo' : 'Check-in bhejo'}</button></form>`;
   ptWire();
 }
 function ptWire() {
   const f = $('ptF'), v = PTD.v;
-  f.oninput = e => { const k = e.target.dataset.f; if (!k) return; v[k] = e.target.value; const ek = k === 'ft' || k === 'inch' || k === 'heightCm' ? 'height' : k === 'injuryNote' ? 'injuries' : k === 'conditionNote' ? 'conditions' : k === 'painNote' ? 'pain' : k === 'feedbackNote' ? 'feedback' : k === 'nextNote' ? 'nextDays' : k;
+  f.oninput = e => { const k = e.target.dataset.f; if (!k || !PTD || PTD.v !== v) return; v[k] = e.target.value; const ek = k === 'ft' || k === 'inch' || k === 'heightCm' ? 'height' : k === 'injuryNote' ? 'injuries' : k === 'conditionNote' ? 'conditions' : k === 'painNote' ? 'pain' : k === 'feedbackNote' ? 'feedback' : k === 'nextNote' ? 'nextDays' : k === 'avoidNote' ? 'avoid' : k === 'suppNote' ? 'supps' : k === 'sleep' ? 'wake' : k;
     if (PTD.err[ek]) { PTD.err[ek] = ''; const p = $('pe_' + ek); if (p) p.textContent = ''; } };
   f.onchange = f.oninput; f.addEventListener('input', () => ptCta()); setTimeout(ptCta, 0);
   view.onclick = e => { setTimeout(ptCta, 0);
@@ -1523,6 +1702,16 @@ function ptCheck() {
     if (!v.injuries.length) E.injuries = 'Koi injury nahi hai to "Koi nahi" chuno.'; else if (v.injuries.includes('other') && String(v.injuryNote).trim().length < 3) E.injuries = '"Kuch aur" chuna hai to note me likho kya injury hai.';
     if (!v.conditions.length) E.conditions = 'Koi condition nahi hai to "Koi nahi" chuno.'; else if (v.conditions.includes('other') && String(v.conditionNote).trim().length < 3) E.conditions = '"Kuch aur" chuna hai to note me likho kya condition hai.';
     const sl = num(v.sleepHrs); if (!(sl >= 3 && sl <= 12)) E.sleepHrs = 'Neend 3 se 12 ghante ke beech likho.';
+  } else if (PTD.kind === 'diet') {
+    if (!v.diet) E.diet = L('Veg, egg, non-veg ya vegan chuno.', 'Pick veg, egg, non-veg or vegan.');
+    if (!(v.meals >= 2 && v.meals <= 6)) E.meals = L('Din me kitni baar khate ho, chuno.', 'Pick how many times a day you eat.');
+    if (String(v.dayFood || '').trim().length < 15) E.dayFood = L('Ek din ka khana thoda detail me likho (kam se kam 15 akshar).', 'Describe a normal day\'s food in a bit more detail (at least 15 characters).');
+    if (!v.avoid.length) E.avoid = L('Kuch nahi hai to "None" chuno.', 'If nothing, pick "None".'); else if (v.avoid.includes('other') && String(v.avoidNote).trim().length < 3) E.avoid = L('"Other" chuna hai to note me likho kya nahi khate.', 'You picked "Other": write what you avoid in the note.');
+    if (!/^\d{2}:\d{2}$/.test(v.wake || '') || !/^\d{2}:\d{2}$/.test(v.sleep || '')) E.wake = L('Uthne aur sone ka time dono bharo.', 'Fill in both wake-up time and bedtime.');
+    for (const [k, m] of [['trainTime', L('Workout ka time chuno.', 'Pick when you work out.')], ['cook', L('Khana kaun banata hai, chuno.', 'Pick who cooks.')], ['outside', L('Bahar ka khana kitni baar, chuno.', 'Pick how often you eat out.')], ['budget', L('Budget chuno.', 'Pick a budget.')]]) if (!v[k]) E[k] = m;
+    const wt = num(v.water); if (!(wt >= 0.5 && wt <= 8)) E.water = L('Paani 0.5 se 8 litre ke beech likho.', 'Water: 0.5 to 8 litres.');
+    const te = num(v.tea); if (!(Number.isInteger(te) && te >= 0 && te <= 15)) E.tea = L('Chai / coffee 0 se 15 cup ke beech likho.', 'Tea / coffee: 0 to 15 cups.');
+    if (!v.supps.length) E.supps = L('Koi supplement nahi to "None" chuno.', 'If none, pick "None".'); else if (v.supps.includes('other') && String(v.suppNote).trim().length < 3) E.supps = L('"Other" chuna hai to note me likho kaunsa.', 'You picked "Other": write which one.');
   } else {
     const w = num(v.weightKg); if (!(w >= 25 && w <= 250)) E.weightKg = 'Weight 25 se 250 kg ke beech likho.';
     if (!v.energy) E.energy = 'Energy chuno (1 se 5).';
@@ -1549,15 +1738,22 @@ async function ptSave(noNav) {
       const r = await window.cloudPT.saveA(a, first);
       PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null; ptDraftDrop('form');
       toast(r === 'queued' ? 'Phone me save hua, net aate hi Abhinav ko chala jayega' : first ? 'Form Abhinav ko chala gaya ✓' : 'Form save ho gaya ✓');
+    } else if (PTD.kind === 'diet') {
+      const first = !dfDone(), f = { diet: v.diet, meals: +v.meals, dayFood: clip(v.dayFood, 800), likes: clip(v.likes, 300), avoid: v.avoid.slice(0, 8), avoidNote: clip(v.avoidNote, 300), wake: v.wake, sleep: v.sleep, trainTime: v.trainTime,
+        cook: v.cook, outside: v.outside, budget: v.budget, water: Math.round(ptNum(v.water) * 2) / 2, tea: Math.round(ptNum(v.tea)), supps: v.supps.slice(0, 7), suppNote: clip(v.suppNote, 300), note: clip(v.note, 400) };
+      const r = await window.cloudPT.saveDF(f, first);
+      PT.dietForm = { f, at: first ? Date.now() : PT.dietForm.at, updatedAt: Date.now() }; ptKeep(); PTD = null; ptDraftDrop('diet');
+      toast(r === 'queued' ? L('Phone me save hua, net aate hi Abhinav ko chala jayega', 'Saved on the phone; it goes to Abhinav when you are online') : first ? L('Diet form Abhinav ko chala gaya ✓', 'Diet form sent to Abhinav ✓') : L('Diet form save ho gaya ✓', 'Diet form saved ✓'));
     } else {
       const id = ymd(sundayOf()), old = ptThisCi();
       const c = { week: old ? old.week : PT.checks.filter(x => x.id < id).length + 1, weightKg: kg1(ptNum(v.weightKg)), energy: +v.energy, pain: !!v.pain, painNote: v.pain ? clip(v.painNote, 500) : '',
         feedback: v.feedback, feedbackNote: clip(v.feedbackNote, 500), nextDays: +v.nextDays, nextNote: clip(v.nextNote, 300) };
+      const dw = dietForCi(id); if (dw) Object.assign(c, { dietPct: dw.pct, dietDone: dw.done, dietTot: dw.tot });
       const r = await window.cloudPT.checkin(id, c, !old);
       PT.checks = [...PT.checks.filter(x => x.id !== id), { ...c, id, at: old ? old.at : Date.now(), updatedAt: Date.now() }].sort((x, y) => x.id < y.id ? -1 : 1); ptKeep(); PTD = null; ptDraftDrop('ci');
       toast(r === 'queued' ? 'Phone me save hua, net aate hi chala jayega' : old ? 'Check-in save ho gaya ✓' : 'Check-in Abhinav ko chala gaya ✓');
     }
-    if (!noNav && tab === 'pt' && (sub === 'form' || sub === 'ci')) history.back();
+    if (!noNav && tab === 'pt' && PTSUB(sub)) history.back();
     return true;
   } catch (x) {
     if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = txt; }
@@ -2356,7 +2552,7 @@ function vActive() {
     if (!e.target.closest('[data-a=rename]')) return; e.stopPropagation(); renameActive(); };
   wkBind(A, { click: a => {
     if (a === 'add') pickExercises({ kind: 'active', id: A.id });
-    if (a === 'cancel') ask('Ye workout cancel karna hai? Iska data save nahi hoga.', () => { S.active = null; stopRest(); save(); go('workout'); }, true);
+    if (a === 'cancel') ask('Ye workout cancel karna hai? Iska data save nahi hoga.', () => { const A0 = S.active; S.active = null; stopRest(); save(); go('workout'); planChangeAsk(A0); }, true);
     if (a === 'finish') finish(); } });
   drawRest();
 }
@@ -2546,7 +2742,7 @@ setInterval(() => { if (S && S.active && tab === 'workout') { const el = $('elap
 
 function finish() {
   const A = S.active, done = setsOf(A);
-  if (!done) { ask('Koi set ✓ nahi hua. Phir bhi khatam karna hai? (Save nahi hoga)', () => { S.active = null; stopRest(); save(); go('workout'); }, true); return; }
+  if (!done) { ask('Koi set ✓ nahi hua. Phir bhi khatam karna hai? (Save nahi hoga)', () => { S.active = null; stopRest(); save(); go('workout'); planChangeAsk(A); }, true); return; }
   if (openSetsBlock(A, 'Workout khatam karne')) return;
   for (let i = 0; i < A.items.length; i++) { const it = A.items[i], T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
     for (let j = 0; j < it.sets.length; j++) { const s = it.sets[j]; if (!s.done) continue;
@@ -2576,6 +2772,25 @@ function finish() {
       if (e.target.closest('[data-a=addPlan]')) { addToPlan(plan, A, added); if (removed.length) { plan.items = normGroups(plan.items.filter(x => !removed.includes(x.ex))); save(); } close(); toast(L('Saved workout update ho gaya ✓', 'Saved workout updated ✓'), 'ok'); return; }
       if (e.target.closest('[data-a=ok]')) close(); });
   go('history');
+}
+
+/* a workout started from a saved plan was cancelled (or ended with nothing ticked): the sets are gone,
+   but if exercises were added or taken out, still offer to make that change in the saved workout */
+function planChangeAsk(A) {
+  const plan = A && A.rid && S.routines.find(r => r.id === A.rid); if (!plan) return;
+  const inPlan = new Set(plan.items.map(x => x.ex)), seen = new Set();
+  const added = A.items.filter(it => !inPlan.has(it.ex) && !seen.has(it.ex) && seen.add(it.ex));
+  const removed = plan.items.filter(x => !A.items.some(it => it.ex === x.ex)).map(x => x.ex);
+  if (!added.length && !removed.length) return;
+  setTimeout(() => modal(`<p class="h">${L(`"${esc(plan.name || 'Workout')}" update karna hai?`, `Update "${esc(plan.name || 'Workout')}"?`)}</p>
+    <p class="small mute" style="margin:0 0 10px">${L('Workout cancel ho gaya, uske sets save nahi hue. Par aapne exercises badli thi:', 'The workout was cancelled and its sets were not saved. But you changed the exercises:')}</p>
+    ${added.length ? `<p class="pa-line"><b class="pa-add">+</b><span>${L('Jodi', 'Added')}: ${added.map(it => esc(exById(it.ex).name)).join(', ')}</span></p>` : ''}
+    ${removed.length ? `<p class="pa-line"><b class="pa-rm">−</b><span>${L('Hatai', 'Removed')}: ${removed.map(x => esc(exById(x).name)).join(', ')}</span></p>` : ''}
+    <p class="small mute" style="margin:4px 0 12px">${L('Saved workout me ye badlav kar du? Agli baar waisa hi shuru hoga.', 'Make this change in the saved workout? It will start that way next time.')}</p>
+    <button class="btn wide" data-a="addPlan" type="button">${L('Haan, saved workout update karo', 'Yes, update saved workout')}</button><button class="btn alt wide" data-a="ok" type="button" style="margin-top:8px">${L('Nahi, jaisa tha waisa rakho', 'No, keep it as it was')}</button>`, (e, close) => {
+      if (e.target.closest('[data-a=addPlan]')) { const p = S.routines.find(r => r.id === plan.id); if (p) { addToPlan(p, A, added); if (removed.length) p.items = normGroups(p.items.filter(x => !removed.includes(x.ex))); save(); if (tab === 'workout' && !sub) render(); }
+        close(); toast(L('Saved workout update ho gaya ✓', 'Saved workout updated ✓'), 'ok'); return; }
+      if (e.target.closest('[data-a=ok]')) close(); }), 250);
 }
 
 /* put exercises added in a running workout into its saved plan, at the same place (after the plan exercise done before them) */
@@ -3108,7 +3323,7 @@ function vMore() {
       d.routines = d.routines.filter(r => r && typeof r === 'object' && Array.isArray(r.items)); d.routines.forEach(r => normGroups(r.items));
       if (d.custom && !Array.isArray(d.custom)) d.custom = []; e.target.value = '';
       ask(`Backup me ${d.workouts.length} workouts aur ${(d.runs || []).length} runs hain. Abhi ka data iski jagah le lega. Restore karein?`, () => {
-        S = { ...fresh(), ...d, settings: { ...fresh().settings, ...(d.settings || {}) }, runs: d.runs || [], custom: d.custom || [] }; save(); render(); toast('Backup restore ho gaya'); }); }
+        runMig(d); S = { ...fresh(), ...d, settings: { ...fresh().settings, ...(d.settings || {}) }, runs: d.runs || [], custom: d.custom || [] }; save(); render(); toast('Backup restore ho gaya'); }); }
     catch (x) { toast('Ye sahi backup file nahi hai'); } };
 }
 
