@@ -32,14 +32,14 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=93', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=94', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
 const EQUIP = [...new Set(LIB.map(e => e.equip))].sort();
-const TYPES = [['wr', 'Weight × Reps (kg aur reps)'], ['r', 'Sirf Reps (bodyweight)'], ['sec', 'Time (seconds)'], ['min', 'Time (minutes)'], ['d', 'Distance (meter)'], ['wd', 'Weight × Distance (kg aur meter)']];
+const TYPES = [['wr', 'Weight × Reps (kg aur reps)'], ['r', 'Sirf Reps (bodyweight)'], ['sec', 'Time (seconds)'], ['min', 'Time (minutes)'], ['d', 'Distance (meter)'], ['wd', 'Weight × Distance (kg aur meter)'], ['kt', 'Run (km aur time)']];
 const TLAB = Object.fromEntries(TYPES.map(([k, t]) => [k, t.split(' (')[0]]));
-function autoType(e) { if (e.k) return e.k; const n = e.name.toLowerCase();
+function autoType(e) { if (e.k) return e.k; if (e.muscle === 'Running') return 'kt'; const n = e.name.toLowerCase();
   if (n.includes('(seconds)')) return 'sec'; if (n.includes('(minutes)')) return 'min';
   if (n.includes('(meters)')) return e.equip === 'Bodyweight' || e.equip === 'Other' && !/walk|sled/.test(n) ? 'd' : 'wd';
   if (e.equip === 'Bodyweight' && !n.startsWith('weighted')) return 'r'; return 'wr'; }
@@ -726,7 +726,8 @@ function exInfo(id, custom) {
   return { id, name: 'Exercise', k: 'wr' };
 }
 const kgf = v => (Math.round((+v || 0) * 10) / 10).toLocaleString('en-IN');
-function setText(ex, s) { const r = s.r || 0, k = ex.k || 'wr';
+function setText(ex, s) { const r = s.r || 0, k = ex.k || (ex.muscle === 'Running' ? 'kt' : 'wr');
+  if (k === 'kt') { const t = Math.round(r), p = s.km > 0 && r > 0 ? r / s.km : 0, mm = x => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`; return `${kgf(s.km)} km · ${mm(t)}${p ? ` (${mm(p)}/km)` : ''}`; }
   return k === 'r' ? `${r} reps` : k === 'sec' ? `${r} sec` : k === 'min' ? `${r} min` : k === 'd' ? `${r} m` : k === 'wd' ? `${kgf(s.w)} kg × ${r} m` : `${kgf(s.w)} × ${r}`; }
 
 /* the admin's own name for a client */

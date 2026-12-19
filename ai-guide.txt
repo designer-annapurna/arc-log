@@ -44,6 +44,8 @@ How sets are logged in the app:
 - Weight exercises: kg × reps. Put the target reps in the note: ~8-10 reps
 - Bodyweight exercises: reps only.
 - Exercises ending in "(minutes)" or "(seconds)" (holds and stretches like Plank, Quad Stretch): time. Put the time in the note: ~20 min easy, ~30 sec each leg
+- Running exercises (the "Running" group, like Easy Run, Tempo Run, Intervals): each set is one run or one round, logged as km + time (the app works out the pace). Sets = number of runs or rounds. Put distance and pace or effort in the note: ~5 km easy, ~400 m fast, 90 sec jog rest, ~30 min at talking pace
+  Example run day: Easy%20Run*1~5%20km%20easy;Strides*4~100%20m
 
 ## 4. Example
 
@@ -62,12 +64,13 @@ If the person wants several days (e.g. a 4-day split), give one link per day.
 
 ## Exercise list (Arc Log library)
 
-## Chest (41)
+## Chest (42)
 Band Chest Press
 Bench Press (Barbell)
 Bench Press (Dumbbell)
 Bench Press (Smith Machine)
 Cable Crossover
+Cable Fly (Low to High)
 Chest Parallel Bar Dip
 Chest Parallel Bar Dip (Weighted)
 Decline Bench Press (Barbell)
@@ -417,3 +420,18 @@ Stationary Bike (minutes)
 Swimming (minutes)
 Treadmill Run (minutes)
 Treadmill Walk (minutes)
+
+## Running (13)
+Easy Run
+Fartlek
+Hill Repeats
+Intervals
+Long Run
+Outdoor Walk
+Progression Run
+Recovery Run
+Run-Walk
+Strides
+Tempo Run
+Time Trial
+Treadmill Run

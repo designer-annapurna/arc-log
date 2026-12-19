@@ -13,8 +13,8 @@ const e1rm = (w, r) => r > 0 ? w * (1 + r / 30) : 0;
 const kg = v => (Math.round(v * 10) / 10).toLocaleString('en-IN');
 
 /* ---------- exercise library (own list) ---------- */
-const MUSCLES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Core', 'Full body', 'Cardio'];
-const MH = { Chest: 'Chest', Back: 'Back', Legs: 'Legs', Shoulders: 'Shoulders', Arms: 'Arms', Biceps: 'Biceps', Triceps: 'Triceps', Forearms: 'Forearms', Core: 'Core', 'Full body': 'Full body', Cardio: 'Cardio' };
+const MUSCLES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Core', 'Full body', 'Cardio', 'Running'];
+const MH = { Chest: 'Chest', Back: 'Back', Legs: 'Legs', Shoulders: 'Shoulders', Arms: 'Arms', Biceps: 'Biceps', Triceps: 'Triceps', Forearms: 'Forearms', Core: 'Core', 'Full body': 'Full body', Cardio: 'Cardio', Running: 'Running' };
 const LIB = [
   ['Bench Press (Barbell)', 'Chest', 'Barbell'], ['Incline Bench Press (Dumbbell)', 'Chest', 'Dumbbell'], ['Flat Dumbbell Press', 'Chest', 'Dumbbell'], ['Dumbbell Fly', 'Chest', 'Dumbbell'],
   ['Cable Crossover', 'Chest', 'Cable'], ['Machine Chest Press', 'Chest', 'Machine'], ['Push-up', 'Chest', 'Bodyweight'], ['Chest Dip', 'Chest', 'Bodyweight'], ['Pec Deck', 'Chest', 'Machine'],
@@ -308,7 +308,20 @@ Legs|Hamstring Stretch (seconds)|Bodyweight
 Legs|Calf Stretch (seconds)|Bodyweight
 Arms|Spider Curl (Barbell)|Barbell
 Arms|Overhead Cable Tricep Extension (Hammer Grip)|Cable
-Biceps|Close-Grip Pull-up|Bodyweight`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Biceps|Close-Grip Pull-up|Bodyweight
+Running|Easy Run|Outdoor
+Running|Long Run|Outdoor
+Running|Recovery Run|Outdoor
+Running|Tempo Run|Outdoor
+Running|Progression Run|Outdoor
+Running|Time Trial|Outdoor
+Running|Intervals|Outdoor
+Running|Fartlek|Outdoor
+Running|Hill Repeats|Outdoor
+Running|Strides|Outdoor
+Running|Run-Walk|Outdoor
+Running|Treadmill Run|Machine
+Running|Outdoor Walk|Outdoor`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);
@@ -603,9 +616,11 @@ const RO_BLOCK = new Set(['again', 'hedit', 'del', 'delH', 'addRun', 'delRun', '
 $('view').addEventListener('click', e => { if (!RO()) return; const b = e.target.closest('[data-a],[data-res],[data-rest]'); if (!b) return;
   if (b.dataset.res || b.dataset.rest || RO_BLOCK.has(b.dataset.a)) { e.stopPropagation(); e.preventDefault(); planOverSheet(); } }, true);
 /* how a set is logged: wr = kg × reps, r = reps only, t = time, wd = kg + meters, d = meters */
-const KMAP = { wr: { k: 'wr', lab: 'Reps' }, r: { k: 'r', lab: 'Reps' }, sec: { k: 't', u: 'sec', lab: 'Sec' }, min: { k: 't', u: 'min', lab: 'Min' }, d: { k: 'd', lab: 'Meter' }, wd: { k: 'wd', lab: 'Meter' } };
+/* kt = a run: distance in km (s.km) + time in seconds (s.r); pace comes from both */
+const KMAP = { kt: { k: 'kt', lab: 'Time' }, wr: { k: 'wr', lab: 'Reps' }, r: { k: 'r', lab: 'Reps' }, sec: { k: 't', u: 'sec', lab: 'Sec' }, min: { k: 't', u: 'min', lab: 'Min' }, d: { k: 'd', lab: 'Meter' }, wd: { k: 'wd', lab: 'Meter' } };
 function exType(ex) {
   if (ex.k && KMAP[ex.k]) return KMAP[ex.k];
+  if (ex.muscle === 'Running') return KMAP.kt;
   const n = (ex.name || '').toLowerCase();
   if (n.includes('(seconds)')) return { k: 't', u: 'sec', lab: 'Sec' };
   if (n.includes('(minutes)')) return { k: 't', u: 'min', lab: 'Min' };
@@ -613,22 +628,34 @@ function exType(ex) {
   if (ex.equip === 'Bodyweight' && !n.startsWith('weighted')) return { k: 'r', lab: 'Reps' };
   return { k: 'wr', lab: 'Reps' };
 }
+/* run time typed as 28:30, 28.30 (min.sec) or 1:05:10; a plain number is minutes */
+function parseClock(v) { const t = String(v ?? '').trim(); if (!t) return null; if (!/^\d{1,3}([:.]\d{1,2}){0,2}$/.test(t)) return NaN;
+  const p = t.split(/[:.]/).map(Number); if (p.slice(1).some(x => x > 59)) return NaN;
+  return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 60; }
+const runPace = s => s && s.km > 0 && s.r > 0 ? s.r / s.km : 0;   /* seconds per km */
+const paceTxt = sec => sec ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')} /km` : '--';
+const kmTxt = v => `${+(+v || 0).toFixed(2)} km`;
+/* compare two sets of the same exercise: heavier, then more reps; for a run, the faster pace */
+const setKey = (T, s) => T.k === 'kt' ? (runPace(s) ? 1e6 - runPace(s) : 0) : T.k === 'wr' || T.k === 'wd' ? (s.w || 0) * 1000 + (s.r || 0) : (s.r || 0);
 function fmtSet(ex, s) {
   const t = exType(ex), r = s.r || 0;
+  if (t.k === 'kt') return `${kmTxt(s.km)} · ${fmtDur(r)} (${paceTxt(runPace(s))})`;
   return t.k === 'r' ? `${r} reps` : t.k === 't' ? (t.u === 'sec' ? `${r} sec` : `${r} min`) : t.k === 'd' ? `${r} m` : t.k === 'wd' ? `${kg(s.w || 0)} kg × ${r} m` : `${kg(s.w || 0)} kg × ${r} reps`;
 }
 const thumb = (ex, cls = '') => { const ph = window.exPhoto && exPhoto(ex);
   return ph ? `<span class="thumb photo ${cls}" data-thumb="${ex.id}"><img src="${ph}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb ${cls}" data-thumb="${ex.id}">${window.exImg ? exImg(ex) : ''}</span>`; };
 /* ---------- input limits: one place for every number the app accepts ---------- */
-const LIM = { kg: [0.5, 500], reps: [1, 1500], sec: [1, 3600], min: [1, 300], m: [1, 50000], sets: [1, 12] };
-function setLim(T, f) { return f === 'w' ? LIM.kg : T.k === 't' ? LIM[T.u] : T.k === 'd' || T.k === 'wd' ? LIM.m : LIM.reps; }
-function limMsg(T, f) { const [a, b] = setLim(T, f), u = f === 'w' ? 'kg' : T.k === 't' ? T.u : T.k === 'd' || T.k === 'wd' ? 'meter' : 'reps';
+const LIM = { kg: [0.5, 500], reps: [1, 1500], sec: [1, 3600], min: [1, 300], m: [1, 50000], sets: [1, 12], km: [0.05, 100], run: [10, 86400] };
+function setLim(T, f) { return f === 'km' ? LIM.km : T.k === 'kt' ? LIM.run : f === 'w' ? LIM.kg : T.k === 't' ? LIM[T.u] : T.k === 'd' || T.k === 'wd' ? LIM.m : LIM.reps; }
+function limMsg(T, f) { if (f === 'km') return L('Distance 0.05 se 100 km ke beech daalo', 'Enter a distance between 0.05 and 100 km');
+  if (T.k === 'kt') return L('Time aise likho: 28:30 (min:sec) ya 1:05:10, 10 second se 24 ghante tak', 'Enter the time like 28:30 (min:sec) or 1:05:10, from 10 seconds to 24 hours');
+  const [a, b] = setLim(T, f), u = f === 'w' ? 'kg' : T.k === 't' ? T.u : T.k === 'd' || T.k === 'wd' ? 'meter' : 'reps';
   if (f === 'w') return L(`Weight ${a} se ${b} kg ke beech daalo`, `Enter a weight between ${a} and ${b} kg`);
   if (u === 'reps') return L(`Reps ${a} se ${b} ke beech daalo`, `Enter reps between ${a} and ${b}`);
   return u === 'meter' ? L(`Distance ${a} se ${b} meter ke beech daalo`, `Enter a distance between ${a} and ${b} meters`) : L(`Time ${a} se ${b} ${u} ke beech daalo`, `Enter a time between ${a} and ${b} ${u}`); }
-function okVal(T, f, v) { const [a, b] = setLim(T, f); return v != null && isFinite(v) && v >= a && v <= b && (f === 'w' || Number.isInteger(v)); }
+function okVal(T, f, v) { const [a, b] = setLim(T, f); return v != null && isFinite(v) && v >= a && v <= b && (f === 'w' || f === 'km' || Number.isInteger(v)); }
 /* tidy a typed value: kg to 0.25 steps, everything else to whole numbers */
-function tidy(f, v) { if (v == null) return null; return f === 'w' ? Math.round(v * 4) / 4 : Math.round(v); }
+function tidy(f, v) { if (v == null || !isFinite(v)) return v; return f === 'km' ? Math.round(v * 100) / 100 : f === 'w' ? Math.round(v * 4) / 4 : Math.round(v); }
 /* block characters a number field should never take (minus, plus, exponent) */
 document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('input[type=number]') && ['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault(); }, true);
 document.addEventListener('paste', e => { const t = e.target; if (!t.matches || !t.matches('input[type=number]')) return;
@@ -764,7 +791,17 @@ function bests(exId, beforeTs = Infinity) {
     w = Math.max(w, s.w || 0); e = Math.max(e, e1rm(s.w || 0, s.r || 0)); v = Math.max(v, (s.w || 0) * (s.r || 0)); } }
   return { w, e, v };
 }
+/* a run's records before a time: longest distance and fastest pace (a run of at least 1 km, or the planned distance for short repeats) */
+function runBests(exId, beforeTs = Infinity) {
+  let km = 0, pace = 0;
+  for (const wk of S.workouts) { if (wk.start >= beforeTs) continue; for (const it of wk.items) if (it.ex === exId) for (const s of it.sets) if (s.done) {
+    km = Math.max(km, s.km || 0); const p = runPace(s); if (p && (!pace || p < pace)) pace = p; } }
+  return { km, pace };
+}
 const volOf = w => w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.done ? (s.w || 0) * (s.r || 0) : 0), 0), 0);
+const kmOf = w => w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.done && s.km ? s.km : 0), 0), 0);
+/* the third number on a finished workout: kg volume, or km for a run-only workout */
+const bigStat = w => { const v = volOf(w), k = kmOf(w); return !v && k ? [+k.toFixed(2), L('Distance (km)', 'Distance (km)'), '🏃'] : [kg(v), 'Volume (kg)', '🏋️']; };
 const setsOf = w => w.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0);
 
 /* ---------- UI shell ---------- */
@@ -1576,7 +1613,7 @@ function monthCount() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(
 /* personal records set this week: an exercise beats everything logged for it before that workout */
 function weekPRs() {
   const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-  const val = (ex, s) => { const k = exType(ex).k; return k === 'wr' || k === 'wd' ? (s.w || 0) : (s.r || 0); };
+  const val = (ex, s) => { const k = exType(ex).k; return k === 'kt' ? (s.km || 0) : k === 'wr' || k === 'wd' ? (s.w || 0) : (s.r || 0); };
   let n = 0;
   for (const w of S.workouts) { if (w.start < mon.getTime()) continue;
     for (const it of w.items) { const ex = exById(it.ex), done = it.sets.filter(x => x.done); if (!done.length) continue;
@@ -1667,7 +1704,7 @@ async function storyImage(r) {
     g.fillStyle = '#fff'; g.fillText(t, tx + ts * 1.25 + 28, y + (rowH - 16) / 2 + 2);
     g.font = '30px "Fira Sans", sans-serif'; g.fillStyle = '#9aa1ad'; g.fillText(MH[e.muscle] || e.muscle || '', tx + ts * 1.25 + 28, y + (rowH - 16) / 2 + 40);
     g.font = '44px Anton, Impact, sans-serif'; g.fillStyle = '#8ef14a'; g.textAlign = 'right'; g.fillText(`${n}×`, W - 110, y + (rowH - 16) / 2 + (lg ? -4 : 16));
-    if (lg) { const li = lg.items.find(it => it.ex === e.id), dn = li ? li.sets.filter(x => x.done) : [], T = exType(e), kk = s => T.k === 'wr' || T.k === 'wd' ? (s.w || 0) * 1000 + (s.r || 0) : (s.r || 0), bs = dn.reduce((a, s) => !a || kk(s) > kk(a) ? s : a, null);
+    if (lg) { const li = lg.items.find(it => it.ex === e.id), dn = li ? li.sets.filter(x => x.done) : [], T = exType(e), kk = s => setKey(T, s), bs = dn.reduce((a, s) => !a || kk(s) > kk(a) ? s : a, null);
       if (bs) { g.font = '600 28px "Fira Sans", sans-serif'; g.fillStyle = '#c9ced6'; g.fillText(L('Best: ', 'Best: ') + fmtSet(e, bs), W - 110, y + (rowH - 16) / 2 + 38); } }
     g.textAlign = 'left';
   }
@@ -2092,6 +2129,18 @@ function infoSheet(o) {
 /* tap a column heading in a running exercise: a sheet explains what goes there, with a sample set row and that column lit up */
 function hdInfo(k, it) {
   const ex = exById(it.ex), T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
+  if (T.k === 'kt') {
+    const cols = [['set', 'Set'], ['prev', L('Pichhla', 'Previous')], ['km', 'km'], ['val', 'Time'], ['ck', '✓']], sample = { set: '1', prev: '5 km · 29:10', km: '5', val: '28:30', ck: IS_TICK };
+    const demo = `<div class="is-row" style="grid-template-columns:.6fr 1.3fr .8fr 1fr .6fr">${cols.map(([c, t]) => `<span class="is-c${c === k ? ' on' : ''}"><small>${t}</small><b class="${c === 'ck' ? 'is-ck' : ''}" style="${c === 'prev' ? 'font-size:11px' : ''}">${sample[c]}</b></span>`).join('')}</div><p class="is-cap">${L('Pace: 5:42 /km (apne aap)', 'Pace: 5:42 /km (worked out for you)')}</p>`;
+    const R = {
+      set: { ic: '#', t: 'Set', lead: L('Ek run, ya interval ka ek round.', 'One run, or one round of intervals.'), pts: [L('Intervals me har round ka alag set banao (jaise 6 × 400 m = 6 sets).', 'For intervals make one set per round (e.g. 6 × 400 m = 6 sets).'), L('Set hatana ho to line ko <b>left swipe</b> karo.', 'To remove a set, <b>swipe its line left</b>.')] },
+      prev: { ic: '↺', t: L('Pichhla', 'Previous'), lead: L('Pichhli baar isi set me kitna aur kitne time me.', 'Distance and time of this set last time.'), pts: [L('Box khaali chhod kar <b>✓</b> dabao, to wahi bhar jaata hai.', 'Leave the boxes empty and tap <b>✓</b> to reuse it.')] },
+      km: { ic: 'km', t: 'Distance (km)', lead: L('Kitna daude, km me.', 'How far you went, in km.'), pts: [L('400 m = <b>0.4</b> km, 1.5 km = <b>1.5</b>.', '400 m = <b>0.4</b> km, 1.5 km = <b>1.5</b>.'), L('Watch ya Strava me jo distance aaya, wahi likho.', 'Write what your watch or Strava shows.')] },
+      val: { ic: '⏱', t: 'Time', lead: L('Kitne time me daude.', 'How long it took.'), pts: [L('<b>28:30</b> ya <b>28.30</b> = 28 min 30 sec. 1 ghante se zyada: <b>1:05:10</b>.', '<b>28:30</b> or <b>28.30</b> = 28 min 30 sec. Over an hour: <b>1:05:10</b>.'), L('Sirf <b>28</b> likha to 28 minute.', 'Just <b>28</b> means 28 minutes.'), L('Pace (min per km) app khud nikalta hai.', 'The app works out the pace (min per km).')] },
+      ck: { ic: IS_TICK, t: L('Run poora', 'Run done'), lead: L('Run ya round khatam hote hi <b>✓</b> dabao.', 'Tap <b>✓</b> as soon as the run or round is done.'), pts: [L('Tabhi set gina jaata hai aur rest timer chalta hai.', 'Only then does the set count and the rest timer start.')] }
+    }[k];
+    return R && infoSheet({ ...R, demo });
+  }
   const valLab = T.k === 't' ? (T.u === 'sec' ? L('Sec', 'Sec') : L('Min', 'Min')) : T.k === 'd' || T.k === 'wd' ? 'm' : 'Reps';
   const sample = { set: '2', prev: hasW ? '60×8' : T.k === 't' ? '45' : '12', kg: '62.5', val: T.k === 't' ? '50' : T.k === 'd' || T.k === 'wd' ? '30' : '8', ck: IS_TICK };
   const cols = [['set', 'Set'], ['prev', L('Pichhla', 'Previous')], ...(hasW ? [['kg', 'kg']] : []), ['val', valLab], ['ck', '✓']];
@@ -2156,13 +2205,14 @@ function wkCardsHtml(A) { return `${A.items.length ? tips([...(UI().move ? [['gr
 function wkBind(A, extraClick) {
   view.oninput = e => { const t = e.target;
     if (t.dataset.note != null) { const it = A.items[+t.dataset.note]; if (it) { it.note = t.value.slice(0, 300); if (!it.note) delete it.note; save(); } extraClick && extraClick.input && extraClick.input(e); return; }
-    if (t.dataset.f == null) { extraClick && extraClick.input && extraClick.input(e); return; } const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, v = num(t.value);
-    s[f] = v; const ok = v == null || okVal(exType(exById(it.ex)), f, v);
+    if (t.dataset.f == null) { extraClick && extraClick.input && extraClick.input(e); return; } const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, T0 = exType(exById(it.ex)), v = T0.k === 'kt' && f === 'r' ? parseClock(t.value) : num(t.value);
+    s[f] = v; const ok = v == null || okVal(T0, f, v);
     t.classList.toggle('bad', !ok && t.value !== ''); if (s.done && !ok) { s.done = false; t.closest('.sets').querySelectorAll(`[data-s="${t.dataset.s}"]`).forEach(x => { x.classList.remove('on'); x.parentElement.classList.remove('done'); }); }
     t.closest('.set-row') && t.closest('.set-row').classList.remove('need'); save(); };
   view.onchange = e => { const t = e.target; if (t.dataset.f == null) return; const it = A.items[+t.dataset.i], s = it.sets[+t.dataset.s], f = t.dataset.f, T = exType(exById(it.ex));
     if (t.value === '') { s[f] = null; t.classList.remove('bad'); save(); return; }
-    const v = tidy(f, num(t.value)); s[f] = v; if (v != null && String(v) !== t.value) t.value = v;
+    const clock = T.k === 'kt' && f === 'r', v = clock ? parseClock(t.value) : tidy(f, num(t.value)); s[f] = v;
+    if (v != null && isFinite(v)) { const txt = clock ? fmtDur(v) : String(v); if (txt !== t.value) t.value = txt; }
     if (!okVal(T, f, v)) { t.classList.add('bad'); toast(limMsg(T, f)); } else t.classList.remove('bad'); save(); };
   view.onclick = e => { const h = e.target.closest('[data-hd]'); if (h) return hdInfo(h.dataset.hd, A.items[+h.dataset.i]);
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, si = +b.dataset.s;
@@ -2285,28 +2335,32 @@ function noteSheet(it, done) {
   setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 250);
 }
 function exCard(it, i) {
-  const ex = exById(it.ex), showPrev = CURMODE === 'active', prev = showPrev ? lastSets(it.ex, CUR && CUR._before || Infinity) : null, T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd';
+  const ex = exById(it.ex), showPrev = CURMODE === 'active', prev = showPrev ? lastSets(it.ex, CUR && CUR._before || Infinity) : null, T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd', run = T.k === 'kt';
   const inf = SIA[i];
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>
     ${UI().notes ? noteIcon(it, i) : ''}<button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${noteStrip(it, i)}${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
-    <div class="sets ${T.k === 'wr' || T.k === 'wd' ? '' : 'one'} ${showPrev ? '' : 'noprev'}"><div class="set-h">${[['set', 'Set'], ...(showPrev ? [['prev', 'Pichhla']] : []), ...(T.k === 'wr' || T.k === 'wd' ? [['kg', 'kg']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
+    <div class="sets ${hasW || run ? '' : 'one'} ${run ? 'run' : ''} ${showPrev ? '' : 'noprev'}"><div class="set-h">${[['set', 'Set'], ...(showPrev ? [['prev', 'Pichhla']] : []), ...(hasW ? [['kg', 'kg']] : run ? [['km', 'km']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
-      <div class="n">${j + 1}</div>${showPrev ? `<div class="pv">${p ? fmtSet(ex, p) : '–'}</div>` : ''}
+      <div class="n">${j + 1}</div>${showPrev ? `<div class="pv">${p ? (run ? `${kmTxt(p.km)} · ${fmtDur(p.r || 0)}` : fmtSet(ex, p)) : '–'}</div>` : ''}
+      ${run ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.01" min="0.05" max="100" value="${s.km ?? ''}" placeholder="${p && p.km != null ? p.km : ''}" data-f="km" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} km"></div>` : ''}
       ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.25" min="0.5" max="500" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
-      <div class="${s.done ? 'done' : ''}"><input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}"></div>
-      <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div></div>`; }).join('')}
-    </div><div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button><span class="ex-pr">🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}</span></div></div></div>`;
+      <div class="${s.done ? 'done' : ''}">${run ? `<input type="text" inputmode="decimal" autocomplete="off" value="${s.r != null && isFinite(s.r) ? fmtDur(s.r) : ''}" placeholder="${p && p.r ? fmtDur(p.r) : 'mm:ss'}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} time (min:sec)">` : `<input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}">`}</div>
+      <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div>${run && runPace(s) ? `<p class="run-pace">${L('Pace', 'Pace')} ${paceTxt(runPace(s))}</p>` : ''}</div>`; }).join('')}
+    </div><div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button><span class="ex-pr">🏆 ${run ? (b => b.km ? `${L('Lamba', 'Longest')}: <b>${kmTxt(b.km)}</b> · ${L('Tez', 'Fastest')}: <b>${paceTxt(b.pace)}</b>` : 'PR: –')(runBests(ex.id)) : `PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}`}</span></div></div></div>`;
 }
 function toggleSet(i, si, sure) {
   const it = CUR.items[i], s = it.sets[si], p = CURMODE === 'active' ? prevAt(lastSets(it.ex, CUR._before || Infinity), it.sets.length, si) : null;
   const T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
   const mark = f => { const el = view.querySelector(`input[data-f="${f}"][data-i="${i}"][data-s="${si}"]`); if (el) { el.classList.add('bad'); el.focus(); } };
-  if (!s.done) { if (s.w == null && p && hasW) s.w = p.w; if (s.r == null && p) s.r = p.r; if (!hasW) s.w = null;
+  const run = T.k === 'kt';
+  if (!s.done) { if (s.w == null && p && hasW) s.w = p.w; if (s.r == null && p) s.r = p.r; if (!hasW) s.w = null; if (run && s.km == null && p && p.km != null) s.km = p.km;
+    if (run && s.km == null) { toast(L('Pehle distance (km) likho', 'Enter the distance (km) first')); mark('km'); return; }
+    if (run && !okVal(T, 'km', s.km)) { toast(limMsg(T, 'km')); mark('km'); return; }
     if (hasW && s.w == null) { toast('Pehle weight (kg) likho'); mark('w'); return; }
     if (hasW && !okVal(T, 'w', s.w)) { toast(limMsg(T, 'w')); mark('w'); return; }
-    if (s.r == null) { toast(T.k === 't' ? 'Pehle time likho' : T.k === 'd' || T.k === 'wd' ? 'Pehle meter likho' : 'Pehle reps likho'); mark('r'); return; }
+    if (s.r == null) { toast(T.k === 't' || run ? 'Pehle time likho' : T.k === 'd' || T.k === 'wd' ? 'Pehle meter likho' : 'Pehle reps likho'); mark('r'); return; }
     if (!okVal(T, 'r', s.r)) { toast(limMsg(T, 'r')); mark('r'); return; }
     sure = +sure || 0;
     /* plates go in 2.5 kg steps: any other weight may be a typing slip, so ask once */
@@ -2349,7 +2403,7 @@ function finish() {
   if (openSetsBlock(A, 'Workout khatam karne')) return;
   for (let i = 0; i < A.items.length; i++) { const it = A.items[i], T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
     for (let j = 0; j < it.sets.length; j++) { const s = it.sets[j]; if (!s.done) continue;
-      const f = hasW && !okVal(T, 'w', s.w) ? 'w' : !okVal(T, 'r', s.r) ? 'r' : null;
+      const f = hasW && !okVal(T, 'w', s.w) ? 'w' : T.k === 'kt' && !okVal(T, 'km', s.km) ? 'km' : !okVal(T, 'r', s.r) ? 'r' : null;
       if (f) { toast(`${exById(it.ex).name}, set ${j + 1}: ${limMsg(T, f)}`); const el = view.querySelector(`input[data-f="${f}"][data-i="${i}"][data-s="${j}"]`); if (el) { el.classList.add('bad'); el.scrollIntoView({ block: 'center' }); } return; } } }
   /* exercises added during the workout (and done) that the saved plan doesn't have yet */
   const plan = A.rid && S.routines.find(r => r.id === A.rid), inPlan = new Set(plan ? plan.items.map(x => x.ex) : []);
@@ -2359,10 +2413,12 @@ function finish() {
   A.end = Date.now(); A.items = normGroups(A.items.map(it => { const o = { ...it, sets: it.sets.filter(s => s.done) }; if (o.note != null) { o.note = String(o.note).trim().slice(0, 300); if (!o.note) delete o.note; } return o; }).filter(it => it.sets.length));
   const prs = [];
   for (const it of A.items) { const b = bests(it.ex, A.start), name = exById(it.ex).name; if (!lastSets(it.ex, A.start)) continue;
+    if (exType(exById(it.ex)).k === 'kt') { const rb = runBests(it.ex, A.start), lk = Math.max(...it.sets.map(s => s.km || 0)), fp = Math.min(...it.sets.map(s => runPace(s) || Infinity));
+      if (lk > rb.km) prs.push(L(`${name}: sabse lamba ${kmTxt(lk)}`, `${name}: longest ${kmTxt(lk)}`)); if (isFinite(fp) && rb.pace && fp < rb.pace - .5) prs.push(L(`${name}: sabse tez pace ${paceTxt(fp)}`, `${name}: fastest pace ${paceTxt(fp)}`)); continue; }
     const mw = Math.max(...it.sets.map(s => s.w || 0)), me = Math.max(...it.sets.map(s => e1rm(s.w || 0, s.r || 0)));
     if (mw > b.w && mw > 0) prs.push(`${name}: PR ${kg(mw)} kg`); else if (me > b.e + .01 && me > 0) prs.push(`${name}: best set (est. 1RM ${kg(me)} kg)`); }
   A.prs = prs; S.workouts.push(A); S.active = null; stopRest(); save();
-  modal(`<p class="h">Workout ho gaya! 💪</p><div class="stat"><div><b>${fmtDur((A.end - A.start) / 1000)}</b><span>Time</span></div><div><b>${kg(volOf(A))}</b><span>Volume (kg)</span></div><div><b>${setsOf(A)}</b><span>Sets</span></div></div>
+  modal(`<p class="h">Workout ho gaya! 💪</p><div class="stat"><div><b>${fmtDur((A.end - A.start) / 1000)}</b><span>Time</span></div><div><b>${bigStat(A)[0]}</b><span>${bigStat(A)[1]}</span></div><div><b>${setsOf(A)}</b><span>Sets</span></div></div>
     ${prs.length ? `<p class="h" style="margin-top:14px">Naye record 🏆</p>${prs.map(p => `<p style="margin:4px 0">${esc(p)}</p>`).join('')}` : ''}
     ${added.length || removed.length ? `<div class="plan-add"><p class="h" style="margin:14px 0 6px">${L(`"${esc(plan.name || 'Workout')}" bhi update karna hai?`, `Update "${esc(plan.name || 'Workout')}" too?`)}</p>
       ${added.length ? `<p class="pa-line"><b class="pa-add">+</b><span>${L('Jodi', 'Added')}: ${added.map(it => esc(exById(it.ex).name)).join(', ')}</span></p>` : ''}
@@ -2468,11 +2524,11 @@ function vDetail() {
     <section class="det-hero">
       <p class="det-date">${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
       <h2 class="det-name">${esc(w.name)}</h2>
-      <div class="det-stats"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(w)}</b><span>💪 Sets</span></div><div><b>${kg(volOf(w))}</b><span>🏋️ Volume kg</span></div></div>
+      <div class="det-stats"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(w)}</b><span>💪 Sets</span></div><div><b>${bigStat(w)[0]}</b><span>${bigStat(w)[2]} ${bigStat(w)[1]}</span></div></div>
     </section>
     ${(w.prs || []).length ? `<div class="det-prs"><b>🏆 Naye record</b>${w.prs.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
     <div class="det-list">${(SID = ssInfo(w.items)) && w.items.map((it, k) => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
-      const key = s => T.k === 'wr' || T.k === 'wd' ? (s.w || 0) * 1000 + (s.r || 0) : (s.r || 0), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
+      const key = s => setKey(T, s), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
         ${noteStrip(it)}<div class="det-sets">${it.sets.map((s, j) => `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n">${j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${s === best && done.length > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`).join('')}</div></div>`; }).join('')}</div>
     ${RO() ? '<p class="small mute ro-note">🔒 Plan khatam: ye workout sirf dekh sakte ho.</p><div class="rv-actions rv-dock"><button class="icon-btn" data-a="hshare" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>' : `<div class="rv-actions rv-dock"><button class="btn wide" data-a="again" type="button">↻ Dobara karo</button><button class="btn alt" data-a="hedit" type="button">Edit</button><button class="icon-btn" data-a="hshare" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="icon-btn danger" data-a="del" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>`;
@@ -2558,8 +2614,8 @@ let progEx = null;
 function progPicker(used) {
   let q = '', mus = 'All';
   const info = used.map(e => { const ws = S.workouts.filter(w => w.items.some(it => it.ex === e.id)), T = exType(e), hasW = T.k === 'wr' || T.k === 'wd';
-    const top = Math.max(0, ...ws.flatMap(w => w.items.filter(it => it.ex === e.id).flatMap(it => it.sets.map(s => hasW ? s.w || 0 : s.r || 0))));
-    return { e, n: ws.length, last: Math.max(...ws.map(w => w.start)), top: hasW ? kg(top) + ' kg' : kg(top) + (T.k === 't' ? ' ' + T.u : T.k === 'd' ? ' m' : ' reps') }; });
+    const top = Math.max(0, ...ws.flatMap(w => w.items.filter(it => it.ex === e.id).flatMap(it => it.sets.map(s => T.k === 'kt' ? s.km || 0 : hasW ? s.w || 0 : s.r || 0))));
+    return { e, n: ws.length, last: Math.max(...ws.map(w => w.start)), top: T.k === 'kt' ? kmTxt(top) : hasW ? kg(top) + ' kg' : kg(top) + (T.k === 't' ? ' ' + T.u : T.k === 'd' ? ' m' : ' reps') }; });
   const muscles = MUSCLES.filter(x => used.some(e => e.muscle === x));
   const rows = () => {
     const list = info.filter(o => (mus === 'All' || o.e.muscle === mus) && exScore(o.e, q) > 0).sort((a, b) => (q ? exScore(b.e, q) - exScore(a.e, q) : 0) || b.last - a.last);
@@ -2592,6 +2648,7 @@ function vProgress() {
   if (!progEx || !used.find(e => e.id === progEx)) progEx = used[0].id;
   const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === progEx);
     return { t: w.start, mw: Math.max(...it.sets.map(s => s.w || 0)), mr: Math.max(...it.sets.map(s => s.r || 0)), e: Math.max(...it.sets.map(s => e1rm(s.w || 0, s.r || 0))), best: it.sets.reduce((a, s) => e1rm(s.w || 0, s.r || 0) > e1rm(a.w || 0, a.r || 0) ? s : a) }; });
+  if (exType(exById(progEx)).k === 'kt') return vProgressRun(used);
   const b = bests(progEx), bestSet = sess.reduce((a, s) => s.e > a.e ? s : a, sess[0]);
   const PT = exType(exById(progEx)), hasW = PT.k === 'wr' || PT.k === 'wd', top = sess.map(x => ({ x: x.t, y: hasW ? x.mw : x.mr }));
   const unit = hasW ? 'kg' : PT.k === 't' ? PT.u : PT.k === 'd' ? 'm' : 'reps', bestTop = Math.max(...top.map(p => p.y)), lastTop = top.at(-1).y;
@@ -2606,6 +2663,36 @@ function vProgress() {
   lineChart($('e1Fig'), top, unit, '#8ef14a', true);
   $('progSel').onclick = () => progPicker(used);
   view.querySelectorAll('[data-pst]').forEach(x => x.onclick = () => pstInfo(x.dataset.pst, exById(progEx), b, sess));
+}
+
+/* Progress for a run: longest distance, fastest pace, sessions; graph = the longest run of each day (km) */
+function vProgressRun(used) {
+  const ex = exById(progEx), rb = runBests(progEx);
+  const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === progEx), d = it.sets.filter(s => s.done);
+    return { t: w.start, km: Math.max(0, ...d.map(s => s.km || 0)), tot: d.reduce((a, s) => a + (s.km || 0), 0), pace: Math.min(...d.map(s => runPace(s) || Infinity)) }; });
+  const top = sess.map(x => ({ x: x.t, y: Math.round(x.km * 100) / 100 })), tot = sess.reduce((a, x) => a + x.tot, 0);
+  view.innerHTML = `${streakCard()}
+    <p class="h">Exercise progress</p>
+    <button class="card pg-pick" id="progSel" type="button" aria-haspopup="dialog">${thumb(ex)}<span class="sp"><b>${esc(ex.name)}</b><span class="small mute">Running · ${L(sess.length + ' baar', sess.length + (sess.length === 1 ? ' time' : ' times'))} · ${L('total', 'total')} ${kmTxt(tot)}</span></span><span class="pg-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
+    <div class="stat pg-stat" style="margin-top:10px"><button type="button" class="pst" data-pst="pr" aria-label="Longest: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${+rb.km.toFixed(2)}</b><span>${L('Sabse lamba (km)', 'Longest (km)')}</span></button><button type="button" class="pst" data-pst="rm" aria-label="Pace: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${rb.pace ? paceTxt(rb.pace).replace(' /km', '') : '--'}</b><span>${L('Best pace (/km)', 'Best pace (/km)')}</span></button><button type="button" class="pst" data-pst="ss" aria-label="Sessions: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${sess.length}</b><span>Sessions</span></button></div>
+    <div class="card" style="margin-top:10px"><p class="h" style="margin:0 0 2px;font-size:15px">${L('Har baar ka sabse lamba run (km)', 'Longest run each time (km)')}</p>
+      <p class="small mute" style="margin:0 0 6px">${L('Abhi', 'Latest')}: <b style="color:var(--ink)">${kmTxt(top.at(-1).y)}</b> · Best: <b style="color:var(--ok)">${kmTxt(rb.km)}</b></p>
+      <div class="fig" id="e1Fig"><svg></svg></div></div>`;
+  lineChart($('e1Fig'), top, 'km', '#8ef14a', true);
+  $('progSel').onclick = () => progPicker(used);
+  view.querySelectorAll('[data-pst]').forEach(x => x.onclick = () => runInfo(x.dataset.pst, rb, sess));
+}
+function runInfo(k, rb, sess) {
+  const D = {
+    pr: { ic: '📏', t: L('Sabse lamba run', 'Longest run'), lead: L('Is run me ab tak ka sabse lamba distance, ek set me.', 'The longest distance you have done in one set of this run.'), you: [L('Aapka', 'Yours'), kmTxt(rb.km)],
+      pts: [L('Har round (interval) ek alag set hai, isliye yahan ek set ka distance gina jaata hai.', 'Each round (interval) is its own set, so this counts one set\'s distance.'), L('Isse lamba karoge to workout ke baad 🏆 dikhega.', 'Go longer and you will see 🏆 after the workout.')] },
+    rm: { ic: '⏱', t: L('Best pace', 'Best pace'), lead: L('1 km kitne time me: jitna kam, utna tez.', 'Time per 1 km: the lower, the faster.'),
+      demo: `<div class="is-formula"><span>5 km</span><i>+</i><span>28:30</span><i>=</i><b>5:42 /km</b></div><p class="is-cap">${L('Time ÷ distance = pace (app khud nikalta hai)', 'Time ÷ distance = pace (the app works it out)')}</p>`, you: [L('Aapka', 'Yours'), paceTxt(rb.pace)],
+      pts: [L('Sirf km aur time bharo, pace apne aap aata hai.', 'Just fill in km and time; the pace comes by itself.'), L('Easy run dheere hi karo: har run tez nahi hona chahiye.', 'Keep easy runs easy: not every run should be fast.')] },
+    ss: { ic: '📅', t: 'Sessions', lead: L('Kitne alag workouts me ye run kiya.', 'How many different workouts had this run.'), you: [L('Ab tak', 'So far'), L(`${sess.length} baar`, `${sess.length} ${sess.length === 1 ? 'time' : 'times'}`)],
+      pts: [L('Ek workout me kitne bhi rounds karo, woh <b>1 session</b> gina jaata hai.', 'However many rounds in one workout, it counts as <b>1 session</b>.')] }
+  }[k];
+  if (D) infoSheet(D);
 }
 
 /* ---------- running ---------- */
@@ -2681,7 +2768,7 @@ function vTrashItem() {
   view.innerHTML = `<button class="back-link" data-a="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Wapas</button>
     <div class="tr-banner">🗑 Ye ${isW ? 'history workout' : 'saved workout'} delete hua hai · ${trashLeft(t)} din me hamesha ke liye hat jayega</div>
     ${isW ? `<section class="det-hero"><p class="det-date">${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
-      <h2 class="det-name">${esc(it.name || 'Workout')}</h2><div class="det-stats"><div><b>${fmtDur((it.end - it.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(it)}</b><span>💪 Sets</span></div><div><b>${kg(volOf(it))}</b><span>🏋️ Volume kg</span></div></div></section>
+      <h2 class="det-name">${esc(it.name || 'Workout')}</h2><div class="det-stats"><div><b>${fmtDur((it.end - it.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(it)}</b><span>💪 Sets</span></div><div><b>${bigStat(it)[0]}</b><span>${bigStat(it)[2]} ${bigStat(it)[1]}</span></div></div></section>
       <div class="det-list">${it.items.map(x => { const ex = exById(x.ex); return `<div class="card det-ex"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b><br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)}</span></span></div>
         <div class="det-sets">${x.sets.map((st, j) => `<div class="det-set"><span class="ds-n">${j + 1}</span><b>${fmtSet(ex, st)}</b></div>`).join('')}</div></div>`; }).join('')}</div>`
     : `<div class="rv-head"><h2 class="rv-name">${esc(it.name || 'Bina naam ka workout')}</h2><p class="rc-meta">${it.items.length} exercises · ${it.items.reduce((a, x) => a + (+x.sets || 0), 0)} sets</p></div>
@@ -2721,10 +2808,10 @@ function hSave(w) {
   if (!D.items.length) return err(D.id === 'new' ? 'Kam se kam ek exercise jodo (neeche "+ Exercise jodo" dabao).' : 'Kam se kam ek exercise chahiye. Poora hatana ho to Delete use karo.');
   if (openSetsBlock(D, 'Save karne')) return false;
   for (let a = 0; a < D.items.length; a++) { const it = D.items[a], T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
-    for (let b = 0; b < it.sets.length; b++) { const x = it.sets[b], f = hasW && !okVal(T, 'w', x.w) ? 'w' : !okVal(T, 'r', x.r) ? 'r' : null;
+    for (let b = 0; b < it.sets.length; b++) { const x = it.sets[b], f = hasW && !okVal(T, 'w', x.w) ? 'w' : T.k === 'kt' && !okVal(T, 'km', x.km) ? 'km' : !okVal(T, 'r', x.r) ? 'r' : null;
       if (f) { const el = view.querySelector(`input[data-f="${f}"][data-i="${a}"][data-s="${b}"]`); if (el) { el.classList.add('bad'); el.scrollIntoView({ block: 'center' }); } toast(`${exById(it.ex).name}, set ${b + 1}: ${limMsg(T, f)}`); return false; } } }
   if (!w) { w = { id: uid() }; S.workouts.push(w); }   /* a workout typed in from History */
-  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, done: true })) }; if (it.g) o.g = it.g; const n = String(it.note || '').trim().slice(0, 300); if (n) o.note = n; return o; })) });
+  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, ...(x.km != null ? { km: x.km } : {}), done: true })) }; if (it.g) o.g = it.g; const n = String(it.note || '').trim().slice(0, 300); if (n) o.note = n; return o; })) });
   S.workouts.sort((x, y) => x.start - y.start); const isNew = hDraft.id === 'new'; hDraft = null; save(); toast(isNew ? 'Workout History me jud gaya ✓' : 'Workout update ho gaya ✓'); return true;
 }
 /* leaving the edit page with changes: save / throw away / keep editing */

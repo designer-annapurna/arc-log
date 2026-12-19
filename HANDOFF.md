@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v93**.
+   The current version is **v94**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -435,6 +435,13 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Sheets:** a sheet dragged down whose close was refused (picker → "Chunte raho") slides back up.
 - `render()` clears `view.oninput/onchange` (a running workout's handlers threw on PT form inputs).
 - Tests: `t79`.
+
+### v94: Running section (PT Phase 1, step 1)
+- **Owner's Phase 1 list (19 Dec), agreed:** A diet form (separate form), B diet plan (admin: targets, Indian food list, meal-wise plan with 2-3 options, templates, notes, history), C client diet: "Aaj ka diet" card, meal ticks, swap option, diet % in Sunday check-in, calories/protein shown to the client too (17 water tracker and 18 grocery list dropped), D training plan: weekly plan from the coach, "Aaj ka workout", rest day, "Week 3 / 12" counter, running plans, "naya plan aaya" (25 phases dropped), E coach note on workouts, coach card, welcome message, WhatsApp button, F monthly body measurements + graph, monthly report card, milestones, G plan end date for the client, PT "gold" look. Order: Running → training plan → diet → the rest.
+- **Running group** in the library (`muscle: 'Running'`, picker chip "Running"): Easy Run, Long Run, Recovery Run, Tempo Run, Progression Run, Time Trial, Intervals, Fartlek, Hill Repeats, Strides, Run-Walk, Treadmill Run, Outdoor Walk. Gemini images (shoes on) + steps in both languages.
+- **Set type `kt`** (any Running exercise, or `k: 'kt'`): `s.km` = distance (0.05–100, 2 decimals) and `s.r` = time in **seconds** (10 s–24 h). The time box is text: 28:30, 28.30 (min.sec), 1:05:10, or a plain number = minutes (`parseClock`), shown back as m:ss (`fmtDur`). Pace = r / km (`runPace`, `paceTxt`). One set = one run or one round of intervals. `hasW` stays false for runs, so kg volume / 1RM ignore them.
+- Running workout: columns Set · Pichhla · km · Time · ✓, pace line under a filled set, footer "Lamba / Tez" (`runBests`). Finish: PRs "sabse lamba" / "sabse tez pace". Finished-workout third number is km when there is no kg volume (`bigStat`). History detail shows "5 km · 28:30 (5:42 /km)". Progress for a run: Longest (km), Best pace, Sessions, graph of the longest run per day (`vProgressRun`, info sheets `runInfo`). Column info sheets explain km / time typing. Admin `setText` and type list know `kt`. `ai-guide.txt`: Running rules + list (350).
+- Tests: `t80`.
 
 ## 9. Ideas for later (from the PT discussion)
 
