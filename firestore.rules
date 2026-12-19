@@ -78,7 +78,7 @@ service cloud.firestore {
       let a = d.a;
       return changed().hasOnly(['a', 'submittedAt', 'updatedAt']) && d.updatedAt == request.time
         && (!changed().hasAny(['submittedAt']) || d.submittedAt == request.time)
-        && a is map && a.keys().hasOnly(['name', 'age', 'gender', 'hUnit', 'heightCm', 'weightKg', 'targetKg', 'goal', 'goals', 'train', 'level', 'daysPerWeek', 'sessionMin', 'setup',
+        && a is map && a.keys().hasOnly(['name', 'age', 'gender', 'hUnit', 'heightCm', 'weightKg', 'targetKg', 'goal', 'goals', 'train', 'level', 'runLevel', 'daysPerWeek', 'sessionMin', 'setup',
              'injuries', 'injuryNote', 'conditions', 'conditionNote', 'diet', 'sleepHrs', 'job', 'smoke', 'alcohol', 'tobacco', 'habitNote'])
         && str(a, 'name', 40) && str(a, 'gender', 20) && str(a, 'injuryNote', 500) && str(a, 'conditionNote', 500) && str(a, 'habitNote', 500)
         && (!('goals' in a) || (a.goals is list && a.goals.size() <= 5))

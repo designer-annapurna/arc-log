@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v90**.
+   The current version is **v91**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -414,6 +414,17 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Plan editor cards** show body part · equipment under the name.
 - **Workout cards** (My workouts and the share list) always have "Sab dikhao" when they have exercises, also short supersets that were cut off with "…".
 - Tests: `t77`.
+
+### v91: owner's list of 19 Dec
+- **PT form:** "Goal aur level" card now asks Goal first, then "Kya karna chahte ho?" (Gym / Running / Hybrid), then the level: Gym → "Training ka level", Running → "Running ka level" (Beginner = new / under 5 km non-stop, Intermediate = 5–10 km regularly, Advanced = half marathon+), Hybrid → both. New field `a.runLevel` (Firestore rules: `runLevel` added to the `ptFormOk` key list; **rules must be published before this app version**). Run-only forms save no `level`. Old forms (train run + `level`) are read as running level. Admin shows it via `lvlOf(a)` (also in the AI profile prompt).
+- **Exercise name = photo:** tapping an exercise name (class `exn`, `data-exn`) opens the how-to page wherever the photo does (plan view, plan editor, running workout, History detail, deleted items). Not in the picker (a tap there picks).
+- **Instructions made visual:** the column / Progress "i" sheets are now `infoSheet()`: icon, one-line meaning, a sample set row with that column lit (or PR bars / 1RM formula / session dots), "Aapka …" box, short tick points. Page hints are `tips()` rows with a gesture icon (swipe, grip, chain, ⋮, note, tap). How-to steps: first sentence bold, joined by a line.
+- **New user:** only one example plan, "Full body (example)" (Leg Press, Bench Press, Lat Pulldown, DB Shoulder Press, DB Curl, Tricep Pushdown).
+- **Back on a running workout:** never leaves. A `CloseWatcher` sits on the running-workout page while no sheet is open (Android back goes to it first), plus the old history guard; both open `exitAsk()`: Finish / Cancel explained, "Workout jaari rakho".
+- **Swipe Delete:** Delete fires on finger lift; the same tap's click then landed on the new confirm sheet's backdrop and closed it (worse after a long hold). Now a sheet ignores backdrop taps for 450 ms after opening, a short `GHOST` window eats that click, long-press menu / text selection are blocked on swipe rows, and Delete also works from the click if the lift was lost.
+- **Picker:** closing it (back, tap outside, drag down) with picked but not added exercises asks: "Haan, jodo" / "Nahi, chhod do" / "Chunte raho". Modal API: `m._ask()` + `m._guard(proceed)`; `close(true)` skips the guard.
+- **Tour:** `tourStart()` — 14 steps (welcome, weekly ring, Abhi shuru karo, Plan banao, Mere workouts, running-workout picture, how-to picture, History, PT, Progress, More, profile, "Tour dobara", done) with Aage / Peeche / Skip; spotlight on the real element. Auto once for a new user (no workouts / runs) after login (`S.settings.tourSeen`); More → "App ka tour". Back / Escape ends it. Tests: the mock sets `arclog_notour` unless the page URL has `?tour`.
+- Tests: `t78`.
 
 ## 9. Ideas for later (from the PT discussion)
 
