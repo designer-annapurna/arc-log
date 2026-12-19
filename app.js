@@ -845,9 +845,8 @@ addEventListener('popstate', e => {
     ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
     askLeaveH(() => history.back(), true); return; }
   if (tab === 'history' && String(sub).startsWith('e:') && (e.state || ROOT).s !== sub) hDraft = null;
-  if (tab === 'pt' && (sub === 'form' || sub === 'ci') && (e.state || ROOT).s !== sub && ptDirty()) {
-    ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
-    askLeavePT(() => history.back(), true); return; }
+  /* PT form / check-in: back only keeps a draft on the phone, it never sends */
+  if (tab === 'pt' && (sub === 'form' || sub === 'ci') && (e.state || ROOT).s !== sub && ptDirty()) { if (ptDraftKeep()) toast(L('Draft save hua. Form abhi bheja nahi gaya.', 'Draft saved. The form has not been sent.')); PTD = null; }
   if (tab === 'workout' && sub === 'routine' && (e.state || ROOT).s !== 'routine' && editDirty() && !dropEmptyOk()) {
     /* step forward again to the editor's own entry (made by a tap, so the phone's back button respects it) and ask there */
     ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
@@ -877,8 +876,8 @@ function exitAsk() {
   const { m } = modal(`<div class="xa"><span class="xa-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></span>
     <p class="xa-t">${L('Workout abhi chal raha hai', 'Your workout is still running')}</p>
     <p class="xa-d">${L('Back dabane se workout band nahi hota. Workout ke sabse neeche ye 2 button hain:', 'Back does not end a workout. At the bottom of the workout there are 2 buttons:')}</p>
-    <div class="xa-ways"><div class="xa-w ok"><b>✓ Finish</b><span>${L('Jo sets ✓ kiye, woh History me save honge', 'Sets you ticked ✓ are saved to History')}</span></div>
-      <div class="xa-w bad"><b>✕ Cancel</b><span>${L('Workout hat jayega, kuch save nahi hoga', 'The workout is removed, nothing is saved')}</span></div></div>
+    <div class="xa-ways"><div class="xa-w bad"><b>✕ Cancel</b><span>${L('Workout hat jayega, kuch save nahi hoga', 'The workout is removed, nothing is saved')}</span></div>
+      <div class="xa-w ok"><b>✓ Finish</b><span>${L('Jo sets ✓ kiye, woh History me save honge', 'Sets you ticked ✓ are saved to History')}</span></div></div>
     <p class="xa-note">${L('App band kar doge to bhi workout yahin ruka rahega. Wapas aakar wahin se continue karo.', 'If you close the app, the workout waits here. Come back and carry on.')}</p>
     <button class="btn wide" data-a="stay" type="button">${L('Workout jaari rakho', 'Keep going')}</button></div>`,
     (e, close) => { if (e.target.closest('[data-a=stay]')) close(); });
@@ -1024,7 +1023,8 @@ function sheetIn(m, close) {
       if (!drag) { if (dy > 10 && dy > Math.abs(x - x0)) { drag = true; sh.style.transition = 'none'; } else if (Math.abs(dy) > 10 || Math.abs(x - x0) > 10) { y0 = null; return; } else return; }
       if (e && e.cancelable) e.preventDefault(); sh.style.transform = `translateY(${Math.max(0, dy)}px)`; };
     const end = () => { if (y0 == null) return; y0 = null; if (!drag) return;
-      if (dy > Math.min(140, sh.offsetHeight * .3)) close(); else { sh.style.transition = 'transform .2s ease'; sh.style.transform = ''; }
+      /* a sheet that asked before closing (picker with picks) stays: slide it back up */
+      if (dy > Math.min(140, sh.offsetHeight * .3)) close(); if (m.isConnected) { sh.style.transition = 'transform .2s ease'; sh.style.transform = ''; }
       blockUntil = Date.now() + 350; drag = false; };
     sh.addEventListener('touchstart', e => e.touches.length === 1 && start(e.touches[0].clientX, e.touches[0].clientY, e.target), { passive: true });
     sh.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
@@ -1049,6 +1049,8 @@ function render() {
   if (!S || LOCKED()) return;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
+  /* the plan editor and a running workout set these; another page (PT form) must not get their stale handlers */
+  view.oninput = view.onchange = null;
   if (RO() && (tab === 'workout' || tab === 'run')) { vPlanOver(); profBtn(); return; }
   if (RO() && tab === 'history' && String(sub).startsWith('e:')) { hDraft = null; sub = sub === 'e:new' ? null : sub.slice(2); }
   if (RO() && tab === 'more' && sub && sub !== 'profile') sub = null;
@@ -1123,18 +1125,24 @@ function ptDraft(kind) {
   else { const c = ptThisCi(), lastW = PT && PT.checks.length ? PT.checks[PT.checks.length - 1].weightKg : PT && PT.doc && PT.doc.a ? PT.doc.a.weightKg : '';
     v = c ? { weightKg: c.weightKg, energy: c.energy, pain: c.pain, painNote: c.painNote || '', feedback: c.feedback, feedbackNote: c.feedbackNote || '', nextDays: c.nextDays, nextNote: c.nextNote || '' }
       : { weightKg: lastW || '', energy: 0, pain: null, painNote: '', feedback: '', feedbackNote: '', nextDays: PT && PT.doc && PT.doc.a ? PT.doc.a.daysPerWeek : null, nextNote: '' }; }
-  PTD = { kind, week: kind === 'ci' ? ymd(sundayOf()) : null, v, snap: JSON.stringify(v), err: {} };
+  const snap = JSON.stringify(v), kept = ptDraftGet(kind);
+  if (kept) v = { ...v, ...kept.v };
+  PTD = { kind, week: kind === 'ci' ? ymd(sundayOf()) : null, v, snap, err: {}, kept: !!kept };
   return PTD;
 }
-function askLeavePT(then, noHist) {
-  if (document.querySelector('.modal.leave')) return;
-  const { m: lm } = modal(`<p class="h">${PTD && PTD.kind === 'ci' ? 'Check-in' : 'Form'} save karna hai?</p><p class="small mute" style="margin-top:-4px">Aapne kuch bhara hai jo abhi save nahi hua.</p>
-    <button class="btn wide" data-a="save" type="button" style="margin-top:10px">Haan, save karo</button>
-    <button class="btn red wide" data-a="drop" type="button" style="margin-top:8px">Nahi, chhod do</button>
-    <button class="btn alt wide" data-a="stay" type="button" style="margin-top:8px">Bharte raho</button>`, (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close();
-      if (a.dataset.a === 'save') ptSave(true).then(ok => { if (ok) setTimeout(then, 80); });
-      if (a.dataset.a === 'drop') { PTD = null; setTimeout(then, 80); toast('Jo bhara tha vo hata diya'); } }, noHist);
-  lm.classList.add('leave'); if (noHist) lm.classList.add('nohist');
+/* draft on the phone: back / leaving the form keeps what was filled (nothing is sent); only the submit button sends, and only when complete */
+const ptDraftKey = kind => USER ? `arclog_ptd_${USER.uid}_${kind}${kind === 'ci' ? '_' + ymd(sundayOf()) : ''}` : null;
+function ptDraftGet(kind) { try { const k = ptDraftKey(kind), d = k && JSON.parse(localStorage.getItem(k) || 'null'); return d && d.v ? d : null; } catch (e) { return null; } }
+function ptDraftKeep() { if (!PTD) return false; try { const k = ptDraftKey(PTD.kind); if (!k) return false;
+  if (JSON.stringify(PTD.v) === PTD.snap) { localStorage.removeItem(k); return false; } localStorage.setItem(k, JSON.stringify({ v: PTD.v, at: Date.now() })); return true; } catch (e) { return false; } }
+function ptDraftDrop(kind) { try { const k = ptDraftKey(kind); if (k) localStorage.removeItem(k); } catch (e) { } }
+/* the submit button says how much is left; it stays tappable (a tap shows what is missing) */
+function ptCta() { const b = view.querySelector('[data-a=ptSave]'); if (!b || !PTD || b.disabled) return; const n = Object.keys(ptCheck()).length;
+  b.classList.toggle('pt-cta-wait', n > 0); const base = b.dataset.base || (b.dataset.base = b.textContent);
+  b.textContent = n ? L(`${base} · ${n} baaki`, `${base} · ${n} left`) : base; }
+function askLeavePT(then) {
+  if (ptDraftKeep()) toast(L('Draft save hua. Form abhi bheja nahi gaya.', 'Draft saved. The form has not been sent.'));
+  PTD = null; then();
 }
 
 /* ---------- link ?mode=pt ---------- */
@@ -1286,7 +1294,7 @@ function vPTForm() {
   if (!PT) return ptLoading();
   const D = ptDraft('form'), v = D.v, edit = ptSubmitted();
   view.innerHTML = `${backBtn(edit ? 'Form edit karo' : 'PT assessment form')}
-    <p class="small mute" style="margin:-4px 0 14px">Sab sawaal zaroori hain, sirf notes chhod sakte ho. Hinglish ya English, jaise chaho likho.</p>
+    <p class="small mute" style="margin:-4px 0 14px">Sab sawaal zaroori hain, sirf notes chhod sakte ho. Hinglish ya English, jaise chaho likho.</p>${ptDraftNote(D)}
     <form class="pt-form" id="ptF" novalidate>
     <fieldset class="card"><legend class="h">Aapke baare me</legend>
       <label class="l" for="ptN">Naam</label><input class="in" id="ptN" data-f="name" maxlength="40" autocomplete="name" value="${esc(v.name)}">${fErr('name')}
@@ -1332,7 +1340,7 @@ function ptLevels(v) {
 function vPTCi() {
   const D = ptDraft('ci'), v = D.v, sun = ymd(sundayOf()), edit = !!ptThisCi();
   view.innerHTML = `${backBtn(edit ? 'Check-in edit karo' : 'Sunday check-in')}
-    <p class="small mute" style="margin:-4px 0 14px">Sunday ${ptDay(sun)} wala hafta. Sach-sach bharo, isi se agle hafte ka plan banega.</p>
+    <p class="small mute" style="margin:-4px 0 14px">Sunday ${ptDay(sun)} wala hafta. Sach-sach bharo, isi se agle hafte ka plan banega.</p>${ptDraftNote(D)}
     <form class="pt-form" id="ptF" novalidate>
     <fieldset class="card"><legend class="h">Body</legend>
       <label class="l" for="ciW">Aaj ka weight (kg)</label><input class="in" id="ciW" data-f="weightKg" type="number" inputmode="decimal" min="25" max="250" step="0.1" value="${esc(v.weightKg)}">${fErr('weightKg')}
@@ -1352,8 +1360,8 @@ function ptWire() {
   const f = $('ptF'), v = PTD.v;
   f.oninput = e => { const k = e.target.dataset.f; if (!k) return; v[k] = e.target.value; const ek = k === 'ft' || k === 'inch' || k === 'heightCm' ? 'height' : k === 'injuryNote' ? 'injuries' : k === 'conditionNote' ? 'conditions' : k === 'painNote' ? 'pain' : k === 'feedbackNote' ? 'feedback' : k === 'nextNote' ? 'nextDays' : k;
     if (PTD.err[ek]) { PTD.err[ek] = ''; const p = $('pe_' + ek); if (p) p.textContent = ''; } };
-  f.onchange = f.oninput;
-  view.onclick = e => {
+  f.onchange = f.oninput; f.addEventListener('input', () => ptCta()); setTimeout(ptCta, 0);
+  view.onclick = e => { setTimeout(ptCta, 0);
     if (e.target.closest('[data-a=back]')) return history.back();
     if (e.target.closest('[data-a=ptSave]')) return ptSave();
     const c = e.target.closest('.pt-chips [data-v]'); if (!c) return;
@@ -1367,6 +1375,7 @@ function ptWire() {
     if (k === 'pain' || k === 'feedback' || k === 'train') keepScroll();
   };
 }
+const ptDraftNote = D => D.kept ? `<p class="pt-draft" data-noi18n>${L('📝 <b>Draft:</b> pichhli baar ka bhara hua yahan hai. Abhi bheja nahi gaya. Sab bhar ke neeche button dabao.', '📝 <b>Draft:</b> what you filled last time is here. It has not been sent. Fill everything and tap the button below.')}</p>` : '';
 const keepScroll = () => { const y = scrollY; render(); scrollTo(0, y); };
 /* checks; returns { field: message } */
 function ptCheck() {
@@ -1411,14 +1420,14 @@ async function ptSave(noNav) {
         train: v.train, goals: v.goals.slice(0, 5), ...(v.train !== 'run' ? { level: v.level } : {}), ...(v.train !== 'gym' ? { runLevel: v.runLevel } : {}), daysPerWeek: +v.daysPerWeek, sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 10), injuryNote: clip(v.injuryNote, 500),
         conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job, smoke: v.smoke, alcohol: v.alcohol, ...(v.tobacco ? { tobacco: v.tobacco } : {}), habitNote: clip(v.habitNote, 500) };
       const r = await window.cloudPT.saveA(a, first);
-      PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null;
+      PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null; ptDraftDrop('form');
       toast(r === 'queued' ? 'Phone me save hua, net aate hi Abhinav ko chala jayega' : first ? 'Form Abhinav ko chala gaya ✓' : 'Form save ho gaya ✓');
     } else {
       const id = ymd(sundayOf()), old = ptThisCi();
       const c = { week: old ? old.week : PT.checks.filter(x => x.id < id).length + 1, weightKg: kg1(ptNum(v.weightKg)), energy: +v.energy, pain: !!v.pain, painNote: v.pain ? clip(v.painNote, 500) : '',
         feedback: v.feedback, feedbackNote: clip(v.feedbackNote, 500), nextDays: +v.nextDays, nextNote: clip(v.nextNote, 300) };
       const r = await window.cloudPT.checkin(id, c, !old);
-      PT.checks = [...PT.checks.filter(x => x.id !== id), { ...c, id, at: old ? old.at : Date.now(), updatedAt: Date.now() }].sort((x, y) => x.id < y.id ? -1 : 1); ptKeep(); PTD = null;
+      PT.checks = [...PT.checks.filter(x => x.id !== id), { ...c, id, at: old ? old.at : Date.now(), updatedAt: Date.now() }].sort((x, y) => x.id < y.id ? -1 : 1); ptKeep(); PTD = null; ptDraftDrop('ci');
       toast(r === 'queued' ? 'Phone me save hua, net aate hi chala jayega' : old ? 'Check-in save ho gaya ✓' : 'Check-in Abhinav ko chala gaya ✓');
     }
     if (!noNav && tab === 'pt' && (sub === 'form' || sub === 'ci')) history.back();

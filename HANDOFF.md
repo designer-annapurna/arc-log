@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v92**.
+   The current version is **v93**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -428,6 +428,13 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 
 ### v92
 - Running-workout back sheet (`exitAsk`) has no Finish / Cancel buttons any more (it only explains the two buttons at the bottom of the workout) and just "Workout jaari rakho". Back while the sheet is up closes only the sheet: the sheet opens its own `CloseWatcher` (destroyed when the sheet goes); the page watcher comes back after it. `t78` checks back → sheet → back → closed → back → sheet.
+
+### v93
+- **PT form / check-in:** back, a tab tap or the profile button never sends and never asks: `ptDraftKeep()` stores the draft on the phone (`localStorage arclog_ptd_<uid>_form` / `_ci_<sunday>`), toast "Draft save hua. Form abhi bheja nahi gaya." Opening the form again merges the draft and shows a yellow "Draft" note. Only the submit button sends, only when `ptCheck()` is empty; the button shows "Form bhejo · N baaki" (grey) until then (`ptCta()`). A successful send deletes the draft. (The old save / discard sheet `askLeavePT` is now just keep-draft-and-go.)
+- **Exit sheet:** Cancel box first, then Finish (same order as the buttons at the bottom of the workout).
+- **Sheets:** a sheet dragged down whose close was refused (picker → "Chunte raho") slides back up.
+- `render()` clears `view.oninput/onchange` (a running workout's handlers threw on PT form inputs).
+- Tests: `t79`.
 
 ## 9. Ideas for later (from the PT discussion)
 
