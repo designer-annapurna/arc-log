@@ -2,6 +2,15 @@
 
 Read this file fully before you change anything. It is everything the previous Claude session knew about this project.
 
+## 0. Start here (state on 20 Dec 2026)
+
+- **Live:** v97 (arc-log `?v=97`, sw `arclog-v97`, arc-admin loads `/arc-log/admin.js?v=97`). Firestore rules live = `firestore.rules` in this repo (header says v96; v97 changed no rules).
+- **PT Phase 1 progress (owner's list, see v94 note):** done: Running, D training plan (v95), A + B + C diet (v96). **Next, when he says go: E** (coach note on a client's workout, coach card on the client's PT tab, welcome message when PT starts, WhatsApp button to the coach), **F** (monthly body measurements + graph, monthly report card, milestones), **G** (plan end date shown to the client, PT "gold" look). Ask him the order before starting if he does not say.
+- **Last changes (v97):** report title with the client's name + closed by default, form-card tags on separate lines, admin send box no longer sticky. Details in the v94–v97 notes at the end of section 8.
+- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=97/?v=98/g; s/arclog-v97/arclog-v98/'`). Add a `### v98` note to this file and a Playwright test in `dev/` (pattern: `dev/t83.py`, `dev/t84.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
+- **If you add a Firestore collection or field a client writes**, the rules must allow it and must be published in Firebase console → Firestore → Rules (the owner can paste them; never ask for his password).
+- **Replies to the owner:** short Roman Hinglish, one line per point he asked, plus screenshots of the changed screens.
+
 ## 1. Who you are working with
 
 - **Owner:** Abhinav Vyas. He is a fitness creator (Instagram @the_abhinav_arc, YouTube @The_Abhinav_Arc) and a personal trainer.
