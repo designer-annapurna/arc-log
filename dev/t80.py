@@ -1,0 +1,57 @@
+# v94: Running section in the picker; a run set = km + time (28:30 / 28.30 / 1:05:10), pace worked out; PRs (longest, fastest pace); history, progress, info sheets
+import asyncio, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from t50 import route
+from playwright.async_api import async_playwright
+OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch(); ctx=await b.new_context(viewport={'width':390,'height':844}, device_scale_factor=2); await ctx.route('**/*', route)
+    pg=await ctx.new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)+' @ '+(e.stack or '')[:200]))
+    await pg.goto('http://app.test/index.html'); await pg.wait_for_timeout(300)
+    await pg.click('#tSignup'); await pg.fill('#aEmail','v94@x.com'); await pg.fill('#aPw','secret1'); await pg.fill('#aName','Ravi'); await pg.fill('#aAge','30'); await pg.click('[data-gfor=aGender] [data-gv="Male"]'); await pg.fill('#aPhone','9876500094'); await pg.click('#aGo'); await pg.wait_for_timeout(3000)
+    print('1 lib', await pg.evaluate("App.lib().filter(e=>e.muscle==='Running').map(e=>e.name+(window.exPhoto&&exPhoto(e)?'':'(no photo)')+':'+((window.exSteps&&exSteps(e))||[]).length).join(' | ')"))
+    await pg.click('[data-a=empty]'); await pg.wait_for_timeout(500)
+    await pg.click('.add-fab'); await pg.wait_for_timeout(400)
+    await pg.click('#pkF [data-m=Running]'); await pg.wait_for_timeout(300)
+    print('1b picker running', await pg.locator('#pkL .pick').count()); await pg.screenshot(path=OUT+'/v94-1-picker.png')
+    await pg.locator('#pkL .pick', has_text='Easy Run').first.click(); await pg.locator('#pkL .pick', has_text='Intervals').first.click(); await pg.click('#pkOk'); await pg.wait_for_timeout(500)
+    print('2 headers', await pg.locator('.ex').first.locator('.set-h .hd').all_inner_texts())
+    km=pg.locator('input[data-f=km][data-i="0"][data-s="0"]'); tm=pg.locator('input[data-f=r][data-i="0"][data-s="0"]')
+    await km.fill('5'); await tm.fill('28.30'); await tm.dispatch_event('change'); await pg.wait_for_timeout(100)
+    print('2b time normalised', await tm.input_value(), await pg.evaluate("JSON.stringify(App.getS().active.items[0].sets[0])"))
+    await tm.fill('99:99'); await tm.dispatch_event('change'); await pg.wait_for_timeout(200); print('2c bad time', await pg.inner_text('.toast'))
+    await tm.fill('28:30'); await tm.dispatch_event('change')
+    await pg.locator('[data-a=ck][data-i="0"][data-s="0"]').click(); await pg.wait_for_timeout(300)
+    print('2d pace line', await pg.locator('.run-pace').first.inner_text())
+    # intervals: km missing → asks
+    await pg.locator('input[data-f=r][data-i="1"][data-s="0"]').fill('1:45'); await pg.locator('[data-a=ck][data-i="1"][data-s="0"]').click(); await pg.wait_for_timeout(300)
+    print('3 no km', await pg.inner_text('.toast'))
+    await pg.locator('input[data-f=km][data-i="1"][data-s="0"]').fill('0.4'); await pg.locator('[data-a=ck][data-i="1"][data-s="0"]').click(); await pg.wait_for_timeout(300)
+    await pg.screenshot(path=OUT+'/v94-2-active.png')
+    await pg.click('[data-hd=val][data-i="0"]'); await pg.wait_for_timeout(300); print('4 time sheet', (await pg.inner_text('.modal .is-sheet'))[:120].replace('\n',' / ')); await pg.screenshot(path=OUT+'/v94-4-info.png'); await pg.click('.modal [data-a=ok]'); await pg.wait_for_timeout(300)
+    if await pg.locator('#rest [data-r=skip]').count(): await pg.click('#rest [data-r=skip]')
+    await pg.click('[data-a=finish]'); await pg.wait_for_timeout(700)
+    print('5 finish modal', (await pg.inner_text('.modal')).replace('\n',' / ')[:200])
+    while await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
+    # second run, longer + faster → PRs
+    await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(300); await pg.click('[data-a=empty]'); await pg.wait_for_timeout(400)
+    await pg.click('.add-fab'); await pg.wait_for_timeout(400); await pg.fill('#pkQ','Easy Run'); await pg.wait_for_timeout(300); await pg.locator('#pkL .pick').first.click(); await pg.click('#pkOk'); await pg.wait_for_timeout(400)
+    print('6 prev shown', await pg.locator('.pv').first.inner_text(), '| PR foot', await pg.locator('.ex-pr').first.inner_text())
+    await pg.locator('input[data-f=km]').first.fill('8'); t2=pg.locator('input[data-f=r]').first; await t2.fill('42:00'); await t2.dispatch_event('change'); await pg.locator('[data-a=ck]').first.click(); await pg.wait_for_timeout(300)
+    if await pg.locator('#rest [data-r=skip]').count(): await pg.click('#rest [data-r=skip]')
+    await pg.click('[data-a=finish]'); await pg.wait_for_timeout(700)
+    print('6b PRs', await pg.locator('.modal p').all_inner_texts())
+    while await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
+    # history detail
+    await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(400); await pg.locator('.hist-card').first.click(); await pg.wait_for_timeout(400)
+    print('7 history', await pg.locator('.det-set b').all_inner_texts()); await pg.screenshot(path=OUT+'/v94-7-history.png', full_page=True)
+    # progress
+    await pg.click('#tabs [data-tab=progress]'); await pg.wait_for_timeout(400)
+    await pg.click('#progSel'); await pg.wait_for_timeout(300); await pg.locator('#pgL .pg-row', has_text='Easy Run').click(); await pg.wait_for_timeout(400)
+    print('8 progress', (await pg.inner_text('.pg-stat')).replace('\n',' / '))
+    await pg.screenshot(path=OUT+'/v94-8-progress.png', full_page=True)
+    await pg.click('[data-pst=rm]'); await pg.wait_for_timeout(300); print('8b pace sheet', (await pg.inner_text('.modal .is-you'))); await pg.click('.modal [data-a=ok]')
+    print('errors', errs)
+    await b.close()
+asyncio.run(main())
