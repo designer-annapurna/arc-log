@@ -56,7 +56,11 @@ async def main():
     # CloseWatcher path (Escape = close request on desktop Chrome)
     has_cw=await pg.evaluate("typeof CloseWatcher==='function'"); await pg.locator('.aw-name').click(); await pg.wait_for_timeout(200)
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(400)
-    print('5b closewatcher', has_cw, await pg.locator('.modal.exit-ask').count())
+    print('5b closewatcher', has_cw, await pg.locator('.modal.exit-ask').count(), 'buttons', await pg.locator('.modal.exit-ask button').all_inner_texts())
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)   # back again = close the sheet only
+    print('5b2 back on sheet closes it', await pg.locator('.modal.exit-ask').count(), 'active', await pg.evaluate("!!App.getS().active"), 'state', await pg.evaluate("JSON.stringify(history.state)"))
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)   # and the next back opens it again
+    print('5b3 back again opens it', await pg.locator('.modal.exit-ask').count())
     if await pg.locator('.modal.exit-ask').count(): await pg.go_back(); await pg.wait_for_timeout(300)
     print('5c after back on sheet', await pg.locator('.modal').count(), 'active', await pg.evaluate("!!App.getS().active"))
     # 7 picker asks
