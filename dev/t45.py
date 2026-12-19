@@ -3,7 +3,7 @@ from playwright.async_api import async_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 async def main():
   async with async_playwright() as p:
-    b=await p.chromium.launch(); ctx=await b.new_context(viewport={'width':390,'height':844}); await ctx.add_init_script("try{if(!localStorage.getItem('arclog_lang'))localStorage.setItem('arclog_lang','hi')}catch(e){}")  # these checks read Hinglish text
+    b=await p.chromium.launch(); ctx=await b.new_context(viewport={'width':390,'height':844}); await ctx.add_init_script("try{if(!localStorage.getItem('arclog_lang'))localStorage.setItem('arclog_lang','hi');localStorage.setItem('arclog_notour','1')}catch(e){}")  # these checks read Hinglish text
     async def route(r):
       u=r.request.url
       if 'gstatic.com/firebasejs' in u:
@@ -18,6 +18,7 @@ async def main():
     pg=await ctx.new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.goto('http://app.test/index.html'); await pg.wait_for_timeout(400)
     await pg.click('#tSignup'); await pg.fill('#aEmail','z@z.com'); await pg.fill('#aPw','secret1'); await pg.fill('#aName','Abhinav'); await pg.fill('#aAge','26'); await pg.click('[data-gfor=aGender] [data-gv="Male"]'); await pg.fill('#aPhone','9876543210'); await pg.click('#aGo'); await pg.wait_for_timeout(1600)
+    await pg.evaluate("(()=>{const S=App.getS(),L=App.lib(),id=n=>(L.find(e=>(e.imgName||e.name)===n)||L.find(e=>e.name===n)).id,rt=(name,l)=>({id:Math.random().toString(36).slice(2),name,items:l.map(n=>({ex:id(n),sets:3}))}); S.routines=[rt('Push day',['Bench Press (Barbell)','Incline Bench Press (Dumbbell)','Dumbbell Shoulder Press','Lateral Raise','Tricep Pushdown']),rt('Pull day',['Lat Pulldown','Seated Cable Row','One-arm Dumbbell Row','Face Pull','Dumbbell Curl']),rt('Leg day',['Hack Squat','Leg Press','Romanian Deadlift','Lying Leg Curl','Standing Calf Raise'])]; App.render()})()"); await pg.wait_for_timeout(300)   # the 3 plans new users had before v91
     await pg.evaluate("""(()=>{const S=App.getS(), d=86400000, now=Date.now();
       S.workouts.push({id:'a',name:'Old',start:now-20*d,end:now-20*d,items:[{ex:'x0',sets:[{w:60,r:5,done:true}]},{ex:'x6',sets:[{w:null,r:10,done:true}]}]});
       S.workouts.push({id:'b',name:'New',start:now-60000,end:now,items:[{ex:'x0',sets:[{w:65,r:5,done:true}]},{ex:'x6',sets:[{w:null,r:8,done:true}]}]});})()""")

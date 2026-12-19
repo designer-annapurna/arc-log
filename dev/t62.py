@@ -39,7 +39,7 @@ async def main():
     await pg.click('[data-gfor=ptG] [data-gv="Female"]')
     await pg.click('[data-a=ptSave]'); await pg.wait_for_timeout(300); print('9 habit errs', await pg.inner_text('#pe_smoke'), '|', await pg.inner_text('#pe_alcohol'))
     await pg.fill('#ptHc','172'); await pg.fill('#ptW','80'); await pg.fill('#ptT','74'); await pg.fill('#ptSl','7')
-    for k,v in [('train','both'),('level','intermediate'),('daysPerWeek','5'),('sessionMin','60'),('setup','gym'),('injuries','none'),('conditions','none'),('diet','nonveg'),('job','desk'),('smoke','daily'),('alcohol','often')]:
+    for k,v in [('train','both'),('level','intermediate'),('runLevel','beginner'),('daysPerWeek','5'),('sessionMin','60'),('setup','gym'),('injuries','none'),('conditions','none'),('diet','nonveg'),('job','desk'),('smoke','daily'),('alcohol','often')]:
       await pg.click(f'[data-k={k}] [data-v="{v}"]')
     await pg.fill('#ptHb','10 cigarette roz, weekend pe 4 peg')
     await pg.evaluate("document.querySelector('fieldset:nth-of-type(5)').scrollIntoView()"); await pg.screenshot(path=OUT+'/v71-4-habits.png')

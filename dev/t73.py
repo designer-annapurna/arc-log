@@ -13,6 +13,7 @@ async def main():
     pg=await ctx.new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.goto('http://app.test/index.html'); await pg.wait_for_timeout(300)
     await pg.click('#tSignup'); await pg.fill('#aEmail','v83@x.com'); await pg.fill('#aPw','secret1'); await pg.fill('#aName','Ravi'); await pg.fill('#aAge','30'); await pg.click('[data-gfor=aGender] [data-gv="Male"]'); await pg.fill('#aPhone','9876500083'); await pg.click('#aGo'); await pg.wait_for_timeout(3000)
+    await pg.evaluate("(()=>{const S=App.getS(),L=App.lib(),id=n=>(L.find(e=>(e.imgName||e.name)===n)||L.find(e=>e.name===n)).id,rt=(name,l)=>({id:Math.random().toString(36).slice(2),name,items:l.map(n=>({ex:id(n),sets:3}))}); S.routines=[rt('Push day',['Bench Press (Barbell)','Incline Bench Press (Dumbbell)','Dumbbell Shoulder Press','Lateral Raise','Tricep Pushdown']),rt('Pull day',['Lat Pulldown','Seated Cable Row','One-arm Dumbbell Row','Face Pull','Dumbbell Curl']),rt('Leg day',['Hack Squat','Leg Press','Romanian Deadlift','Lying Leg Curl','Standing Calf Raise'])]; App.render()})()"); await pg.wait_for_timeout(300)   # the 3 plans new users had before v91
     U=await pg.evaluate("Object.keys(__DB).find(k=>k.startsWith('access/')&&__DB[k].email==='v83@x.com').split('/')[1]")
     # workouts for Progress: chest x3, legs x1, back x2
     await pg.evaluate("""(()=>{const S=App.getS(), L=App.lib(), n=Date.now(), by=m=>L.filter(e=>e.muscle===m);
@@ -21,7 +22,7 @@ async def main():
     await pg.click('#tabs [data-tab=progress]'); await pg.wait_for_timeout(500)
     print('1 week boxes', await pg.locator('.sk-row, .sk-w').count()); await pg.screenshot(path=OUT+'/v83-1-progress.png')
     for k in ['pr','rm','ss']:
-      await pg.click(f'[data-pst={k}]'); await pg.wait_for_timeout(300); print('2', k, (await pg.locator('.modal .hd-sheet').inner_text()).replace('\n',' / ')[:200])
+      await pg.click(f'[data-pst={k}]'); await pg.wait_for_timeout(300); print('2', k, (await pg.locator('.modal .is-sheet').inner_text()).replace('\n',' / ')[:200])
       if k=='rm': await pg.screenshot(path=OUT+'/v83-2-1rm.png')
       await pg.click('.modal [data-a=ok]'); await pg.wait_for_timeout(300)
     await pg.click('#progSel'); await pg.wait_for_timeout(500)
