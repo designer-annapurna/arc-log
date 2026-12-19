@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v91**.
+   The current version is **v92**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -425,6 +425,9 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Picker:** closing it (back, tap outside, drag down) with picked but not added exercises asks: "Haan, jodo" / "Nahi, chhod do" / "Chunte raho". Modal API: `m._ask()` + `m._guard(proceed)`; `close(true)` skips the guard.
 - **Tour:** `tourStart()` — 14 steps (welcome, weekly ring, Abhi shuru karo, Plan banao, Mere workouts, running-workout picture, how-to picture, History, PT, Progress, More, profile, "Tour dobara", done) with Aage / Peeche / Skip; spotlight on the real element. Auto once for a new user (no workouts / runs) after login (`S.settings.tourSeen`); More → "App ka tour". Back / Escape ends it. Tests: the mock sets `arclog_notour` unless the page URL has `?tour`.
 - Tests: `t78`.
+
+### v92
+- Running-workout back sheet (`exitAsk`) has no Finish / Cancel buttons any more (it only explains the two buttons at the bottom of the workout) and just "Workout jaari rakho". Back while the sheet is up closes only the sheet: the sheet opens its own `CloseWatcher` (destroyed when the sheet goes); the page watcher comes back after it. `t78` checks back → sheet → back → closed → back → sheet.
 
 ## 9. Ideas for later (from the PT discussion)
 

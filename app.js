@@ -876,15 +876,16 @@ function exitAsk() {
   if (!S || !S.active || tab !== 'workout' || sub || document.querySelector('.modal.exit-ask')) return;
   const { m } = modal(`<div class="xa"><span class="xa-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></span>
     <p class="xa-t">${L('Workout abhi chal raha hai', 'Your workout is still running')}</p>
-    <p class="xa-d">${L('Back dabane se workout band nahi hota. Band karne ke 2 tareeke:', 'Back does not end a workout. Two ways to end it:')}</p>
+    <p class="xa-d">${L('Back dabane se workout band nahi hota. Workout ke sabse neeche ye 2 button hain:', 'Back does not end a workout. At the bottom of the workout there are 2 buttons:')}</p>
     <div class="xa-ways"><div class="xa-w ok"><b>✓ Finish</b><span>${L('Jo sets ✓ kiye, woh History me save honge', 'Sets you ticked ✓ are saved to History')}</span></div>
       <div class="xa-w bad"><b>✕ Cancel</b><span>${L('Workout hat jayega, kuch save nahi hoga', 'The workout is removed, nothing is saved')}</span></div></div>
     <p class="xa-note">${L('App band kar doge to bhi workout yahin ruka rahega. Wapas aakar wahin se continue karo.', 'If you close the app, the workout waits here. Come back and carry on.')}</p>
-    <button class="btn wide" data-a="stay" type="button">${L('Workout jaari rakho', 'Keep going')}</button>
-    <div class="row" style="margin-top:8px"><button class="btn red alt sp" data-a="can" type="button">Cancel</button><button class="btn alt sp xa-fin" data-a="fin" type="button">✓ Finish</button></div></div>`,
-    (e, close) => { const b = e.target.closest('[data-a]'); if (!b) return; close();
-      if (b.dataset.a !== 'stay') setTimeout(() => { const x = view.querySelector(`[data-a=${b.dataset.a === 'fin' ? 'finish' : 'cancel'}]`); if (x) x.click(); }, 150); });
+    <button class="btn wide" data-a="stay" type="button">${L('Workout jaari rakho', 'Keep going')}</button></div>`,
+    (e, close) => { if (e.target.closest('[data-a=stay]')) close(); });
   m.classList.add('exit-ask');
+  /* back while this sheet is up closes only the sheet: it has its own CloseWatcher (Android back goes there first) */
+  if (typeof CloseWatcher === 'function') { try { const w = new CloseWatcher(); w.onclose = () => { if (m._close) m._close(true); };
+    const mo = new MutationObserver(() => { if (!m.isConnected) { mo.disconnect(); w.onclose = null; try { w.destroy(); } catch (x) { } } }); mo.observe(document.body, { childList: true }); } catch (x) { } }
 }
 
 /* ---------- app tour ----------
