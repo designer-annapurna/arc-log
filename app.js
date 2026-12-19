@@ -648,7 +648,7 @@ const thumb = (ex, cls = '') => { const ph = window.exPhoto && exPhoto(ex);
 const LIM = { kg: [0.5, 500], reps: [1, 1500], sec: [1, 3600], min: [1, 300], m: [1, 50000], sets: [1, 12], km: [0.05, 100], run: [10, 86400] };
 function setLim(T, f) { return f === 'km' ? LIM.km : T.k === 'kt' ? LIM.run : f === 'w' ? LIM.kg : T.k === 't' ? LIM[T.u] : T.k === 'd' || T.k === 'wd' ? LIM.m : LIM.reps; }
 function limMsg(T, f) { if (f === 'km') return L('Distance 0.05 se 100 km ke beech daalo', 'Enter a distance between 0.05 and 100 km');
-  if (T.k === 'kt') return L('Time aise likho: 28:30 (min:sec) ya 1:05:10, 10 second se 24 ghante tak', 'Enter the time like 28:30 (min:sec) or 1:05:10, from 10 seconds to 24 hours');
+  if (T.k === 'kt') return L('Time 10 second se 24 ghante ke beech hona chahiye. Time ke box par dabao aur min, sec bharo.', 'The time must be between 10 seconds and 24 hours. Tap the time box and fill in min and sec.');
   const [a, b] = setLim(T, f), u = f === 'w' ? 'kg' : T.k === 't' ? T.u : T.k === 'd' || T.k === 'wd' ? 'meter' : 'reps';
   if (f === 'w') return L(`Weight ${a} se ${b} kg ke beech daalo`, `Enter a weight between ${a} and ${b} kg`);
   if (u === 'reps') return L(`Reps ${a} se ${b} ke beech daalo`, `Enter reps between ${a} and ${b}`);
@@ -793,11 +793,14 @@ function bests(exId, beforeTs = Infinity) {
 }
 /* a run's records before a time: longest distance and fastest pace (a run of at least 1 km, or the planned distance for short repeats) */
 function runBests(exId, beforeTs = Infinity) {
-  let km = 0, pace = 0;
+  let km = 0, pace = 0, long = null, fast = null;
   for (const wk of S.workouts) { if (wk.start >= beforeTs) continue; for (const it of wk.items) if (it.ex === exId) for (const s of it.sets) if (s.done) {
-    km = Math.max(km, s.km || 0); const p = runPace(s); if (p && (!pace || p < pace)) pace = p; } }
-  return { km, pace };
+    if ((s.km || 0) > km || (long && s.km === km && runPace(s) < runPace(long))) { km = s.km || 0; long = { km: s.km, r: s.r, t: wk.start }; }
+    const p = runPace(s); if (p && (!pace || p < pace)) { pace = p; fast = { km: s.km, r: s.r, t: wk.start }; } } }
+  return { km, pace, long, fast };
 }
+/* a run set in full: distance · time · pace */
+const runTxt = s => s ? `${kmTxt(s.km)} · ${fmtDur(s.r || 0)} · ${paceTxt(runPace(s))}` : '–';
 const volOf = w => w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.done ? (s.w || 0) * (s.r || 0) : 0), 0), 0);
 const kmOf = w => w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.done && s.km ? s.km : 0), 0), 0);
 /* the third number on a finished workout: kg volume, or km for a run-only workout */
@@ -872,6 +875,7 @@ addEventListener('popstate', e => {
   if (open.length) { const top = open[open.length - 1];
     /* a sheet that asks before closing (picker with picks not added yet): step forward to its entry again and ask */
     if (top._ask && top._ask() && !top.classList.contains('nohist')) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { } top._guard(() => top._close(true)); return; }
+    if (top._beforeRemove) try { top._beforeRemove(); } catch (x) { console.error(x); }
     top.remove();
     /* the leave-warning has no history entry of its own: back only hides it and steps forward again to the editor */
     if (top.classList.contains('nohist')) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { } return; }
@@ -1093,7 +1097,7 @@ function render() {
   if (RO() && tab === 'more' && sub && sub !== 'profile') sub = null;
   ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, pt: vPT, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
   profBtn();
-  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), ptBar()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); }
+  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), planBarHtml() + ptBar()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) setTimeout(planNewCheck, 400); }
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
   cwSync();
 }
@@ -1117,11 +1121,11 @@ function ptLoad(force) {
   if (!USER || !window.cloudPT || ptBusy || (ACC && ACC.admin)) return;
   if (PT && PT.uid === USER.uid && !force && Date.now() - PT.at < 60000) return;
   if (!PT || PT.uid !== USER.uid) { try { const c = JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null'); PT = c && c.uid === USER.uid ? { ...c, at: 0 } : null; } catch (e) { PT = null; } }
-  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports]);
-  window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {} };
+  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan]);
+  window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {}, plan: r.plan === undefined ? (PT && PT.plan) || null : r.plan };
     try { localStorage.setItem(ptKey(u0), JSON.stringify(PT)); } catch (e) { } })
     .catch(() => { if (!USER || USER.uid !== u0) return; PT = PT && PT.uid === u0 ? { ...PT, at: Date.now(), err: !PT.doc && !PT.checks.length } : { uid: u0, at: Date.now(), doc: null, checks: [], err: true }; })
-    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports]) === before && !(PT && PT.err)) return;
+    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan]) === before && !(PT && PT.err)) return;
       if (S && !LOCKED() && !document.querySelector('.modal') && ((tab === 'pt' && !ptDirty()) || (tab === 'workout' && !sub && !S.active))) render(); });
 }
 const ptKeep = () => { if (PT && USER) try { localStorage.setItem(ptKey(USER.uid), JSON.stringify(PT)); } catch (e) { } };
@@ -1209,6 +1213,90 @@ $('view').addEventListener('click', e => { const b = e.target.closest('[data-a=p
   if (b.dataset.a === 'ptCi') return go('pt', 'ci');
   try { localStorage.setItem('arclog_ci_later_' + USER.uid, ymd(new Date())); } catch (x) { } render(); toast('Theek hai, PT tab me kabhi bhi bhar sakte ho'); }, true);
 
+/* ---------- training plan from the coach ----------
+   pt/{uid}/plan/current = { name, start 'YYYY-MM-DD', weeks, note, ver, sentAt, days: [7: Mon..Sun] }
+   a day = { rest, name, note, items: [{ ex (library id), name, muscle, k, sets, tgt ('8-10 reps'), km, pace ('6:30'), note }] }
+   The same week repeats for `weeks` weeks from `start`. A workout started from the plan carries plan: { d, di, ver }. */
+const DOW = () => L(['Som', 'Mangal', 'Budh', 'Guru', 'Shukra', 'Shani', 'Ravi'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+const DOW1 = () => ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const dowOf = (d = new Date()) => (d.getDay() + 6) % 7;
+let PLDAY = null;   /* the day open on the PT plan card (null = today) */
+function planNow(t = new Date()) {
+  const P = PT && PT.plan; if (!P || !Array.isArray(P.days) || !P.days.length || !/^\d{4}-\d{2}-\d{2}$/.test(P.start)) return null;
+  const s = new Date(P.start + 'T00:00:00'), d0 = new Date(t); d0.setHours(0, 0, 0, 0);
+  const n = Math.round((d0 - s) / 864e5), weeks = Math.max(1, Math.min(52, P.weeks || 1)), end = new Date(s); end.setDate(s.getDate() + weeks * 7 - 1);
+  const di = dowOf(d0);
+  return { P, n, before: n < 0, over: n >= weeks * 7, week: Math.min(weeks, Math.floor(Math.max(0, n) / 7) + 1), weeks, start: s, end, di, day: planDay(di) };
+}
+const planDay = di => { const d = PT && PT.plan && PT.plan.days[di]; return d && !d.rest && Array.isArray(d.items) && d.items.length ? d : { ...(d || {}), rest: true, items: [] }; };
+/* what the coach asked for, as one short line */
+function planTgt(x) {
+  const n = Math.max(1, Math.min(20, +x.sets || 1));
+  if (x.k === 'kt' || x.km || x.pace) return [n > 1 ? `${n} × ` + (x.km ? kmTxt(x.km) : L('rounds', 'rounds')) : x.km ? kmTxt(x.km) : '', x.pace ? `pace ${x.pace} /km` : '', x.tgt || ''].filter(Boolean).join(' · ');
+  return `${n} sets${x.tgt ? ' × ' + x.tgt : ''}`;
+}
+/* this week's plan workouts done (by date) */
+const planDone = d => S.workouts.some(w => w.plan && w.plan.d === d);
+function planStart(di) {
+  const n = planNow(); if (!n) return; const day = planDay(di); if (day.rest) return;
+  if (S.active) { toast(L('Pehle chal raha workout khatam karo', 'Finish the running workout first')); return go('workout'); }
+  const items = day.items.slice(0, 40).map(x => {
+    let e = (x.ex && allEx().find(z => z.id === x.ex && !z.hidden)) || matchEx(x.name);
+    if (!e) { e = { id: 'c' + uid(), name: String(x.name || 'Exercise').slice(0, 40), muscle: MUSCLES.includes(x.muscle) ? x.muscle : 'Full body', equip: 'Other', ...(x.k && KMAP[x.k] ? { k: x.k } : {}) }; S.custom.push(e); }
+    const run = exType(e).k === 'kt', km = run && +x.km > 0 ? +x.km : null;
+    return { ex: e.id, tgt: planTgt({ ...x, k: run ? 'kt' : x.k }), ...(x.note ? { note: String(x.note).slice(0, 300) } : {}),
+      sets: Array.from({ length: Math.max(1, Math.min(20, +x.sets || (run ? 1 : 3))) }, () => ({ w: null, r: null, done: false, ...(km ? { km } : {}) })) }; });
+  S.active = { id: uid(), name: (day.name || L('Coach ka workout', 'Coach workout')).slice(0, 60), start: Date.now(), plan: { d: ymd(new Date()), di, ver: n.P.ver || 1 }, items: normGroups(items) };
+  save(); go('workout'); toast(L('Coach ka workout shuru ✓', 'Coach workout started ✓'));
+}
+/* Workout page: today's plan in one card */
+function planBarHtml() {
+  if (!isPT() || RO()) return ''; const n = planNow(); if (!n || n.over) return '';
+  const today = ymd(new Date());
+  if (n.before) return `<div class="pl-bar"><span class="pl-ic" aria-hidden="true">📋</span><span class="sp"><b>${L('Coach ka plan aa gaya', 'Your coach plan is here')}</b><span>${L('Shuru', 'Starts')} ${fmtDate(n.start)}</span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Dekho', 'View')}</button></div>`;
+  const wk = `${L('Week', 'Week')} ${n.week}/${n.weeks}`;
+  if (planDone(today)) return `<div class="pl-bar done"><span class="pl-ic" aria-hidden="true">✓</span><span class="sp"><b>${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</b><span>${wk} · ${esc(n.day.name || '')}</span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Plan', 'Plan')}</button></div>`;
+  if (n.day.rest) { const tm = planDay((n.di + 1) % 7);
+    return `<div class="pl-bar off"><span class="pl-ic" aria-hidden="true">😴</span><span class="sp"><b>${L('Aaj rest day hai', 'Today is a rest day')}</b><span>${wk} · ${L('Kal', 'Tomorrow')}: ${tm.rest ? L('rest', 'rest') : esc(tm.name || L('workout', 'workout'))}</span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Plan', 'Plan')}</button></div>`; }
+  return `<div class="pl-bar"><span class="pl-ic" aria-hidden="true">🎯</span><span class="sp"><b>${L('Aaj', 'Today')}: ${esc(n.day.name || L('Coach ka workout', 'Coach workout'))}</b><span>${wk} · ${n.day.items.length} exercises</span></span><button class="btn sm" data-a="plStart" data-di="${n.di}" type="button">${L('Shuru karo', 'Start')}</button></div>`;
+}
+$('view').addEventListener('click', e => { const b = e.target.closest('[data-a=plStart],[data-a=plGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation();
+  if (b.dataset.a === 'plGo') { PLDAY = null; return go('pt'); } planStart(+b.dataset.di); }, true);
+/* a new plan from the coach: say so once (the PT tab's plan card also marks it seen) */
+const planSeenKey = () => 'arclog_planseen_' + (USER && USER.uid);
+function planSeen() { try { return +(localStorage.getItem(planSeenKey()) || 0); } catch (e) { return 0; } }
+function planMarkSeen() { const P = PT && PT.plan; if (!P) return; try { localStorage.setItem(planSeenKey(), String(P.sentAt || P.ver || 1)); } catch (e) { } }
+function planNewCheck() {
+  const P = PT && PT.plan; if (!isPT() || RO() || !P || !planNow() || planNow().over || document.querySelector('.modal') || TOUR) return;
+  if ((P.sentAt || P.ver || 1) <= planSeen()) return;
+  planMarkSeen();
+  modal(`<div class="pl-new"><span class="pl-new-ic" aria-hidden="true">📋</span><p class="h" style="margin:8px 0 4px">${L('Abhinav ne naya training plan bheja hai', 'Abhinav sent you a new training plan')}</p>
+    <p class="small mute" style="margin:0 0 14px">${esc(P.name || '')}${P.name ? ' · ' : ''}${L(`${P.weeks} hafte`, `${P.weeks} weeks`)}</p>
+    <button class="btn wide" data-a="see" type="button">${L('Plan dekho', 'View plan')}</button><button class="btn alt wide" data-a="later" type="button" style="margin-top:8px">${L('Baad me', 'Later')}</button></div>`,
+    (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close(); if (a.dataset.a === 'see') { PLDAY = null; setTimeout(() => go('pt'), 30); } });
+}
+/* PT tab: the plan card (week strip, the open day, start) */
+function planCardHtml() {
+  const n = planNow(); if (!n) return '';
+  planMarkSeen();
+  const di = PLDAY == null ? n.di : PLDAY, day = planDay(di), today = ymd(new Date()), sun = new Date(); sun.setHours(0, 0, 0, 0); sun.setDate(sun.getDate() - dowOf(sun));
+  const dateOf = k => { const d = new Date(sun); d.setDate(sun.getDate() + k); return d; };
+  const strip = DOW().map((nm, k) => { const d = planDay(k), dd = ymd(dateOf(k)), done = planDone(dd);
+    return `<button type="button" class="pl-d${k === di ? ' sel' : ''}${k === n.di && !n.before && !n.over ? ' today' : ''}${d.rest ? ' off' : ''}${done ? ' done' : ''}" data-pld="${k}" aria-pressed="${k === di}" aria-label="${nm}${d.rest ? ', rest' : ', ' + esc(d.name || '')}${done ? ', ' + L('ho gaya', 'done') : ''}"><small>${DOW1()[k]}</small><b>${dateOf(k).getDate()}</b><i aria-hidden="true">${done ? '✓' : d.rest ? '😴' : '●'}</i></button>`; }).join('');
+  const isToday = di === n.di && !n.before && !n.over;
+  const list = day.rest ? `<div class="pl-rest"><span aria-hidden="true">😴</span><span><b>${L('Rest day', 'Rest day')}</b><br><span class="small mute">${esc(day.note || L('Body ko recover hone do: halki walk, stretching aur achhi neend.', 'Let your body recover: an easy walk, some stretching and good sleep.'))}</span></span></div>`
+    : `${day.note ? `<p class="pl-note">💬 ${esc(day.note)}</p>` : ''}<ol class="pl-list">${day.items.map((x, k) => { const e = (x.ex && allEx().find(z => z.id === x.ex)) || matchEx(x.name) || { id: 'x' + k, name: x.name, muscle: x.muscle || '', equip: '' };
+      return `<li>${thumb(e)}<span class="sp"><b>${esc(e.name || x.name)}</b><span class="small pl-tgt">🎯 ${esc(planTgt({ ...x, k: e.id && exType(e).k === 'kt' ? 'kt' : x.k }))}</span>${x.note ? `<span class="small mute">${esc(x.note)}</span>` : ''}</span></li>`; }).join('')}</ol>
+      ${n.over || RO() ? '' : planDone(ymd(dateOf(di))) && isToday ? `<p class="small" style="margin:10px 0 0;color:var(--ok)">✓ ${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</p>` : `<button class="btn wide" data-a="plStart" data-di="${di}" type="button" style="margin-top:12px">${isToday ? L('Aaj ka workout shuru karo', 'Start today\'s workout') : L(`${DOW()[di]} wala workout abhi karo`, `Do ${DOW()[di]}'s workout now`)}</button>`}`;
+  const pct = Math.round(Math.max(0, Math.min(n.weeks * 7, n.n + 1)) / (n.weeks * 7) * 100);
+  return `<div class="card pl-card"><div class="pl-h"><span class="sp"><span class="small mute">${L('Training plan', 'Training plan')}</span><b class="pl-name">${esc(n.P.name || L('Coach ka plan', 'Coach plan'))}</b></span>
+      <span class="pl-wk">${n.before ? `<small>${L('Shuru', 'Starts')}</small><b>${fmtDate(n.start)}</b>` : n.over ? `<small>${L('Plan', 'Plan')}</small><b>${L('Khatam', 'Ended')}</b>` : `<small>${L('Week', 'Week')}</small><b>${n.week}<i>/${n.weeks}</i></b>`}</span></div>
+    <div class="pl-prog" aria-hidden="true"><span style="width:${n.before ? 0 : pct}%"></span></div>
+    <p class="small mute" style="margin:6px 0 0">${fmtDate(n.start)} – ${fmtDate(n.end)}${n.over ? ' · ' + L('Abhinav naya plan bhejenge', 'Abhinav will send a new plan') : ''}</p>
+    ${n.P.note ? `<p class="pl-note">💬 ${esc(n.P.note)}</p>` : ''}
+    <div class="pl-strip" role="group" aria-label="${L('Hafte ke din', 'Days of the week')}">${strip}</div>
+    <p class="pl-day-h"><b>${DOW()[di]}${isToday ? ' · ' + L('Aaj', 'Today') : ''}</b>${day.rest ? '' : ` · ${esc(day.name || '')}`}</p>${list}</div>`;
+}
 /* ---------- the PT tab ---------- */
 const PT_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17"/><path d="M9 13l2 2 4-4"/></svg>';
 const backBtn = t => `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">${t}</p></div>`;
@@ -1267,6 +1355,7 @@ function vPTHome() {
   const hist = PT.checks.slice().reverse();
   view.innerHTML = `<section class="pt-hero on slim"><h1 class="pt-title">Mera PT<span class="pt-tick" role="img" aria-label="${L('PT chalu hai', 'PT is on')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></h1></section>
     ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
+    ${planCardHtml()}
     ${ciCard}
     ${ptReportCard()}
     <div class="card"><p class="h" style="margin-top:0">Is hafte <span class="small mute">(Sunday se)</span></p>
@@ -1274,7 +1363,8 @@ function vPTHome() {
       <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
     ${ptFormCard(a, ro)}
     ${ptCiCard(hist, a)}`;
-  view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); };
+  view.onclick = e => { const d = e.target.closest('[data-pld]'); if (d) { PLDAY = +d.dataset.pld; const y = scrollY; vPTHome(); scrollTo(0, y); return; }
+    const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); if (b.dataset.a === 'plStart') planStart(+b.dataset.di); };
 }
 /* PT home: reports Abhinav writes after the form and after each Sunday check-in (newest first) */
 function ptReportCard() {
@@ -2025,7 +2115,7 @@ function pickExercises(ctx, restore) {
     || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
   const { m, close } = modal(`<div class="pk-head"><div class="row"><p class="h sp" style="margin:0">Exercise chuno</p></div>
     <input class="in" id="pkQ" placeholder="Search…" style="margin-top:10px" type="search" autocomplete="off">
-    <div class="filters" id="pkF">${['All', ...MUSCLES].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div></div>
+    <div class="filters" id="pkF">${['All', 'Running', ...MUSCLES.filter(m => m !== 'Running')].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div></div>
     <div class="pk-list" id="pkScroll"><div id="pkL">${listHtml()}</div><button class="btn alt wide" data-a="new" type="button" style="margin-top:10px">+ Nayi exercise banao</button></div>
     <div class="pk-add" id="pkAdd" hidden><button class="btn wide" data-a="ok" type="button" id="pkOk">Jodo</button></div>`,
     (e, close) => { const inf = e.target.closest('[data-info]'), p = !inf && e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
@@ -2077,7 +2167,8 @@ function exInfo(ex) {
     <div class="info-body">
       <h2 class="info-title">${esc(ex.name)}</h2>
       <div class="info-tags"><span class="tag mus">${esc(MH[ex.muscle] || ex.muscle)}</span><span class="tag">${esc(ex.equip)}</span></div>
-      ${sessions ? `<div class="info-stats"><div><b>${kg(b.w)}</b><span>PR kg</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM kg</span></div><div><b>${sessions}</b><span>Baar kiya</span></div></div>
+      ${sessions && exType(ex).k === 'kt' ? (r => `<div class="info-stats"><div><b>${+r.km.toFixed(2)}</b><span>${L('Sabse lamba (km)', 'Longest (km)')}</span></div><div><b>${r.pace ? paceTxt(r.pace).replace(' /km', '') : '--'}</b><span>${L('Best pace /km', 'Best pace /km')}</span></div><div><b>${sessions}</b><span>${L('Baar kiya', 'Times done')}</span></div></div>
+        <p class="info-last">📏 ${L('Sabse lamba', 'Longest')}: ${runTxt(r.long)}<br>⚡ ${L('Sabse tez', 'Fastest')}: ${runTxt(r.fast)}</p>`)(runBests(ex.id)) + (last ? `<p class="info-last">${L('Pichhli baar', 'Last time')}: ${last.map(x => fmtSet(ex, x)).join(', ')}</p>` : '') : sessions ? `<div class="info-stats"><div><b>${kg(b.w)}</b><span>PR kg</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM kg</span></div><div><b>${sessions}</b><span>Baar kiya</span></div></div>
         ${last ? `<p class="info-last">Pichhli baar: ${last.map(x => fmtSet(ex, x)).join(', ')}</p>` : ''}` : ''}
       <p class="info-h">Steps</p>
       ${steps ? `<ol class="steps">${steps.map((x, k) => { const m = String(x).match(/^(.+?[.!?])\s+(.+)$/); return `<li><span class="num">${k + 1}</span><span class="st-tx">${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : `<span class="st-one">${esc(x)}</span>`}</span></li>`; }).join('')}</ol>` : '<div class="info-empty">Is exercise ke steps jald jodenge.</div>'}
@@ -2136,7 +2227,7 @@ function hdInfo(k, it) {
       set: { ic: '#', t: 'Set', lead: L('Ek run, ya interval ka ek round.', 'One run, or one round of intervals.'), pts: [L('Intervals me har round ka alag set banao (jaise 6 × 400 m = 6 sets).', 'For intervals make one set per round (e.g. 6 × 400 m = 6 sets).'), L('Set hatana ho to line ko <b>left swipe</b> karo.', 'To remove a set, <b>swipe its line left</b>.')] },
       prev: { ic: '↺', t: L('Pichhla', 'Previous'), lead: L('Pichhli baar isi set me kitna aur kitne time me.', 'Distance and time of this set last time.'), pts: [L('Box khaali chhod kar <b>✓</b> dabao, to wahi bhar jaata hai.', 'Leave the boxes empty and tap <b>✓</b> to reuse it.')] },
       km: { ic: 'km', t: 'Distance (km)', lead: L('Kitna daude, km me.', 'How far you went, in km.'), pts: [L('400 m = <b>0.4</b> km, 1.5 km = <b>1.5</b>.', '400 m = <b>0.4</b> km, 1.5 km = <b>1.5</b>.'), L('Watch ya Strava me jo distance aaya, wahi likho.', 'Write what your watch or Strava shows.')] },
-      val: { ic: '⏱', t: 'Time', lead: L('Kitne time me daude.', 'How long it took.'), pts: [L('<b>28:30</b> ya <b>28.30</b> = 28 min 30 sec. 1 ghante se zyada: <b>1:05:10</b>.', '<b>28:30</b> or <b>28.30</b> = 28 min 30 sec. Over an hour: <b>1:05:10</b>.'), L('Sirf <b>28</b> likha to 28 minute.', 'Just <b>28</b> means 28 minutes.'), L('Pace (min per km) app khud nikalta hai.', 'The app works out the pace (min per km).')] },
+      val: { ic: '⏱', t: 'Time', lead: L('Kitne time me daude.', 'How long it took.'), pts: [L('Time ke box par dabao: bade <b>min</b> aur <b>sec</b> box khulenge, colon (:) likhna nahi padta.', 'Tap the time box: big <b>min</b> and <b>sec</b> boxes open, no colon (:) to type.'), L('Time yaad nahi par pace pata hai? <b>Pace daalo</b> chuno, time apne aap ban jayega.', 'Know the pace but not the time? Pick <b>Enter pace</b> and the time is worked out.'), L('Pace (min per km) app khud nikalta hai.', 'The app works out the pace (min per km).')] },
       ck: { ic: IS_TICK, t: L('Run poora', 'Run done'), lead: L('Run ya round khatam hote hi <b>✓</b> dabao.', 'Tap <b>✓</b> as soon as the run or round is done.'), pts: [L('Tabhi set gina jaata hai aur rest timer chalta hai.', 'Only then does the set count and the rest timer start.')] }
     }[k];
     return R && infoSheet({ ...R, demo });
@@ -2227,6 +2318,7 @@ function wkBind(A, extraClick) {
     if (a === 'rmSet') { A.items[i].sets.splice(si, 1); if (!A.items[i].sets.length) A.items.splice(i, 1); normGroups(A.items); save(); return render(); }
     if (a === 'rmEx') return ask(`${exById(A.items[i].ex).name} hatana hai?`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); }, true);
     if (a === 'ck') return toggleSet(i, si);
+    if (a === 'rt') return runSheet(A, i, si);
     extraClick && extraClick.click && extraClick.click(a, b, e); };
   view.querySelectorAll('.set-sw').forEach(w => swipeable(w, () => { const it = A.items[+w.dataset.i], j = +w.dataset.s; if (!it || document.querySelector('.modal')) return;
     const shut = () => { w.querySelector('.swipe-card').style.transform = ''; w.classList.remove('open', 'mv'); };
@@ -2334,29 +2426,84 @@ function noteSheet(it, done) {
   const ta = m.querySelector('#noteIn'); ta.oninput = () => { m.querySelector('#noteCnt').textContent = ta.value.length + '/300'; };
   setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 250);
 }
+/* a run set's time: a sheet with big min / sec boxes (or the pace), distance and the live pace; no colons to type */
+function runSheet(A, i, j) {
+  const it = A.items[i], s = it && it.sets[j]; if (!s) return;
+  const p = CURMODE === 'active' ? prevAt(lastSets(it.ex, CUR._before || Infinity), it.sets.length, j) : null, name = exById(it.ex).name;
+  const sp = v => v == null || !isFinite(v) ? ['', '', ''] : [Math.floor(v / 3600), Math.floor(v % 3600 / 60), Math.round(v % 60)].map((x, k) => k === 0 && !x ? '' : String(x));
+  const [h0, m0, s0] = sp(s.r), [ph, pm, ps] = sp(p && p.r);
+  let mode = 'time', saved = false;
+  const box = (id, v, pl, lab, max) => `<label class="rs-box"><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${v}" placeholder="${pl}" data-max="${max}" aria-label="${lab}"><span>${lab}</span></label>`;
+  const { m, close } = modal(`<p class="h" style="margin:0">${L(`Set ${j + 1}: distance aur time`, `Set ${j + 1}: distance and time`)}</p><p class="small mute" style="margin:2px 0 12px">${esc(name)}</p>
+    <label class="l" for="rsKm">Distance (km)</label>
+    <div class="rs-km"><input class="in" id="rsKm" type="text" inputmode="decimal" autocomplete="off" value="${s.km ?? ''}" placeholder="${p && p.km ? p.km : '5'}"><span>km</span></div>
+    <div class="rs-chips">${[1, 2, 3, 5, 10, 21.1].map(k => `<button type="button" class="chip-b" data-km="${k}">${k}</button>`).join('')}</div>
+    <div class="seg rs-seg" role="tablist"><button type="button" role="tab" data-mode="time" aria-selected="true">${L('Time daalo', 'Enter time')}</button><button type="button" role="tab" data-mode="pace" aria-selected="false">${L('Pace daalo', 'Enter pace')}</button></div>
+    <div class="rs-time" id="rsT">${box('rsH', h0, ph || '0', L('ghante', 'hr'), 23)}<b>:</b>${box('rsM', m0, pm || '00', 'min', 59)}<b>:</b>${box('rsS', s0, ps || '00', 'sec', 59)}</div>
+    <div class="rs-time" id="rsP" hidden>${box('rsPM', '', '5', 'min', 59)}<b>:</b>${box('rsPS', '', '30', 'sec', 59)}<span class="rs-per">/km</span></div>
+    <p class="rs-live" id="rsLive" aria-live="polite"></p><p class="rs-err" id="rsErr" role="alert"></p>
+    <button class="btn wide" data-a="done" type="button">${s.done ? L('Save karo ✓', 'Save ✓') : L('Save + set done ✓', 'Save + mark done ✓')}</button>
+    ${s.done ? '' : `<button class="btn alt wide" data-a="save" type="button" style="margin-top:8px">${L('Sirf save karo', 'Save only')}</button>`}`,
+    (e) => { const k = e.target.closest('[data-km]'), md = e.target.closest('[data-mode]'), a = e.target.closest('[data-a]');
+      if (k) { m.querySelector('#rsKm').value = k.dataset.km; live(); return; }
+      if (md) { mode = md.dataset.mode; m.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-selected', x === md)); m.querySelector('#rsT').hidden = mode !== 'time'; m.querySelector('#rsP').hidden = mode !== 'pace'; (mode === 'time' ? m.querySelector('#rsM') : m.querySelector('#rsPM')).focus(); live(); return; }
+      if (a) commit(a.dataset.a === 'done'); });
+  const q = id => m.querySelector('#' + id), n = id => { const v = q(id).value.trim(); return v === '' ? 0 : +v; };
+  const read = () => { const km = num(q('rsKm').value.replace(',', '.'));
+    let r = null;
+    if (mode === 'time') { if (['rsH', 'rsM', 'rsS'].some(id => q(id).value.trim() !== '')) r = n('rsH') * 3600 + n('rsM') * 60 + n('rsS'); }
+    else if (['rsPM', 'rsPS'].some(id => q(id).value.trim() !== '') && km > 0) r = Math.round((n('rsPM') * 60 + n('rsPS')) * km);
+    return { km, r }; };
+  const check = ({ km, r }) => { const T = exType(exById(it.ex));
+    if (km == null || !isFinite(km)) return L('Distance (km) likho', 'Enter the distance (km)');
+    if (!okVal(T, 'km', km)) return limMsg(T, 'km');
+    if (mode === 'pace' && ['rsPM', 'rsPS'].every(id => q(id).value.trim() === '')) return L('Pace likho: 1 km kitne min:sec me', 'Enter the pace: min:sec for 1 km');
+    if (r == null) return L('Time likho: kitne minute aur second', 'Enter the time: minutes and seconds');
+    if (r < LIM.run[0] || r > LIM.run[1]) return L('Time 10 second se 24 ghante ke beech hona chahiye', 'The time must be between 10 seconds and 24 hours');
+    return ''; };
+  const live = () => { const v = read(), el = q('rsLive');
+    el.innerHTML = mode === 'time' ? (v.km > 0 && v.r ? `${L('Pace', 'Pace')}: <b>${paceTxt(v.r / v.km)}</b>` : '') : (v.r ? `${L('Time', 'Time')}: <b>${fmtDur(v.r)}</b>` : v.km > 0 ? '' : L('Pace se time ke liye pehle distance likho', 'Enter the distance first to work out the time'));
+    q('rsErr').textContent = ''; };
+  const apply = v => { s.km = tidy('km', v.km); s.r = v.r; saved = true; save(); };
+  function commit(done) { const v = read(), err = check(v); if (err) { q('rsErr').textContent = err; return; }
+    apply(v); close(true); render(); if (done && !s.done) setTimeout(() => toggleSet(i, j), 30); }
+  /* typing: digits only, too-big values flagged, 2 digits in a box moves to the next one */
+  const order = ['rsH', 'rsM', 'rsS', 'rsPM', 'rsPS'];
+  m.addEventListener('input', e => { const t = e.target;
+    if (t.id === 'rsKm') { live(); return; } if (!order.includes(t.id)) return;
+    t.value = t.value.replace(/\D/g, '').slice(0, 2); t.classList.toggle('bad', +t.value > +t.dataset.max);
+    if (t.value.length === 2 && t.id !== 'rsS' && t.id !== 'rsPS') { const nx = q(order[order.indexOf(t.id) + 1]); if (nx) { nx.focus(); nx.select(); } }
+    live(); });
+  m.addEventListener('focusin', e => { if (order.includes(e.target.id)) e.target.select(); });
+  /* back / drag down / tap outside: keep what was typed if it is complete and valid, else leave the set as it was */
+  const keep = () => { if (saved) return; const v = read(); if (v.r != null && !check(v) && (v.km !== s.km || v.r !== s.r)) { apply(v); setTimeout(() => { render(); toast(L('Time save ho gaya ✓', 'Time saved ✓')); }, 0); } };
+  m._guard = () => { keep(); return false; }; m._beforeRemove = keep;
+  live();
+  setTimeout(() => { const f = s.km == null && !(p && p.km) ? q('rsKm') : q('rsM'); f.focus(); }, 250);
+}
 function exCard(it, i) {
   const ex = exById(it.ex), showPrev = CURMODE === 'active', prev = showPrev ? lastSets(it.ex, CUR && CUR._before || Infinity) : null, T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd', run = T.k === 'kt';
   const inf = SIA[i];
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>
     ${UI().notes ? noteIcon(it, i) : ''}<button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
-    ${noteStrip(it, i)}${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
+    ${it.tgt ? `<p class="ex-tgt">🎯 Coach: <b>${esc(it.tgt)}</b></p>` : ''}${noteStrip(it, i)}${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
     <div class="sets ${hasW || run ? '' : 'one'} ${run ? 'run' : ''} ${showPrev ? '' : 'noprev'}"><div class="set-h">${[['set', 'Set'], ...(showPrev ? [['prev', 'Pichhla']] : []), ...(hasW ? [['kg', 'kg']] : run ? [['km', 'km']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}">
       <div class="n">${j + 1}</div>${showPrev ? `<div class="pv">${p ? (run ? `${kmTxt(p.km)} · ${fmtDur(p.r || 0)}` : fmtSet(ex, p)) : '–'}</div>` : ''}
       ${run ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.01" min="0.05" max="100" value="${s.km ?? ''}" placeholder="${p && p.km != null ? p.km : ''}" data-f="km" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} km"></div>` : ''}
       ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.25" min="0.5" max="500" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
-      <div class="${s.done ? 'done' : ''}">${run ? `<input type="text" inputmode="decimal" autocomplete="off" value="${s.r != null && isFinite(s.r) ? fmtDur(s.r) : ''}" placeholder="${p && p.r ? fmtDur(p.r) : 'mm:ss'}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} time (min:sec)">` : `<input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}">`}</div>
+      <div class="${s.done ? 'done' : ''}">${run ? `<button type="button" class="rt-btn${s.r != null && isFinite(s.r) ? '' : ' ph'}" data-a="rt" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} time${s.r ? ': ' + fmtDur(s.r) : ''}, ${L('badalne ke liye dabao', 'tap to change')}">${s.r != null && isFinite(s.r) ? fmtDur(s.r) : p && p.r ? fmtDur(p.r) : L('Time', 'Time')}</button>` : `<input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}">`}</div>
       <button class="ck ${s.done ? 'on' : ''}" data-a="ck" data-i="${i}" data-s="${j}" type="button" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div>${run && runPace(s) ? `<p class="run-pace">${L('Pace', 'Pace')} ${paceTxt(runPace(s))}</p>` : ''}</div>`; }).join('')}
-    </div><div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button><span class="ex-pr">🏆 ${run ? (b => b.km ? `${L('Lamba', 'Longest')}: <b>${kmTxt(b.km)}</b> · ${L('Tez', 'Fastest')}: <b>${paceTxt(b.pace)}</b>` : 'PR: –')(runBests(ex.id)) : `PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}`}</span></div></div></div>`;
+    </div><div class="ex-foot"><button class="btn alt sm" data-a="addSet" data-i="${i}" type="button">+ Set</button><span class="ex-pr${run ? ' run-pr' : ''}">${run ? (b => b.long ? `<span>🏆 ${L('Sabse lamba', 'Longest')}: <b>${runTxt(b.long)}</b></span><span>⚡ ${L('Sabse tez', 'Fastest')}: <b>${runTxt(b.fast)}</b></span>` : '🏆 PR: –')(runBests(ex.id)) : `🏆 PR: ${(b => b ? `<b>${fmtSet(ex, b)}</b>` : '–')(prSet(ex))}`}</span></div></div></div>`;
 }
 function toggleSet(i, si, sure) {
   const it = CUR.items[i], s = it.sets[si], p = CURMODE === 'active' ? prevAt(lastSets(it.ex, CUR._before || Infinity), it.sets.length, si) : null;
   const T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
-  const mark = f => { const el = view.querySelector(`input[data-f="${f}"][data-i="${i}"][data-s="${si}"]`); if (el) { el.classList.add('bad'); el.focus(); } };
+  const mark = f => { const el = view.querySelector(`[data-f="${f}"][data-i="${i}"][data-s="${si}"]`); if (el) { el.classList.add('bad'); el.focus(); } };
   const run = T.k === 'kt';
   if (!s.done) { if (s.w == null && p && hasW) s.w = p.w; if (s.r == null && p) s.r = p.r; if (!hasW) s.w = null; if (run && s.km == null && p && p.km != null) s.km = p.km;
-    if (run && s.km == null) { toast(L('Pehle distance (km) likho', 'Enter the distance (km) first')); mark('km'); return; }
+    if (run && (s.km == null || s.r == null)) return runSheet(CUR, i, si);
     if (run && !okVal(T, 'km', s.km)) { toast(limMsg(T, 'km')); mark('km'); return; }
     if (hasW && s.w == null) { toast('Pehle weight (kg) likho'); mark('w'); return; }
     if (hasW && !okVal(T, 'w', s.w)) { toast(limMsg(T, 'w')); mark('w'); return; }
@@ -2413,8 +2560,8 @@ function finish() {
   A.end = Date.now(); A.items = normGroups(A.items.map(it => { const o = { ...it, sets: it.sets.filter(s => s.done) }; if (o.note != null) { o.note = String(o.note).trim().slice(0, 300); if (!o.note) delete o.note; } return o; }).filter(it => it.sets.length));
   const prs = [];
   for (const it of A.items) { const b = bests(it.ex, A.start), name = exById(it.ex).name; if (!lastSets(it.ex, A.start)) continue;
-    if (exType(exById(it.ex)).k === 'kt') { const rb = runBests(it.ex, A.start), lk = Math.max(...it.sets.map(s => s.km || 0)), fp = Math.min(...it.sets.map(s => runPace(s) || Infinity));
-      if (lk > rb.km) prs.push(L(`${name}: sabse lamba ${kmTxt(lk)}`, `${name}: longest ${kmTxt(lk)}`)); if (isFinite(fp) && rb.pace && fp < rb.pace - .5) prs.push(L(`${name}: sabse tez pace ${paceTxt(fp)}`, `${name}: fastest pace ${paceTxt(fp)}`)); continue; }
+    if (exType(exById(it.ex)).k === 'kt') { const rb = runBests(it.ex, A.start), dn = it.sets.filter(s => s.done && s.km && s.r), ls = dn.reduce((a, s) => !a || s.km > a.km ? s : a, null), fs = dn.reduce((a, s) => !a || runPace(s) < runPace(a) ? s : a, null);
+      if (ls && ls.km > rb.km) prs.push(L(`${name}: sabse lamba run · ${runTxt(ls)}`, `${name}: longest run · ${runTxt(ls)}`)); if (fs && rb.pace && runPace(fs) < rb.pace - .5) prs.push(L(`${name}: sabse tez pace · ${runTxt(fs)}`, `${name}: fastest pace · ${runTxt(fs)}`)); continue; }
     const mw = Math.max(...it.sets.map(s => s.w || 0)), me = Math.max(...it.sets.map(s => e1rm(s.w || 0, s.r || 0)));
     if (mw > b.w && mw > 0) prs.push(`${name}: PR ${kg(mw)} kg`); else if (me > b.e + .01 && me > 0) prs.push(`${name}: best set (est. 1RM ${kg(me)} kg)`); }
   A.prs = prs; S.workouts.push(A); S.active = null; stopRest(); save();
@@ -2622,7 +2769,7 @@ function progPicker(used) {
     return list.map(o => `<button class="pg-row ${o.e.id === progEx ? 'on' : ''}" data-id="${o.e.id}" type="button">${thumb(o.e, 'sm')}<span class="sp"><b>${esc(o.e.name)}</b><span class="small mute">${esc(MH[o.e.muscle] || o.e.muscle)} · ${L(o.n + ' baar', o.n + (o.n === 1 ? ' time' : ' times'))} · ${fmtDate(o.last)}</span></span><span class="pg-pr"><b>${o.top}</b><span>PR</span></span></button>`).join('') || '<p class="mute" style="padding:12px 4px">Kuch nahi mila.</p>'; };
   const { m, close } = modal(`<p class="h" style="margin:0">Exercise chuno</p>
     <input class="in" id="pgQ" placeholder="Search…" type="search" autocomplete="off" style="margin-top:10px">
-    ${muscles.length > 1 ? `<div class="filters" id="pgF">${['All', ...muscles].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div>` : ''}
+    ${muscles.length > 1 ? `<div class="filters" id="pgF">${['All', ...muscles.filter(m => m === 'Running'), ...muscles.filter(m => m !== 'Running')].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div>` : ''}
     <div class="pg-list" id="pgL">${rows()}</div>`, (e, close) => { const r = e.target.closest('[data-id]'), f = e.target.closest('[data-m]');
       if (r) { progEx = r.dataset.id; close(); render(); }
       if (f) { mus = f.dataset.m; m.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === f)); m.querySelector('#pgL').innerHTML = rows(); } });
@@ -2677,17 +2824,20 @@ function vProgressRun(used) {
     <div class="stat pg-stat" style="margin-top:10px"><button type="button" class="pst" data-pst="pr" aria-label="Longest: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${+rb.km.toFixed(2)}</b><span>${L('Sabse lamba (km)', 'Longest (km)')}</span></button><button type="button" class="pst" data-pst="rm" aria-label="Pace: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${rb.pace ? paceTxt(rb.pace).replace(' /km', '') : '--'}</b><span>${L('Best pace (/km)', 'Best pace (/km)')}</span></button><button type="button" class="pst" data-pst="ss" aria-label="Sessions: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${sess.length}</b><span>Sessions</span></button></div>
     <div class="card" style="margin-top:10px"><p class="h" style="margin:0 0 2px;font-size:15px">${L('Har baar ka sabse lamba run (km)', 'Longest run each time (km)')}</p>
       <p class="small mute" style="margin:0 0 6px">${L('Abhi', 'Latest')}: <b style="color:var(--ink)">${kmTxt(top.at(-1).y)}</b> · Best: <b style="color:var(--ok)">${kmTxt(rb.km)}</b></p>
-      <div class="fig" id="e1Fig"><svg></svg></div></div>`;
+      <div class="fig" id="e1Fig"><svg></svg></div></div>
+    <div class="card run-rec" style="margin-top:10px"><p class="h" style="margin:0 0 8px;font-size:15px">${L('Records', 'Records')}</p>
+      ${[['📏', L('Sabse lamba run', 'Longest run'), rb.long], ['⚡', L('Sabse tez pace', 'Fastest pace'), rb.fast]].map(([ic, t, x]) => `<div class="rr"><span class="rr-ic" aria-hidden="true">${ic}</span><span class="sp"><span class="small mute">${t}${x ? ' · ' + fmtDate(new Date(x.t)) : ''}</span>
+        <span class="rr-v">${x ? `<b>${kmTxt(x.km)}</b><i>·</i><b>${fmtDur(x.r)}</b><i>·</i><b class="ok">${paceTxt(runPace(x))}</b>` : '–'}</span></span></div>`).join('')}</div>`;
   lineChart($('e1Fig'), top, 'km', '#8ef14a', true);
   $('progSel').onclick = () => progPicker(used);
   view.querySelectorAll('[data-pst]').forEach(x => x.onclick = () => runInfo(x.dataset.pst, rb, sess));
 }
 function runInfo(k, rb, sess) {
   const D = {
-    pr: { ic: '📏', t: L('Sabse lamba run', 'Longest run'), lead: L('Is run me ab tak ka sabse lamba distance, ek set me.', 'The longest distance you have done in one set of this run.'), you: [L('Aapka', 'Yours'), kmTxt(rb.km)],
+    pr: { ic: '📏', t: L('Sabse lamba run', 'Longest run'), lead: L('Is run me ab tak ka sabse lamba distance, ek set me.', 'The longest distance you have done in one set of this run.'), you: [L('Aapka', 'Yours'), runTxt(rb.long)],
       pts: [L('Har round (interval) ek alag set hai, isliye yahan ek set ka distance gina jaata hai.', 'Each round (interval) is its own set, so this counts one set\'s distance.'), L('Isse lamba karoge to workout ke baad 🏆 dikhega.', 'Go longer and you will see 🏆 after the workout.')] },
     rm: { ic: '⏱', t: L('Best pace', 'Best pace'), lead: L('1 km kitne time me: jitna kam, utna tez.', 'Time per 1 km: the lower, the faster.'),
-      demo: `<div class="is-formula"><span>5 km</span><i>+</i><span>28:30</span><i>=</i><b>5:42 /km</b></div><p class="is-cap">${L('Time ÷ distance = pace (app khud nikalta hai)', 'Time ÷ distance = pace (the app works it out)')}</p>`, you: [L('Aapka', 'Yours'), paceTxt(rb.pace)],
+      demo: `<div class="is-formula"><span>5 km</span><i>+</i><span>28:30</span><i>=</i><b>5:42 /km</b></div><p class="is-cap">${L('Time ÷ distance = pace (app khud nikalta hai)', 'Time ÷ distance = pace (the app works it out)')}</p>`, you: [L('Aapka', 'Yours'), runTxt(rb.fast)],
       pts: [L('Sirf km aur time bharo, pace apne aap aata hai.', 'Just fill in km and time; the pace comes by itself.'), L('Easy run dheere hi karo: har run tez nahi hona chahiye.', 'Keep easy runs easy: not every run should be fast.')] },
     ss: { ic: '📅', t: 'Sessions', lead: L('Kitne alag workouts me ye run kiya.', 'How many different workouts had this run.'), you: [L('Ab tak', 'So far'), L(`${sess.length} baar`, `${sess.length} ${sess.length === 1 ? 'time' : 'times'}`)],
       pts: [L('Ek workout me kitne bhi rounds karo, woh <b>1 session</b> gina jaata hai.', 'However many rounds in one workout, it counts as <b>1 session</b>.')] }

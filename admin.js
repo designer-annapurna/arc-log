@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=94', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=95', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -571,7 +571,7 @@ async function saveAdminName(c, name) {
 async function adminDelete(c) {
   const refs = [doc(db, 'users', c.id)];
   for (const col of ['workouts', 'runs']) (await getDocs(collection(db, 'users', c.id, col))).docs.forEach(d => refs.push(d.ref));
-  (await getDocs(collection(db, 'pt', c.id, 'checkins'))).docs.forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', c.id, 'reports'))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', c.id));
+  (await getDocs(collection(db, 'pt', c.id, 'checkins'))).docs.forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', c.id, 'reports'))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } try { (await getDocs(collection(db, 'pt', c.id, 'plan'))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', c.id));
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   await setAcc(c, { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'admin' }, 'delete', { items: refs.length - 1 });
   WCACHE.delete(c.id); CICACHE.delete(c.id); PTM.delete(c.id);
@@ -587,7 +587,7 @@ function setSec(sec) { if (!PAGE) return; PAGE.sec = sec; try { history.replaceS
 function vClient() {
   const c = CL.find(x => x.id === PAGE.id); if (!c) { PAGE = null; return render(); }
   const g = group(c), r = runway(c), [stText, stCls] = STATUS[g], own = c.name && c.name !== dispName(c) ? c.name : '';
-  const secs = g === 'deleted' ? [['det', 'Details'], ['pay', '₹ Paise'], ['plan', 'Record']] : [['plan', 'Plan'], ['pay', '₹ Paise'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ['det', 'Details'], ['wk', 'Workouts']];
+  const secs = g === 'deleted' ? [['det', 'Details'], ['pay', '₹ Paise'], ['plan', 'Record']] : [['plan', 'Plan'], ['pay', '₹ Paise'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ...(c.isPTClient || TPC.get(c.id) ? [['tp', 'Training']] : []), ['det', 'Details'], ['wk', 'Workouts']];
   if (!secs.some(s => s[0] === PAGE.sec)) PAGE.sec = secs[0][0];
   main.innerHTML = `<div class="cp">
     <div class="cp-top"><button class="iconb" type="button" data-back aria-label="Wapas">${I.back}</button><span class="st ${stCls}">${stText}</span></div>
@@ -606,8 +606,206 @@ function vClient() {
   if (PAGE.sec === 'plan') g === 'deleted' ? secRecord(c, body) : secPlan(c, body);
   else if (PAGE.sec === 'det') secDetails(c, body);
   else if (PAGE.sec === 'pt') secPT(c, body);
+  else if (PAGE.sec === 'tp') secTP(c, body);
   else if (PAGE.sec === 'pay') secPay(c, body);
   else secWorkouts(c, body);
+}
+/* ---------- training plan (PT Phase 1, D): pt/{uid}/plan/current, read by the client's app ----------
+   { name, start 'YYYY-MM-DD', weeks, note, ver, sentAt, by, days: [7: Mon..Sun] }, a day = { rest, name, note, items: [{ ex, name, muscle, k, sets, tgt, km, pace, note }] }.
+   Every send also keeps a copy as plan/v<ver> (history). The open editor is a draft on this phone (arcadm_tp_<uid>) until "Client ko bhejo". */
+const TDOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], TDOWH = ['Somvar', 'Mangalvar', 'Budhvar', 'Guruvar', 'Shukravar', 'Shanivar', 'Ravivar'];
+const TPC = new Map();   /* client id → sent plan (or null) */
+let TPD = null, TPDAY = 0;   /* the draft being edited, the open day */
+const tpKey = id => 'arcadm_tp_' + id;
+const ymdT = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const nextMon = () => { const d = new Date(); d.setHours(0, 0, 0, 0); const k = (d.getDay() + 6) % 7; if (k) d.setDate(d.getDate() + 7 - k); return ymdT(d); };
+const tpBlank = () => ({ name: '', start: nextMon(), weeks: 4, note: '', days: TDOW.map(() => ({ rest: true, name: '', note: '', items: [] })) });
+const tpClone = p => JSON.parse(JSON.stringify({ name: p.name || '', start: p.start || nextMon(), weeks: +p.weeks || 4, note: p.note || '', days: TDOW.map((_, k) => { const d = (p.days || [])[k] || {}; return { rest: !!d.rest || !(d.items || []).length && d.rest !== false, name: d.name || '', note: d.note || '', items: (d.items || []).map(x => ({ ...x })) }; }) }));
+async function loadTP(c, force) {
+  if (TPC.has(c.id) && !force) return TPC.get(c.id);
+  const s = await getDoc(doc(db, 'pt', c.id, 'plan', 'current')); const v = s.exists() ? s.data() : null;
+  const p = v ? { ...tpClone(v), ver: +v.ver || 1, sentAt: tsMs(v.sentAt) } : null; TPC.set(c.id, p); return p;
+}
+function tpDraft(c) {
+  if (TPD && TPD.cid === c.id) return TPD;
+  let kept = null; try { kept = JSON.parse(localStorage.getItem(tpKey(c.id)) || 'null'); } catch (e) { }
+  const cur = TPC.get(c.id);
+  TPD = kept && kept.v ? { cid: c.id, v: kept.v, base: kept.base || 0 } : cur ? { cid: c.id, v: tpClone(cur), base: cur.ver } : null;
+  return TPD;
+}
+const tpDirty = c => { const cur = TPC.get(c.id); return !!(TPD && TPD.cid === c.id && JSON.stringify(TPD.v) !== JSON.stringify(cur ? tpClone(cur) : null)); };
+function tpKeep(c) { try { if (TPD && tpDirty(c)) localStorage.setItem(tpKey(c.id), JSON.stringify({ v: TPD.v, base: TPD.base, at: now() })); else localStorage.removeItem(tpKey(c.id)); } catch (e) { } }
+const tpEx = x => rows().find(r => r.id === x.ex && r.status !== 'deleted') || null;
+const tpRun = x => (x.k || (tpEx(x) || {}).k) === 'kt';
+const tpLine = x => tpRun(x) ? [(+x.sets > 1 ? x.sets + ' × ' : '') + (x.km ? x.km + ' km' : ''), x.pace ? 'pace ' + x.pace + '/km' : '', x.tgt || ''].filter(Boolean).join(' · ') : `${x.sets || 3} sets${x.tgt ? ' × ' + x.tgt : ''}`;
+/* name → library row: exact (case / spaces / brackets ignored), then without the bracket, then a clear "contains" match */
+function tpMatch(n) {
+  const k = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ''), w = k(n); if (!w) return null;
+  const pool = rows().filter(r => r.status !== 'deleted'), nb = x => k(String(x).replace(/\(.*?\)/g, ''));
+  return pool.find(r => k(r.name) === w) || pool.find(r => nb(r.name) === nb(n) && !/\(/.test(r.name)) || pool.find(r => nb(r.name) === nb(n))
+    || (c => c.length === 1 ? c[0] : null)(pool.filter(r => k(r.name).includes(w) || w.includes(k(r.name)) && k(r.name).length > 5));
+}
+function tpCheck(v) {
+  const e = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.start)) e.push('Start date chuno.');
+  if (!(v.weeks >= 1 && v.weeks <= 52)) e.push('Hafte 1 se 52 ke beech rakho.');
+  if (!v.days.some(d => !d.rest && d.items.length)) e.push('Kam se kam ek din me exercise jodo.');
+  v.days.forEach((d, k) => { if (d.rest) return; if (!d.items.length) e.push(`${TDOW[k]}: exercise jodo ya rest day banao.`);
+    d.items.forEach(x => { const s = +x.sets; if (!(s >= 1 && s <= 20)) e.push(`${TDOW[k]} · ${x.name}: sets 1 se 20 ke beech.`);
+      if (x.km != null && x.km !== '' && !(+x.km >= 0.05 && +x.km <= 100)) e.push(`${TDOW[k]} · ${x.name}: km 0.05 se 100 ke beech.`);
+      if (x.pace && !/^\d{1,2}:[0-5]\d$/.test(x.pace)) e.push(`${TDOW[k]} · ${x.name}: pace aise likho 6:30.`); }); });
+  return [...new Set(e)];
+}
+async function secTP(c, body) {
+  body.innerHTML = `<div class="center small-c"><div class="spin"></div></div>`;
+  try { await loadTP(c); } catch (x) { if (PAGE && PAGE.id === c.id && PAGE.sec === 'tp') body.innerHTML = `<p class="empty">${x && x.code === 'permission-denied' ? 'Plan padhne ki permission nahi mili. Naye Firestore rules publish karo.' : 'Plan load nahi hua. Internet check karke ↻ dabao.'}</p>`; return; }
+  if (!PAGE || PAGE.id !== c.id || PAGE.sec !== 'tp') return;
+  tpRender(c, body);
+}
+function tpRender(c, body) {
+  const cur = TPC.get(c.id), D = tpDraft(c), P = ptDoc(c), hasForm = !!(P && P.a);
+  const aiBtns = `<div class="tp-ai">${hasForm ? '<button class="btn alt" type="button" data-tpa="prompt">AI ke liye plan prompt copy karo</button>' : ''}<button class="btn alt" type="button" data-tpa="paste">AI ka plan paste karo</button></div>`;
+  if (!D) { body.innerHTML = `<div class="card tp-empty"><h3>Training plan</h3><p class="meta">${c.isPTClient ? 'Abhi koi plan nahi bheja. Hafte ke 7 din ka plan banao: har din exercises, sets aur target, ya rest day. Client ko app me "Aaj ka workout" dikhega.' : 'PT band hai. Plan bana sakte ho, client ko tab dikhega jab PT chalu hoga.'}</p>
+      <button class="btn wide" type="button" data-tpa="new">+ Naya plan banao</button>${aiBtns}</div>`; return tpWire(c, body); }
+  const v = D.v, d = v.days[TPDAY], dirty = tpDirty(c), errs = D.err || [];
+  const end = (() => { const s = new Date(v.start + 'T00:00:00'); if (isNaN(s)) return ''; s.setDate(s.getDate() + v.weeks * 7 - 1); return dts(s.getTime()); })();
+  body.innerHTML = `<div class="card tp-head"><div class="tp-st">${cur ? `<span class="st st-on">Bheja · v${cur.ver}</span><span class="meta">${dtt(cur.sentAt)}</span>` : '<span class="st st-pend">Abhi bheja nahi</span>'}${dirty ? '<span class="tp-draft">Draft (badlav bheje nahi)</span>' : ''}</div>
+      <label class="l" for="tpN">Plan ka naam</label><input class="in" id="tpN" maxlength="60" placeholder="Jaise: Fat loss · Phase 1" value="${esc(v.name)}">
+      <div class="two tp-two"><div><label class="l" for="tpS">Shuru (date)</label><input class="in" id="tpS" type="date" value="${esc(v.start)}"></div><div><label class="l" for="tpW">Kitne hafte</label><input class="in" id="tpW" type="number" inputmode="numeric" min="1" max="52" value="${v.weeks}"></div></div>
+      <p class="meta" id="tpEnd">${end ? 'Khatam: ' + end : ''}</p>
+      <label class="l" for="tpNote">Client ke liye note <span class="meta">(plan ke upar dikhega)</span></label><textarea class="in" id="tpNote" rows="2" maxlength="500" placeholder="Jaise: pehle 2 hafte weight halka rakho, form par dhyan">${esc(v.note)}</textarea></div>
+    <div class="card tp-days"><div class="tp-strip" role="tablist">${v.days.map((x, k) => `<button type="button" role="tab" data-tpd="${k}" aria-selected="${k === TPDAY}" class="${x.rest ? 'rest' : ''}"><b>${TDOW[k]}</b><small>${x.rest ? '😴' : x.items.length + ' ex'}</small></button>`).join('')}</div>
+      <div class="tp-dayh"><h3>${TDOWH[TPDAY]}</h3><label class="tp-rest"><span>Rest day</span><button class="sw ${d.rest ? 'on' : ''}" type="button" role="switch" aria-checked="${d.rest}" data-tpa="rest" aria-label="Rest day"><i></i></button></label></div>
+      ${d.rest ? `<p class="meta">Is din rest. Client ko "Aaj rest day hai" dikhega.</p><label class="l" for="tpDN">Rest day ka note <span class="meta">(zaroori nahi)</span></label><input class="in" id="tpDN" maxlength="200" placeholder="Jaise: 20 min halki walk aur stretching" value="${esc(d.note)}">`
+        : `<label class="l" for="tpDn">Din ka naam</label><input class="in" id="tpDn" maxlength="40" placeholder="Jaise: Push · Legs · Easy run" value="${esc(d.name)}">
+      <label class="l" for="tpDN">Din ka note <span class="meta">(zaroori nahi)</span></label><input class="in" id="tpDN" maxlength="200" placeholder="Jaise: warm-up 10 min" value="${esc(d.note)}">
+      <div class="tp-items">${d.items.map((x, i) => { const r = tpEx(x), run = tpRun(x);
+        return `<div class="tp-it" data-ti="${i}"><div class="tp-it-h">${r ? thumb(r) : '<span class="th"></span>'}<span class="sp"><b>${esc(r ? r.name : x.name)}</b>${r ? `<span class="meta">${esc(r.muscle)}</span>` : '<span class="meta amb">List me nahi: client ke app me nayi exercise banegi</span>'}</span>
+          <span class="tp-mv"><button class="iconb" type="button" data-tpa="up" data-ti="${i}" aria-label="Upar" ${i ? '' : 'disabled'}>↑</button><button class="iconb" type="button" data-tpa="dn" data-ti="${i}" aria-label="Neeche" ${i < d.items.length - 1 ? '' : 'disabled'}>↓</button><button class="iconb tp-x" type="button" data-tpa="rm" data-ti="${i}" aria-label="Hatao">✕</button></span></div>
+          <div class="tp-f ${run ? 'run' : ''}"><label><span>${run ? 'Rounds' : 'Sets'}</span><input class="in" type="number" inputmode="numeric" min="1" max="20" data-tf="sets" data-ti="${i}" value="${esc(x.sets ?? '')}"></label>
+            ${run ? `<label><span>km</span><input class="in" type="text" inputmode="decimal" data-tf="km" data-ti="${i}" placeholder="5" value="${esc(x.km ?? '')}"></label><label><span>Pace /km</span><input class="in" type="text" inputmode="numeric" data-tf="pace" data-ti="${i}" placeholder="6:30" value="${esc(x.pace || '')}"></label>`
+              : `<label class="g"><span>Target</span><input class="in" type="text" maxlength="30" data-tf="tgt" data-ti="${i}" placeholder="8-10 reps · 30 sec" value="${esc(x.tgt || '')}"></label>`}</div>
+          <input class="in tp-note" type="text" maxlength="200" data-tf="note" data-ti="${i}" placeholder="Note (zaroori nahi): jaise 3 sec neeche, RPE 7" value="${esc(x.note || '')}"></div>`; }).join('') || '<p class="meta">Abhi koi exercise nahi.</p>'}</div>
+      <button class="btn alt wide" type="button" data-tpa="add">+ Exercise jodo</button>`}
+      <div class="tp-copy"><label class="l" for="tpCp">Ye din copy karo</label><div class="row"><select class="in" id="tpCp"><option value="">Kis din me?</option>${TDOW.map((n, k) => k === TPDAY ? '' : `<option value="${k}">${TDOWH[k]}</option>`).join('')}</select><button class="btn alt" type="button" data-tpa="copy">Copy</button></div></div></div>
+    ${aiBtns}
+    ${errs.length ? `<div class="alert-s tp-err" role="alert"><b>Bhejne se pehle theek karo:</b><br>${errs.map(esc).join('<br>')}</div>` : ''}
+    <div class="tp-send"><button class="btn wide" type="button" data-tpa="send">${cur ? 'Badlav client ko bhejo' : 'Client ko bhejo'}</button>
+      <div class="tp-links">${dirty && cur ? '<button class="linkb" type="button" data-tpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb" type="button" data-tpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-tpa="end">Plan band karo</button>' : ''}</div></div>`;
+  tpWire(c, body);
+}
+function tpWire(c, body) {
+  const D = () => TPD && TPD.cid === c.id ? TPD : null, day = () => D().v.days[TPDAY];
+  const re = () => { const y = scrollY; tpRender(c, body); scrollTo(0, y); };
+  const edit = f => { f(); if (D()) D().err = null; tpKeep(c); re(); };
+  body.oninput = e => { const t = e.target, d = D(); if (!d) return;
+    if (t.id === 'tpN') d.v.name = t.value; else if (t.id === 'tpNote') d.v.note = t.value; else if (t.id === 'tpS') d.v.start = t.value;
+    else if (t.id === 'tpW') d.v.weeks = Math.round(+t.value) || 0; else if (t.id === 'tpDn') day().name = t.value; else if (t.id === 'tpDN') day().note = t.value;
+    else if (t.dataset.tf) { const x = day().items[+t.dataset.ti]; if (!x) return; const f = t.dataset.tf; x[f] = f === 'sets' ? (t.value === '' ? '' : Math.round(+t.value)) : f === 'km' ? (t.value.trim() === '' ? null : +t.value.replace(',', '.')) : t.value; }
+    else return;
+    if (t.id === 'tpS' || t.id === 'tpW') { const s = new Date(d.v.start + 'T00:00:00'); const el = $('tpEnd'); if (el) { if (!isNaN(s) && d.v.weeks >= 1) { s.setDate(s.getDate() + d.v.weeks * 7 - 1); el.textContent = 'Khatam: ' + dts(s.getTime()); } else el.textContent = ''; } }
+    tpKeep(c); const st = body.querySelector('.tp-st'); if (st && !st.querySelector('.tp-draft') && tpDirty(c)) st.insertAdjacentHTML('beforeend', '<span class="tp-draft">Draft (badlav bheje nahi)</span>'); };
+  body.onclick = async e => {
+    const dd = e.target.closest('[data-tpd]'); if (dd) { TPDAY = +dd.dataset.tpd; return re(); }
+    const b = e.target.closest('[data-tpa]'); if (!b) return; const a = b.dataset.tpa, i = +b.dataset.ti;
+    if (a === 'new') { TPD = { cid: c.id, v: tpBlank(), base: 0 }; const P = ptDoc(c), n = P && P.a && P.a.daysPerWeek; if (n) { const on = [[0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]][n - 1]; on.forEach(k => TPD.v.days[k].rest = false); } TPDAY = 0; tpKeep(c); return re(); }
+    if (a === 'prompt') { const P = ptDoc(c); if (P && P.a) return promptSheet(c, 'Training plan ka AI prompt', tpPrompt(c, P), 'aiPlanAt'); return; }
+    if (a === 'paste') return tpPaste(c, body);
+    if (!D()) return;
+    if (a === 'rest') return edit(() => { const d = day(); d.rest = !d.rest; });
+    if (a === 'add') return tpPick(x => edit(() => { const d = day(); d.rest = false; d.items.push(x); }));
+    if (a === 'rm') { const x = day().items[i]; return confirmAcc(`${x.name} hatana hai?`, `${TDOWH[TPDAY]} se ye exercise hat jayegi.`, 'Haan, hatao', () => edit(() => day().items.splice(i, 1))); }
+    if (a === 'up' || a === 'dn') return edit(() => { const it = day().items, j = a === 'up' ? i - 1 : i + 1; if (j < 0 || j >= it.length) return; [it[i], it[j]] = [it[j], it[i]]; });
+    if (a === 'copy') { const k = $('tpCp').value; if (k === '') return toast('Pehle din chuno', true); const to = +k, from = JSON.parse(JSON.stringify(day()));
+      const go = () => { edit(() => { D().v.days[to] = from; }); toast(`${TDOWH[TPDAY]} → ${TDOWH[to]} copy ho gaya ✓`); };
+      return D().v.days[to].items.length ? confirmAcc(`${TDOWH[to]} badalna hai?`, `${TDOWH[to]} ka abhi wala plan hat ke ${TDOWH[TPDAY]} jaisa ho jayega.`, 'Haan, copy karo', go) : go(); }
+    if (a === 'drop') return confirmAcc('Draft hatana hai?', 'Ye plan abhi client ko bheja nahi gaya. Hatane ke baad wapas nahi aayega.', 'Haan, hatao', () => { try { localStorage.removeItem(tpKey(c.id)); } catch (x) { } TPD = null; re(); });
+    if (a === 'undo') return confirmAcc('Badlav chhodne hain?', 'Jo plan client ke paas hai wahi wapas aa jayega.', 'Haan, chhodo', () => { try { localStorage.removeItem(tpKey(c.id)); } catch (x) { } TPD = null; re(); });
+    if (a === 'end') return confirmAcc(`${dispName(c)} ka plan band karna hai?`, 'Client ke app se training plan hat jayega. Purane workouts nahi mitenge.', 'Haan, band karo', async () => {
+      try { await deleteDoc(doc(db, 'pt', c.id, 'plan', 'current')); TPC.set(c.id, null); try { localStorage.removeItem(tpKey(c.id)); } catch (x) { } TPD = null; toast('Plan band ho gaya'); re(); }
+      catch (x) { toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye rules publish hue?' : 'Nahi hua. Dobara try karo.', true); } });
+    if (a === 'send') {
+      const v = D().v; v.name = v.name.trim().slice(0, 60); v.note = v.note.trim().slice(0, 500);
+      const err = tpCheck(v); if (err.length) { D().err = err; re(); const el = body.querySelector('.tp-err'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      const cur = TPC.get(c.id), ver = (cur ? cur.ver : 0) + 1;
+      const days = v.days.map(d => d.rest || !d.items.length ? { rest: true, name: '', note: String(d.note || '').trim().slice(0, 200), items: [] } : { rest: false, name: String(d.name || '').trim().slice(0, 40), note: String(d.note || '').trim().slice(0, 200),
+        items: d.items.map(x => { const r = tpEx(x), run = tpRun(x), o = { ex: r ? r.id : null, name: (r ? r.name : x.name).slice(0, 60), muscle: r ? r.muscle : x.muscle || '', k: r ? r.k : x.k || '', sets: Math.round(+x.sets) };
+          if (run) { if (x.km != null && x.km !== '') o.km = Math.round(+x.km * 100) / 100; if (x.pace) o.pace = x.pace; } else if (x.tgt) o.tgt = String(x.tgt).trim().slice(0, 30);
+          if (x.note && String(x.note).trim()) o.note = String(x.note).trim().slice(0, 200); return o; }) });
+      const data = { name: v.name || 'Training plan', start: v.start, weeks: v.weeks, note: v.note, days, ver, sentAt: serverTimestamp(), by: USER.email };
+      b.disabled = true; b.textContent = 'Bhej rahe hain…';
+      try { const bt = writeBatch(db); bt.set(doc(db, 'pt', c.id, 'plan', 'current'), data); bt.set(doc(db, 'pt', c.id, 'plan', 'v' + ver), data); await bt.commit();
+        try { localStorage.removeItem(tpKey(c.id)); } catch (x) { } TPD = null; await loadTP(c, true); toast(`Plan bhej diya ✓ (v${ver}). Client ko app kholte hi dikhega.`); re(); }
+      catch (x) { b.disabled = false; b.textContent = 'Client ko bhejo'; toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye Firestore rules publish karo.' : 'Plan nahi gaya. Internet check karke dobara try karo.', true); } }
+  };
+}
+/* add an exercise: search + body part, Running first */
+function tpPick(cb) {
+  let fq = '', fm = 'All';
+  const pool = () => rows().filter(r => r.status !== 'deleted' && (fm === 'All' || r.muscle === fm) && (!fq || r.name.toLowerCase().includes(fq.toLowerCase()))).slice(0, 80);
+  const list = () => pool().map(r => `<button type="button" class="tp-pick" data-pid="${esc(r.id)}">${thumb(r)}<span class="sp"><b>${esc(r.name)}</b><span class="meta">${esc(r.muscle)} · ${esc(r.equip)}</span></span><span class="tp-plus">+</span></button>`).join('') || '<p class="meta">Kuch nahi mila.</p>';
+  const { m, close } = sheet(`<h2>Exercise jodo</h2><input class="in" id="tpQ" type="search" placeholder="Naam se dhoondo" autocomplete="off">
+    <div class="chips tp-chips">${['All', 'Running', ...MUSCLES.filter(x => x !== 'Running')].map(x => `<button type="button" data-tm="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : x}</button>`).join('')}</div>
+    <div class="tp-plist" id="tpL">${list()}</div>`);
+  m.querySelector('.sheet').classList.add('tp-sheet');
+  m.addEventListener('input', e => { if (e.target.id === 'tpQ') { fq = e.target.value.trim(); $('tpL').innerHTML = list(); } });
+  m.addEventListener('click', e => { const t = e.target.closest('[data-tm]'); if (t) { fm = t.dataset.tm; m.querySelectorAll('[data-tm]').forEach(x => x.setAttribute('aria-pressed', x === t)); $('tpL').innerHTML = list(); return; }
+    const p = e.target.closest('[data-pid]'); if (!p) return; const r = rows().find(x => x.id === p.dataset.pid); if (!r) return; close();
+    cb(r.k === 'kt' ? { ex: r.id, name: r.name, muscle: r.muscle, k: 'kt', sets: 1, km: null, pace: '' } : { ex: r.id, name: r.name, muscle: r.muscle, k: r.k, sets: 3, tgt: r.k === 'sec' ? '30 sec' : r.k === 'min' ? '10 min' : r.k === 'd' || r.k === 'wd' ? '20 m' : '8-12 reps' }); });
+}
+/* the AI's plan (JSON) → draft */
+function tpParse(txt) {
+  const t = String(txt).replace(/```(json)?/gi, '').trim(), j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+  const v = tpBlank(); v.name = String(j.name || '').slice(0, 60); v.note = String(j.note || '').slice(0, 500); if (+j.weeks >= 1 && +j.weeks <= 52) v.weeks = Math.round(+j.weeks); if (/^\d{4}-\d{2}-\d{2}$/.test(j.start || '')) v.start = j.start;
+  const miss = [], key = s => String(s || '').slice(0, 3).toLowerCase();
+  (Array.isArray(j.days) ? j.days : []).forEach((d, n) => { const k = d.day ? TDOW.findIndex(x => x.toLowerCase() === key(d.day)) : n; if (k < 0 || k > 6) return;
+    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 30).map(x => { const r = tpMatch(x.name); if (!r) miss.push(String(x.name || '?'));
+      const run = r ? r.k === 'kt' : !!(x.km || x.pace);
+      return { ex: r ? r.id : null, name: r ? r.name : String(x.name || 'Exercise').slice(0, 60), muscle: r ? r.muscle : '', k: r ? r.k : run ? 'kt' : 'wr', sets: Math.max(1, Math.min(20, Math.round(+x.sets || (run ? 1 : 3)))),
+        ...(run ? { km: +x.km > 0 ? +x.km : null, pace: /^\d{1,2}:[0-5]\d$/.test(x.pace || '') ? x.pace : '' } : { tgt: String(x.target || x.tgt || x.reps || '').slice(0, 30) }), note: String(x.note || '').slice(0, 200) }; });
+    v.days[k] = { rest: !!d.rest || !items.length, name: String(d.name || '').slice(0, 40), note: String(d.note || '').slice(0, 200), items }; });
+  return { v, miss };
+}
+function tpPaste(c, body) {
+  const { m, close } = sheet(`<h2>AI ka plan paste karo</h2><p class="meta">AI ne jo JSON diya (\`{ "name": … "days": [ … ] }\`) wo poora yahan paste karo. Bhejne se pehle editor me dekh sakte ho.</p>
+    <textarea class="in pt-prompt" id="tpTx" placeholder='{ "name": "Fat loss · Phase 1", "weeks": 4, "days": [ … ] }'></textarea><p class="err" id="tpTxE" role="alert"></p>
+    <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Editor me kholo</button></div>`);
+  m.addEventListener('click', e => { if (!e.target.closest('[data-ok]')) return; let r;
+    try { r = tpParse($('tpTx').value); } catch (x) { $('tpTxE').textContent = 'Ye JSON padh nahi paya. AI se kaho "sirf JSON do" aur poora paste karo.'; return; }
+    if (!r.v.days.some(d => !d.rest)) { $('tpTxE').textContent = 'Isme koi workout day nahi mila.'; return; }
+    const go = () => { close(); TPD = { cid: c.id, v: r.v, base: (TPC.get(c.id) || {}).ver || 0 }; TPDAY = Math.max(0, r.v.days.findIndex(d => !d.rest)); tpKeep(c); tpRender(c, body); toast(r.miss.length ? `Plan khul gaya. ${r.miss.length} exercise list me nahi mili (peeli line), check karo.` : 'Plan editor me khul gaya ✓. Check karke bhejo.'); };
+    if (TPD && TPD.cid === c.id && tpDirty(c)) return confirmAcc('Abhi wala draft badalna hai?', 'Editor ka abhi wala draft hat ke AI wala plan aa jayega.', 'Haan, badlo', go);
+    go(); });
+}
+function tpPrompt(c, P) {
+  const names = MUSCLES.map(mu => { const r = rows().filter(x => x.muscle === mu && x.status !== 'deleted'); return r.length ? `${mu}: ${r.map(x => x.name).join(' | ')}` : ''; }).filter(Boolean).join('\n');
+  return `${profileText(c, P.a, P)}
+
+TASK
+Make a weekly training plan for this client. The same 7-day week repeats for the number of weeks you choose (usually 4). Respect injuries, medical conditions, level, days per week, session length and equipment.
+
+REPLY FORMAT
+First write 3–5 short lines in simple Hinglish explaining the plan for me. Then give ONLY this JSON in one code block:
+{
+  "name": "short plan name, e.g. Fat loss · Phase 1",
+  "weeks": 4,
+  "note": "one or two lines for the client, simple Hinglish",
+  "days": [
+    { "day": "Mon", "name": "Push", "note": "optional", "items": [
+      { "name": "<exact exercise name from the list>", "sets": 4, "target": "8-10 reps", "note": "optional, e.g. RPE 7" },
+      { "name": "Easy Run", "sets": 1, "km": 5, "pace": "6:45", "note": "conversational pace" } ] },
+    { "day": "Tue", "rest": true, "note": "20 min easy walk" }
+  ]
+}
+RULES
+- Give all 7 days, Mon to Sun. A rest day is { "day": "...", "rest": true }.
+- Use ONLY exercise names exactly as written in the list below.
+- Runs (Running list): give "km" and, if useful, "pace" as m:ss per km; "sets" = rounds (e.g. Intervals: sets 6, km 0.4).
+- Other exercises: "target" like "8-10 reps", "12 reps", "30 sec", "10 min", max 30 characters.
+- sets 1–20. Keep notes short.
+
+EXERCISE LIST
+${names}`;
 }
 /* Plan: approve / give / extend / unlimited / resume, and the risky actions at the bottom */
 let PAYASK = null;   /* { id, note, n }: right after a plan was given, the Plan section asks for the payment */
@@ -781,7 +979,7 @@ function vEx() {
   const list = all.filter(r => (mus === 'All' || r.muscle === mus) && ws.every(w => (r.name + ' ' + r.equip).toLowerCase().includes(w)))
     .sort((x, y) => (y.status === 'added') - (x.status === 'added') || x.name.localeCompare(y.name));
   main.innerHTML = `<button class="backl" type="button" data-go="more">${I.back}More</button><div class="pg-head"><h1 class="disp">Exercises</h1><span class="pg-count">${all.filter(r => r.status !== 'deleted').length}</span></div><div class="tools"><input class="in" id="q" type="search" placeholder="Exercise search karo…" value="${esc(q)}" autocomplete="off"></div>
-    <div class="chips">${['All', ...MUSCLES].map(m => `<button type="button" data-m="${m}" aria-pressed="${m === mus}">${m === 'All' ? 'Sab' : m}</button>`).join('')}</div>
+    <div class="chips">${['All', 'Running', ...MUSCLES.filter(m => m !== 'Running')].map(m => `<button type="button" data-m="${m}" aria-pressed="${m === mus}">${m === 'All' ? 'Sab' : m}</button>`).join('')}</div>
     <p class="count">${list.length} exercises · ${all.filter(r => r.status === 'added').length} naye · ${all.filter(r => r.status === 'edited').length} badle · ${all.filter(r => r.status === 'deleted').length} hataye</p>
     <div class="list">${list.slice(0, 400).map(r => `<div class="row ${r.status === 'deleted' ? 'gone' : ''}">${thumb(r)}<span class="sp"><b>${esc(r.name)}</b>
       <span class="meta">${esc(r.muscle)} · ${esc(r.equip)} · ${TLAB[r.k] || ''}${r.status === 'added' ? '<span class="badge b-add">NAYA</span>' : ''}${r.status === 'edited' ? '<span class="badge b-edit">BADLA</span>' : ''}${r.status === 'deleted' ? '<span class="badge b-del">HATAYA</span>' : ''}${!hasPhoto(r) && r.status !== 'deleted' ? '<span class="badge b-img">DEFAULT IMAGE</span>' : ''}</span></span>

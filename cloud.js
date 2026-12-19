@@ -217,10 +217,12 @@ window.cloudPT = {
   async get() {
     const u = ptUser(), [d, cs, rp] = await Promise.all([getDoc(doc(db, 'pt', u.uid)), getDocs(collection(db, 'pt', u.uid, 'checkins')),
       getDocs(collection(db, 'pt', u.uid, 'reports')).catch(() => null)]);   // reports: written by the admin (null if the rules don't allow it yet)
+    const pl = await getDoc(doc(db, 'pt', u.uid, 'plan', 'current')).catch(() => null);   // training plan from the coach (null: none, or rules not published yet)
     const x = d.exists() ? d.data() : null;
     return { doc: x ? { a: x.a || null, submittedAt: msOf(x.submittedAt), updatedAt: msOf(x.updatedAt), requestAt: msOf(x.requestAt), requestNote: x.requestNote || '' } : null,
       checks: cs.docs.map(c => { const v = c.data(); return { ...v, id: c.id, at: msOf(v.at), updatedAt: msOf(v.updatedAt) }; }).sort((a, b) => a.id < b.id ? -1 : 1),
-      reports: rp ? Object.fromEntries(rp.docs.map(r => { const v = r.data(); return [r.id, { text: String(v.text || '').slice(0, 2000), at: msOf(v.at) }]; })) : null };
+      reports: rp ? Object.fromEntries(rp.docs.map(r => { const v = r.data(); return [r.id, { text: String(v.text || '').slice(0, 2000), at: msOf(v.at) }]; })) : null,
+      plan: pl === null ? undefined : pl.exists() ? (v => ({ name: String(v.name || ''), start: String(v.start || ''), weeks: +v.weeks || 1, note: String(v.note || ''), ver: +v.ver || 1, sentAt: msOf(v.sentAt), days: Array.isArray(v.days) ? v.days : [] }))(pl.data()) : null };
   },
   saveA(a, first) { const u = ptUser();
     return soon(setDoc(doc(db, 'pt', u.uid), first ? { a, submittedAt: serverTimestamp(), updatedAt: serverTimestamp() } : { a, updatedAt: serverTimestamp() }, { merge: true })); },
@@ -279,7 +281,7 @@ window.cloudDelete = () => {
         else await reauthenticateWithPopup(u, google);
         const uid = u.uid, refs = [doc(db, 'users', uid)];
         for (const c of ['workouts', 'runs']) (await getDocs(collection(db, 'users', uid, c))).forEach(d => refs.push(d.ref));
-        (await getDocs(collection(db, 'pt', uid, 'checkins'))).forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', uid, 'reports'))).forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', uid));   /* PT form and check-ins go too */
+        (await getDocs(collection(db, 'pt', uid, 'checkins'))).forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', uid, 'reports'))).forEach(d => refs.push(d.ref)); } catch (x) { } try { (await getDocs(collection(db, 'pt', uid, 'plan'))).forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', uid));   /* PT form and check-ins go too */
         for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
         uidNow = null; clearTimeout(timer); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
         /* leave a note for the admin: details and plan stay in access/{uid}, shown under Deleted */

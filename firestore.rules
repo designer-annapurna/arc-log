@@ -1,5 +1,5 @@
 rules_version = '2';
-// Arc Log: Firestore rules (v73). Copy of what is published in Firebase console → Firestore → Rules.
+// Arc Log: Firestore rules (v95). Copy of what is published in Firebase console → Firestore → Rules.
 // Client access: access/{uid} decides who may use the app. Only the admin can change it.
 //   status 'active' + (unlimited OR expiresAt in the future)  → read and write own data
 //   status 'active' + expiresAt passed                        → read only (history dikhti hai, naya logging band)
@@ -108,6 +108,12 @@ service cloud.firestore {
         allow create, update: if signedIn() && request.auth.uid == uid && ciOk(uid, wk);
         allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
         allow create, update: if isAdmin();
+      }
+      // the training plan from the coach (plan/current); only the admin writes it, the client reads it
+      match /plan/{pid} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow create, update: if isAdmin();
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);   // account delete
       }
       // reports the admin writes for the client after the form and each check-in; the client only reads them
       match /reports/{rid} {
