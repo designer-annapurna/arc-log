@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=96', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=97', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -477,7 +477,7 @@ async function secPT(c, body) {
     <p class="pt-sub">Pichle 7 din</p><div class="stats s4"><div><b class="disp">${last7.days}</b><span>Workout din</span></div><div><b class="disp">${last7.sets}</b><span>Sets</span></div><div><b class="disp">${k1(last7.km)}</b><span>Run km</span></div><div><b class="disp">${L.length}</b><span>Check-ins</span></div></div>
     <div class="card"><h3>Check-ins</h3>${dueNow ? `<p class="alert-s">Sunday ${dts(sunNow.getTime())} ka check-in abhi baaki hai.</p>` : ''}${tl ? `<div class="ci-list">${tl}</div>` : `<p class="meta">Abhi koi check-in nahi. Form ${dt(P.submittedAt)} ko aaya; pehla check-in uske baad wale Sunday.</p>`}</div>
     <div class="card"><h3>Assessment form</h3><p class="meta">${dtt(P.submittedAt)} ko bhara${P.updatedAt > P.submittedAt + 6e4 ? `, ${dtt(P.updatedAt)} ko badla` : ''}.</p>
-      ${R.err ? `<p class="alert-s">${R.err === 'rules' ? 'Reports ke liye naye Firestore rules publish karne hain.' : 'Reports load nahi hui. ↻ dabao.'}</p>` : rpBlock(R, 'form', 'Form ki report (client ko dikhegi)')}
+      ${R.err ? `<p class="alert-s">${R.err === 'rules' ? 'Reports ke liye naye Firestore rules publish karne hain.' : 'Reports load nahi hui. ↻ dabao.'}</p>` : rpBlock(R, 'form', `${esc(a.name || dispName(c))} ki assessment report (client ko dikhegi)`)}
       ${flag(a.injuries) || flag(a.conditions) || HB_HI(a) ? `<div class="med"><b>Dhyan rakho</b>${HB_HI(a) ? `<p>Aadat: ${esc(habitsLine(a))}</p>` : ''}${flag(a.injuries) ? `<p>Injury: ${esc(lst(PTL.inj, a.injuries))}${a.injuryNote ? ` — "${esc(a.injuryNote)}"` : ''}</p>` : ''}${flag(a.conditions) ? `<p>Health: ${esc(lst(PTL.cond, a.conditions))}${a.conditionNote ? ` — "${esc(a.conditionNote)}"` : ''}</p>` : ''}</div>` : ''}
       <dl class="dl"><div><dt>Naam</dt><dd>${esc(a.name)}</dd></div><div><dt>Age / Gender</dt><dd>${a.age} / ${esc(a.gender)}</dd></div><div><dt>Height</dt><dd>${hFmt(a.heightCm)}</dd></div>
         <div><dt>Weight</dt><dd>${k1(a.weightKg)} kg → target ${k1(a.targetKg)} kg</dd></div><div><dt>Training</dt><dd>${a.train ? PTL.train[a.train] : '—'}</dd></div><div><dt>Goal</dt><dd>${esc(goalsOf(a).join(', ')) || '—'}</dd></div><div><dt>Level</dt><dd>${esc(lvlOf(a))}</dd></div>
@@ -496,7 +496,7 @@ function wirePT(c, body, W, L) {
         catch (x) { sw.disabled = false; toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye rules publish hue?' : 'Save nahi hua. Dobara try karo.', true); } };
       return on ? go() : confirmAcc(`${dispName(c)} ka PT band karna hai?`, 'Client ke PT tab me form aur check-in band ho jayenge. Ab tak ka form aur check-ins mitenge nahi.', 'Haan, band karo', go); }
     const P = ptDoc(c);
-    const rb = e.target.closest('[data-rp]'); if (rb) { const R = await loadRP(c); const id = rb.dataset.rp; return rpSheet(c, id, id === 'form' ? 'Assessment form ki report' : `Week report · Sunday ${dayId(id)}`, R); }
+    const rb = e.target.closest('[data-rp]'); if (rb) { const R = await loadRP(c); const id = rb.dataset.rp; return rpSheet(c, id, id === 'form' ? `${(P && P.a && P.a.name) || dispName(c)} ki assessment report` : `Week report · Sunday ${dayId(id)}`, R); }
     if (e.target.closest('[data-pi]') && P && P.a) return promptSheet(c, 'Initial AI prompt', initPrompt(c, P), 'aiInitAt');
     if (e.target.closest('[data-pw]') && P && P.a && W) return promptSheet(c, 'Weekly AI update', weekPrompt(c, P, W, L || []), 'aiWeekAt');
     const us = e.target.closest('[data-us]');
@@ -694,7 +694,7 @@ function tpRender(c, body) {
     ${aiBtns}
     ${errs.length ? `<div class="alert-s tp-err" role="alert"><b>Bhejne se pehle theek karo:</b><br>${errs.map(esc).join('<br>')}</div>` : ''}
     <div class="tp-send"><button class="btn wide" type="button" data-tpa="send">${cur ? 'Badlav client ko bhejo' : 'Client ko bhejo'}</button>
-      <div class="tp-links">${dirty && cur ? '<button class="linkb" type="button" data-tpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb" type="button" data-tpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-tpa="end">Plan band karo</button>' : ''}</div></div>`;
+      <div class="tp-links">${dirty && cur ? '<button class="linkb" type="button" data-tpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb red-t" type="button" data-tpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-tpa="end">Plan band karo</button>' : ''}</div></div>`;
   tpWire(c, body);
 }
 function tpWire(c, body) {
@@ -974,7 +974,7 @@ function dpRender(c, body) {
     ${tplBtns}${aiBtns}
     ${errs.length ? `<div class="alert-s tp-err" role="alert"><b>Bhejne se pehle theek karo:</b><br>${errs.map(esc).join('<br>')}</div>` : ''}
     <div class="tp-send"><button class="btn wide" type="button" data-dpa="send">${cur ? 'Badlav client ko bhejo' : 'Client ko bhejo'}</button>
-      <div class="tp-links">${dirty && cur ? '<button class="linkb" type="button" data-dpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb" type="button" data-dpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-dpa="end">Diet plan band karo</button>' : ''}</div></div>`;
+      <div class="tp-links">${dirty && cur ? '<button class="linkb" type="button" data-dpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb red-t" type="button" data-dpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-dpa="end">Diet plan band karo</button>' : ''}</div></div>`;
   dpWire(c, body);
 }
 function dpWire(c, body) {

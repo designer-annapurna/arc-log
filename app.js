@@ -1551,7 +1551,9 @@ function ptReportCard() {
   const key = 'arclog_rpseen_' + (USER && USER.uid), seen = +(localStorage.getItem(key) || 0), newest = Math.max(...ids.map(k => R[k].at || 0));
   try { localStorage.setItem(key, String(newest)); } catch (e) { }
   return `<div class="card rp-card"><div class="row" style="align-items:center;margin-bottom:4px"><p class="h sp" style="margin:0">${L('Abhinav ki report', 'Report from Abhinav')}</p>${newest > seen ? `<span class="rp-new">${L('Nayi', 'New')}</span>` : ''}</div>
-    ${(() => { const one = (k, i) => `<details class="rp-i"${i === 0 ? ' open' : ''}><summary><span class="sp"><b>${k === 'form' ? L('Assessment form ki report', 'Assessment report') : `${L('Hafte ki report', 'Weekly report')} · Sunday ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`;
+    ${(() => { const nm = String((PT.doc && PT.doc.a && PT.doc.a.name) || (S.profile && S.profile.name) || '').trim();
+      /* the assessment report always starts closed; the newest weekly report starts open */
+      const one = (k, i) => `<details class="rp-i"${i === 0 && k !== 'form' ? ' open' : ''}><summary><span class="sp"><b>${k === 'form' ? (nm ? L(`${esc(nm)} ki assessment report`, `${esc(nm)}'s assessment report`) : L('Assessment report', 'Assessment report')) : `${L('Hafte ki report', 'Weekly report')} · Sunday ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`;
       /* newest weekly report open, the next two closed, older ones (and the form report) behind one more tap */
       const wkIds = ids.filter(k => k !== 'form'), top = wkIds.slice(0, 3), old = wkIds.slice(3).concat(ids.includes('form') ? ['form'] : []);
       const showForm = ids.includes('form') && wkIds.length < 3;
@@ -1569,7 +1571,7 @@ function ptFormCard(a, ro) {
       <div><small>Weight</small><b>${kg1(a.weightKg)}<i>kg</i></b><span>→ ${kg1(a.targetKg)} kg${d ? ` (${d > 0 ? '+' : ''}${d})` : ''}</span></div>
       <div><small>Height</small><b>${a.heightCm ? Math.round(a.heightCm) : '—'}<i>cm</i></b><span>${a.heightCm ? `${ftIn(a.heightCm)[0]}'${ftIn(a.heightCm)[1]}"` : ''}</span></div>
       <div><small>Schedule</small><b>${a.daysPerWeek}<i>× ${a.sessionMin}m</i></b><span>${L('din / hafta', 'days / week')}</span></div></div>
-    <div class="pf-tags">${(a.goals || [a.goal]).map(x => tag(ptLab('goal', x), true)).join('')}${a.train ? tag(ptLab('train', a.train)) : ''}${a.level && a.train !== 'run' ? tag((a.train === 'both' ? 'Gym: ' : '') + ptLab('level', a.level)) : ''}${a.runLevel || a.train === 'run' ? tag((a.train === 'both' ? 'Running: ' : '') + ptLab('runLevel', a.runLevel || a.level)) : ''}${tag(ptLab('setup', a.setup))}</div>
+    <div class="pf-tags">${(a.goals || [a.goal]).map(x => tag(ptLab('goal', x), true)).join('')}</div><div class="pf-tags pf-more">${a.train ? tag(ptLab('train', a.train)) : ''}${a.level && a.train !== 'run' ? tag((a.train === 'both' ? 'Gym: ' : '') + ptLab('level', a.level)) : ''}${a.runLevel || a.train === 'run' ? tag((a.train === 'both' ? 'Running: ' : '') + ptLab('runLevel', a.runLevel || a.level)) : ''}${tag(ptLab('setup', a.setup))}</div>
     <div class="pf-rows">${rowH('Injury', none(a.injuries), none(a.injuries) ? 'None' : esc(a.injuries.map(x => ptLab('inj', x)).join(', ')), a.injuryNote)}
       ${rowH('Medical issues', none(a.conditions), none(a.conditions) ? 'None' : esc(a.conditions.map(x => ptLab('cond', x)).join(', ')), a.conditionNote)}
 </div>

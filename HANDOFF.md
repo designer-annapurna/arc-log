@@ -100,7 +100,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v96**.
+   The current version is **v97**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -461,6 +461,12 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - **Client diet (C):** PT tab "Aaj ka diet" card (`dietCardHtml`): calories / protein eaten vs target (bars), carbs / fat, coach note, each meal with ✓ tick and "Option x/y · badlo" (swap sheet), week % from Sunday. Workout page bar "Aaj ka diet · 2/5 meals". Ticks per day `pt/{uid}/dlog/{YYYY-MM-DD} = { ver, pick: { meal: option }, done: [meal], n }` + phone copy `arclog_dl_<uid>` (last 21 days read back). Sunday check-in shows the diet % for that week (Mon–Sun) and saves `dietPct, dietDone, dietTot`; admin check-ins and the weekly AI update show it.
 - **Rules v96 (publish):** `pt/{uid}/diet/{did}` (admin writes; client writes only `form` via `dfOk`), `pt/{uid}/dlog/{day}` (client writes via `dlOk`, PT on), `dtpl/{id}` admin only, check-in keys + `dietPct/dietDone/dietTot`. Account delete (self + admin) also removes `diet` and `dlog`.
 - Tests: `t83` (all of the above). Mock firestore exports `where`, `documentId`.
+
+### v97: small PT fixes
+- Assessment report title has the client's name ("<Naam> ki assessment report" / "<Name>'s assessment report", client PT tab and admin PT section) and always starts closed (the newest weekly report still starts open).
+- "Mera form" card: goal tags on their own line, then training / level / setup tags on a new line (`.pf-tags.pf-more`).
+- Admin Training + Diet editors: the send box (`.tp-send`) is no longer sticky (it covered the middle of the editor); it is a card at the end, and the links under it (Draft hatao, Badlav chhodo, Plan band karo) are full buttons, destructive ones red.
+- Tests: `t84`.
 
 ## 9. Ideas for later (from the PT discussion)
 
