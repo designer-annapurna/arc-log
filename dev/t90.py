@@ -47,7 +47,7 @@ async def main():
     print('F0 workout strip (meas due)', [t for t in await pg.locator('.pt-bar b').all_inner_texts()])
     await pg.reload(); await pg.wait_for_timeout(2500); print('E1c popup not again', await pg.locator('.modal .wel').count())
     # PT tab
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900); await pts(pg,'coach')
     print('E2 coach card', (await pg.inner_text('.coach-card')).replace('\n',' / ')[:260])
     print('E2b wa link', (await pg.get_attribute('.coach-card .wa-btn','href') or '')[:60])
     await pg.locator('.coach-card').screenshot(path=OUT+'/v98-2-coach.png')
@@ -185,10 +185,9 @@ async def main():
       await pg.click(f'#tabs [data-tab={t}]', timeout=5000); await pg.wait_for_timeout(600); await chk(pg, 'app '+t)
       if t == 'pt':
         while await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
-        for k in ['today','wk','diet','prog','rep']:
-          try: await pg.click(f'[data-pts={k}]', timeout=3000); await pg.wait_for_timeout(400)
-          except Exception as e: print('X note: no pts', k)
-          await chk(pg, 'app pt '+k)
+        for k in ['today','wk','diet','prog','rep','coach']:
+          await pts(pg, k); await chk(pg, 'app pt '+k)
+        await pts(pg, 'today')
       if t == 'history' and await pg.locator('.hc-main').count():
         await pg.locator('.hc-main').first.click(); await pg.wait_for_timeout(500); await chk(pg, 'app history detail'); await pg.go_back(); await pg.wait_for_timeout(300)
     await pg.goto('http://app.test/index.html#r/evil1'); await pg.wait_for_timeout(2500); await chk(pg, 'app share link')

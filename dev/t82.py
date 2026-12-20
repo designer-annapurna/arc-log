@@ -86,6 +86,6 @@ async def main():
     await pg.click('[data-a=finish]'); await pg.wait_for_timeout(700)
     while await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
     await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(600); print('C6 done card', (await pg.inner_text('.pl-bar')).replace('\n',' / '))
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(600); print('C7 strip today', await pg.locator(f'[data-pld="{DI}"]').inner_text())
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(600); await pts(pg,'wk'); print('C7 strip today', await pg.locator(f'[data-pld="{DI}"]').inner_text())
     print('errors', errs); await b.close()
 asyncio.run(main())

@@ -44,7 +44,7 @@ async def main():
     print('F0 workout strip (meas due)', [t for t in await pg.locator('.pt-bar b').all_inner_texts()])
     await pg.reload(); await pg.wait_for_timeout(2500); print('E1c popup not again', await pg.locator('.modal .wel').count())
     # PT tab
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900); await pts(pg,'coach')
     print('E2 coach card', (await pg.inner_text('.coach-card')).replace('\n',' / ')[:260])
     print('E2b wa link', (await pg.get_attribute('.coach-card .wa-btn','href') or '')[:60])
     await pg.locator('.coach-card').screenshot(path=OUT+'/v98-2-coach.png')

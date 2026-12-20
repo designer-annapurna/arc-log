@@ -2,7 +2,7 @@
 # welcome popup only in the PT tab, PT tour (auto once + again from the PT page and More), check-in draft sign, diet form card layout.
 import asyncio, os, sys, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 A = {'train':'gym','goals':['fatloss'],'level':'beginner','daysPerWeek':4,'sessionMin':45,'setup':'gym','weightKg':82,'targetKg':75,'heightCm':175,'hUnit':'cm',
@@ -35,13 +35,13 @@ async def main():
     steps=[]
     for i in range(15):
       if not await pg.locator('#tour').count(): break
-      steps.append((await pg.inner_text('#tour .tour-t'), await pg.evaluate("document.querySelector('#ptTabs [aria-selected=true]')?.dataset.pts||''")))
+      steps.append((await pg.inner_text('#tour .tour-t'), await pg.evaluate("(history.state||{}).s||'home'")))
       if i==4: await pg.screenshot(path=OUT+'/v102-tour.png')
       await pg.click('#tour [data-t=next], #tour [data-t=done]'); await pg.wait_for_timeout(500)
     print('3b steps', steps, '| after: tab', await pg.evaluate("history.state && history.state.t"))
-    print('4 tabs', await pg.locator('#ptTabs [data-pts]').all_inner_texts())
-    await pg.click('[data-pts=wk]'); await pg.wait_for_timeout(400); print('5 workout page cards', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim())"))
-    await pg.click('[data-pts=diet]'); await pg.wait_for_timeout(400); print('6 diet page cards', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim())"))
+    print('4 home buttons (v105)', await pg.evaluate("[...document.querySelectorAll('#view .ptt b, #view .ptt-s span:not(.ptt-ic)')].map(e=>e.textContent)"))
+    await pts(pg,'wk'); print('5 workout page cards', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim())"))
+    await pts(pg,'diet'); print('6 diet page cards', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim())"))
     # diet tick
     await pg.locator('[data-dm="0"]').click(); await pg.wait_for_timeout(500)
     print('7 tick updates', await pg.locator('.dt-m.done').count(), '|', (await pg.inner_text('.dt-tot')).replace('\n',' '))
@@ -53,13 +53,13 @@ async def main():
     await pg.go_back(); await pg.wait_for_timeout(700); print('8b back →', await pg.evaluate("JSON.stringify(history.state)"), '| diet form?', await pg.locator('#dfDay').count())
     # check-in draft sign: make one due
     if await pg.locator('#dfDay').count(): await pg.go_back(); await pg.wait_for_timeout(500)
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(500); await pg.click('[data-pts=today]'); await pg.wait_for_timeout(400)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(500); await pts(pg,'today')
     await pg.click('.pt-todo [data-a=go-ci]'); await pg.wait_for_timeout(500); await pg.fill('[data-f=weightKg]','81'); await pg.go_back(); await pg.wait_for_timeout(600)
     print('9 to-do rows', [t.replace('\n',' / ') for t in await pg.locator('.td-row').all_inner_texts()], '| draft rows', await pg.locator('.td-row.has-dr').count())
     print('9b', await pg.locator('.pt-todo').count(), await pg.locator('.modal').count(), await pg.locator('#tour').count()); await pg.screenshot(path=OUT+'/v102-todo.png')
-    await pg.click('[data-pts=rep]'); await pg.wait_for_timeout(400); await pg.evaluate("document.querySelector('.dt-fcard')?.scrollIntoView()"); await pg.screenshot(path=OUT+'/v102-dietform.png')
+    await pts(pg,'rep'); await pg.evaluate("document.querySelector('.dt-fcard')?.scrollIntoView()"); await pg.screenshot(path=OUT+'/v102-dietform.png')
     print('10 reports cards', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim())"))
-    await pg.click('[data-pts=today]'); await pg.wait_for_timeout(300); await pg.click('[data-a=ptTour]'); await pg.wait_for_timeout(500); print('11 replay tour', await pg.locator('#tour').count()); await pg.click('#tour [data-t=skip]'); await pg.wait_for_timeout(300)
+    await pts(pg,'today'); await pg.click('[data-a=ptTour]'); await pg.wait_for_timeout(500); print('11 replay tour', await pg.locator('#tour').count()); await pg.click('#tour [data-t=skip]'); await pg.wait_for_timeout(300)
     await pg.click('#tabs [data-tab=more]'); await pg.wait_for_timeout(400); print('12 More PT tour button', await pg.locator('[data-a=ptTourM]').count())
     print('errors', errs); await b.close()
 asyncio.run(main())

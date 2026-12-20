@@ -32,9 +32,12 @@ async def tset(pg, iid, hhmm):
     h, m = map(int, hhmm.split(':')); g = f'.tp12:has(#{iid})'
     await pg.select_option(f'{g} .tp-h', str(h % 12 or 12)); await pg.select_option(f'{g} .tp-m', str(m)); await pg.select_option(f'{g} .tp-ap', 'pm' if h >= 12 else 'am')
 async def pts(pg, k):
-    """open one PT sub-page (v102: today / wk / diet / prog / rep)"""
-    if await pg.locator(f'[data-pts={k}]').count():
-        await pg.click(f'[data-pts={k}]'); await pg.wait_for_timeout(250)
+    """open one PT page (v105: 'today' = the PT home; wk / diet / prog / rep / coach = a page opened from its button there)"""
+    k = 'wk' if k == 'plan' else k
+    if await pg.locator('#ptSec').count():   # on a PT page: back to the home first
+        await pg.go_back(); await pg.wait_for_timeout(350)
+    if k != 'today' and await pg.locator(f'[data-pgo={k}]').count():
+        await pg.click(f'[data-pgo={k}]'); await pg.wait_for_timeout(350)
 async def L(ad):
   await ad.evaluate("document.querySelector('.cp') && history.back()"); await ad.wait_for_timeout(350)
 async def main():

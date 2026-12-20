@@ -1,6 +1,6 @@
-# v100: PT tab split into four small pages (Aaj / Plan / Progress / Reports) instead of one long page.
-# Checks: which cards sit on which page, the to-do list on Aaj, dots on tabs, the choice is kept after reload,
-# links from the Workout tab open the right page, milestones show earned + 3 next + the rest folded, no sideways overflow.
+# v105 (was the v100 tab-bar test): the PT home is simple: to-dos, two big buttons Workout / Diet, three small ones Progress / Reports / Coach.
+# Each button opens its own page with a back button. Checks: what is on the home and on each page, dots, back, to-do → form → back,
+# keyboard, no sideways overflow, English.
 import asyncio, os, sys, json, time, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from t50 import route, pts
@@ -28,38 +28,39 @@ async def main():
     await pg.wait_for_timeout(600); await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(1200)
     if await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
     await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900)
-    print('1 tabs', await pg.locator('#ptTabs [data-pts]').all_inner_texts(), '| selected', await pg.inner_text('#ptTabs [aria-selected=true]'))
-    print('1b dots', await pg.evaluate("[...document.querySelectorAll('#ptTabs [data-pts]')].filter(b=>b.querySelector('.pt-tdot')).map(b=>b.dataset.pts)"))
-    print('2 today', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim()||'week')"))
-    print('2b to-do rows', [t.replace('\n',' / ') for t in await pg.locator('.td-row').all_inner_texts()])
-    print('2c no long-page cards here', await pg.locator('#ptSec .ms-badges, #ptSec .mr-card, #ptSec .pf-card, #ptSec .rp-card').count())
-    await pg.screenshot(path=OUT+'/v100-1-today.png', full_page=True)
-    await pts(pg,'wk'); print('3 workout', (await pg.inner_text('#ptSec')).replace('\n',' / ')[:160])
-    await pts(pg,'prog'); print('4 progress', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim())"))
-    print('4b milestones earned', await pg.locator('.ms-badges > .mb-grid').first.locator('.mb.on').count(), '| up next', await pg.locator('.ms-badges > .mb-grid').nth(1).locator('.mb').count(), '| folded', await pg.locator('.mb-more summary').inner_text())
-    await pg.click('.mb-more summary'); await pg.wait_for_timeout(200); print('4c opened', await pg.locator('.mb-more .mb').count())
-    await pg.screenshot(path=OUT+'/v100-2-progress.png', full_page=True)
-    await pts(pg,'rep'); print('5 reports', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim()||'checkins')"))
-    print('5b report dot gone', await pg.locator('#ptTabs [data-pts=rep] .pt-tdot').count())
-    await pg.screenshot(path=OUT+'/v100-3-reports.png', full_page=True)
+    st = lambda: pg.evaluate("(history.state||{}).s")
+    home = lambda: pg.evaluate("[...document.querySelectorAll('#view .ptt b, #view .ptt-s span:not(.ptt-ic)')].map(e=>e.textContent)")
+    print('1 home buttons', await home())
+    print('1b lines', [t.replace('\n',' / ') for t in await pg.locator('.ptt small').all_inner_texts()])
+    print('1c dots', await pg.evaluate("[...document.querySelectorAll('.ptt-s')].filter(b=>b.querySelector('.pt-tdot')).map(b=>b.dataset.pgo)"))
+    print('2 to-do rows', [t.replace('\n',' / ') for t in await pg.locator('.td-row').all_inner_texts()])
+    print('2c no long cards on the home', await pg.locator('#view .ms-badges, #view .mr-card, #view .pf-card, #view .rp-card, #view .pl-card, #view .dt-card, #view .coach-card').count(), '| old tab bar', await pg.locator('#ptTabs').count())
+    await pg.screenshot(path=OUT+'/v105-1-home.png', full_page=True)
+    await pg.click('[data-pgo=wk]'); await pg.wait_for_timeout(400)
+    print('3 workout page', await st(), '| back btn', await pg.locator('[data-a=back]').count(), '|', (await pg.inner_text('#ptSec')).replace('\n',' / ')[:140])
+    await pg.screenshot(path=OUT+'/v105-2-workout.png', full_page=True)
+    await pg.go_back(); await pg.wait_for_timeout(400); print('3b back to home', await st(), await pg.locator('.ptt-big').count())
+    await pts(pg,'prog'); print('4 progress', await st(), await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim())"))
+    print('4b milestones folded', await pg.locator('.mb-more summary').inner_text())
+    await pts(pg,'rep'); print('5 reports', await st(), await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim()||'checkins')"))
+    await pts(pg,'today'); print('5b report dot gone on home', await pg.locator('[data-pgo=rep] .pt-tdot').count())
+    await pts(pg,'coach'); print('5c coach page', await pg.locator('#ptSec .coach-card').count())
+    await pts(pg,'diet'); print('5d diet page', await st(), (await pg.inner_text('#ptSec')).replace('\n',' / ')[:120])
     print('6 sideways overflow', await pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
-    # the choice is kept after a reload and after visiting another tab
-    await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(300); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(500)
-    print('7 kept after tab switch', await pg.inner_text('#ptTabs [aria-selected=true]'))
-    await pg.reload(); await pg.wait_for_timeout(2500)
-    if await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(700); print('7b kept after reload', await pg.inner_text('#ptTabs [aria-selected=true]'))
-    # a to-do on Aaj opens its form; back returns to Aaj
-    await pts(pg,'today'); await pg.click('.td-row [data-a=go-meas]'); await pg.wait_for_timeout(400)
+    await pts(pg,'today')
+    # a to-do opens its form; back (with a draft) returns to the home
+    await pg.click('.td-row [data-a=go-meas]'); await pg.wait_for_timeout(400)
     print('8 opened form', await pg.locator('#ms_weightKg').count()); await pg.fill('#ms_weightKg','83.5'); await pg.dispatch_event('#ms_weightKg','input'); await pg.go_back(); await pg.wait_for_timeout(500)
     if await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
-    print('8b back on', await pg.inner_text('#ptTabs [aria-selected=true]'), '| draft mark', await pg.locator('.td-row .td-dr').count())
-    # tabs with the keyboard
-    await pg.focus('#ptTabs [data-pts=wk]'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300); print('9 keyboard', await pg.inner_text('#ptTabs [aria-selected=true]'))
+    print('8b back on', await st(), '| home', await pg.locator('.ptt-big').count(), '| draft mark', await pg.locator('.td-row .td-drs').count())
+    # keyboard
+    await pg.focus('[data-pgo=diet]'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); print('9 keyboard', await st())
+    await pg.go_back(); await pg.wait_for_timeout(300)
     # English
     await pg.evaluate("localStorage.setItem('arclog_lang','en')"); await pg.reload(); await pg.wait_for_timeout(2500)
-    if await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
+    while await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
     await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(700); await pts(pg,'today')
-    print('10 english', await pg.locator('#ptTabs [data-pts]').all_inner_texts(), '|', (await pg.inner_text('.pt-todo .h')).replace('\n',' '))
+    print('10 english', await home(), '|', (await pg.inner_text('.pt-todo .h')).replace('\n',' '))
+    await pg.screenshot(path=OUT+'/v105-3-home-en.png', full_page=True)
     print('errors', errs); await b.close()
 asyncio.run(main())
