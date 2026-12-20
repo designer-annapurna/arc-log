@@ -4,10 +4,10 @@ Read this file fully before you change anything. It is everything the previous C
 
 ## 0. Start here (state on 20 Dec 2026)
 
-- **Live:** v101 (arc-log `?v=101`, sw `arclog-v101`, arc-admin loads `/arc-log/admin.js?v=101`). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
+- **Live:** v102 (arc-log `?v=102`, sw `arclog-v102`, arc-admin loads `/arc-log/admin.js?v=102`). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
 - **PT Phase 1:** all done. Running, D training plan (v95), A + B + C diet (v96), **E, F, G (v98)**. Also in v98: privacy page, fewer Firestore reads, rebuilt test mocks. Next ideas: section 9.
-- **Last changes (v101):** admin client page sorted (PT tab with its own sub-pages), default welcome message, 1-week training plans + weekly training AI update, diet sabzi-with-roti check. See the v101 note at the end of section 8.
-- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=101/?v=102/g; s/arclog-v101/arclog-v102/'`). Add a `### v102` note to this file and a Playwright test in `dev/` (pattern: `dev/t88.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
+- **Last changes (v102):** client PT tab: Aaj / Workout / Diet / Progress / Reports, PT tour, welcome only in PT, profile-back fix, diet ticks kept, draft signs. v101: admin client page sorted, default welcome, weekly training plans, sabzi rule. See the v101 / v102 notes at the end of section 8.
+- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=102/?v=103/g; s/arclog-v102/arclog-v103/'`). Add a `### v103` note to this file and a Playwright test in `dev/` (pattern: `dev/t89.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
 - **If you add a Firestore collection or field a client writes**, the rules must allow it and must be published in Firebase console → Firestore → Rules (the owner can paste them; never ask for his password).
 - **Replies to the owner:** short Roman Hinglish, one line per point he asked, plus screenshots of the changed screens.
 
@@ -109,7 +109,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v101**.
+   The current version is **v102**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -159,6 +159,7 @@ Set `ROOT` in a script to the repository folder. Run the relevant old scripts af
 | `t86` | v99: welcome popup after the tour (also when the coach sends it during the tour), coach card before the form, report-card target from the PT start, signup text, admin approve + PT → welcome sheet, welcome pill on the right. Run with `?tour=1` (the route helper turns the tour off otherwise) |
 | `t87` | v100: PT sub-pages: which card is on which page, to-do list on Aaj, tab dots, choice kept after tab switch and reload, to-do opens its form and back returns, milestones folded, keyboard, English. Older PT tests open the right sub-page with `pts(pg, 'today'/'plan'/'prog'/'rep')` from `t50.py` |
 | `t88` | v101: admin PT sub-pages + to-do + check-in cards, default welcome (admin card, client popup, custom one pops again), training weekly prompt + next-week draft (1 week), diet sabzi check |
+| `t89` | v102: PT tabs Aaj / Workout / Diet / Progress / Reports, forms at the end of Workout and Diet, welcome only in the PT tab, PT tour (auto + replay from Aaj and More), diet ticks, profile → back returns to the diet form, check-in draft row, diet form card. Run with `?defwel=1&tour=1` (Q env) |
 | `t52` | Mobile number (signup, Google waiting screen, profile sync to `access`), admin app at `admin/` (redirect, manifest, phone in rows/sheet, Call/WhatsApp, search by number) |
 
 Mock notes (v98): `dev/fb-app.js`, `fb-auth.js`, `fb-fs.js` were rebuilt in v98 (the repo copy had been replaced by a "404: Not Found" page). `fb-fs.js` also counts reads like billing (`__reads`, `__readsBy` by last path part). Google sign-in uses the uid `g_gg` (or `localStorage.mockGoogleUid`). Upload these three files with the rest of `dev/` and check them after upload.
@@ -530,6 +531,16 @@ After the form is sent, the PT home has a 4-button bar under "Mera PT" (`#ptTabs
 - **Diet:** an option with a sabzi / curry / dal (`dpSide`: FOODS group Sabzi except salad / biryani, curries, dal, rajma, chole, sambar; custom names by regex) must also have roti / chawal / paratha / idli / dosa / chilla / bread or similar (`dpBase`). Amber line under the option (`.dp-warn`) and `dpCheck` blocks the send. The diet AI prompt has the same rule.
 - Test harness: `t50.route` sets `arclog_nodefwel` (no default welcome popup) unless the page URL has `?defwel`, like `arclog_notour` / `?tour`. Older admin tests open the Training / Diet sub-pages through the PT tab first.
 - Tests: `t88`.
+
+### v102: client PT tab tidy-up (owner, 20 Dec)
+- **PT tabs:** `PTSECS` = **Aaj · Workout · Diet · Progress · Reports** (keys `today`, `wk`, `diet`, `prog`, `rep`; an old saved `plan` opens `wk`). Workout = training plan card (or "plan coming" note) + "Mera form" (assessment) at the end. Diet = "Aaj ka diet" (or note) + the diet form card at the end (fill card before it is sent). Reports keeps the report list, check-ins, both forms. `ptGo('wk')` from the workout strip / new-plan popup, `ptGo('diet')` from the diet bar.
+- **Welcome popup only in the PT tab** (`welcomeCheck` returns unless `tab === 'pt'` with no sub-page; the Workout tab no longer calls it).
+- **PT tour:** `tourStart('pt')` runs the same tour engine with `ptTourSteps()` (steps may carry `pts` = PT sub-page to open). Before the form: intro, form button, coach card, what comes after, done. After the form: intro, tab bar, Aaj to-do, coach card, Workout, Diet, Progress, Reports, Sunday check-in, done. Runs once by itself (`ptTourAuto`, after the welcome popup is closed; seen flag `S.settings.ptTourSeen`; blocked by `arclog_notour` like the app tour) and again from "▶ PT tour dekho" at the bottom of Aaj / the pre-form page and in More (under "App ka tour"). Ending it returns to Aaj.
+- **Profile from a PT form:** the header profile button now opens the profile on top of the current page (`goProfile()` pushes a history entry when you are on a sub-page), so back returns to the form (draft kept). Before, it replaced the form's entry and back landed on the PT home.
+- **Diet ticks:** a day this phone ticked (`mine` in `arclog_dl_<uid>`) is never replaced by the cloud copy in `dlMerge`; before, a phone clock behind the server could let an older cloud copy undo a fresh tick on the next PT reload.
+- **Drafts:** to-do rows with a saved draft get a yellow "📝 Draft · save hai, abhi bheja nahi" line and a yellow edge (`.td-row.has-dr`); the "Draft save hua" toast is now neutral, not red.
+- **Diet form card:** diet type tag on its own line, the other tags (meals, workout time, cook, budget) on the next; wider label column (`.pf-wide`) so "Supplements" no longer runs into its value; rows for eating out and routine (wake / sleep, water, tea).
+- Tests: `t89` (new); `t82`, `t83`, `t87` open `wk` / `diet`; `t88` checks no popup on the Workout tab.
 
 ## 9. Ideas for later (from the PT discussion)
 
