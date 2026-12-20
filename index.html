@@ -908,6 +908,14 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .ptt:focus-visible,.ptt-s:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
 .ptt-s .pt-tdot{position:absolute;top:8px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--yel)}
 .pt-wkc .pt-week{margin-top:10px}
+/* v106: one look for "draft not sent" everywhere: a yellow line with a pencil, no boxes inside lists */
+#view .pdh{display:flex;align-items:flex-start;gap:6px;margin-top:6px;color:#ffd54a;font-size:12.5px;line-height:1.35;font-weight:600}#view .pdh i{font-style:normal}#view .pdh b{font-weight:800}
+#view .td-row.has-dr{background:none;box-shadow:none;padding-left:0;border-radius:0}
+#view .td-row .sp{display:flex;flex-direction:column;gap:2px;min-width:0}
+#view .btn.sm.dr{background:#ffd54a;color:#1a1405}
+#view .pt-dsign{margin:0 0 12px;padding:0;background:none;border:0}#view .pt-dsign .pdh{margin-top:0}
+#view .pt-ci .pt-dsign,#view .ms-card > .pt-dsign{margin:8px 0 0}
+#view .pt-draft{display:block}#view .pt-draft p{margin:0}#view .pt-draft .pt-ddrop{margin-top:6px;color:#e8dcb0;text-align:left;padding:4px 0;text-decoration:underline;font-size:12.5px;width:auto;display:inline-block}
 /* v104: 12-hour time picker (hour : minute am/pm) */
 .tp12{display:flex;align-items:center;gap:4px;min-width:0}.tp12 select.in{flex:1 1 0;min-width:0;width:auto;padding-left:6px;padding-right:2px;text-align:center}.tp12 .tp-ap{flex:1.1 1 0}.tp12 b{opacity:.55;font-weight:800}.he-two:has(.tp12){grid-template-columns:1fr}
 .he-card .l{margin-top:10px}.he-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1042,11 +1050,11 @@ body.touring{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 </style>
 
-<script src="imgs.js?v=105"></script>
-<script src="howto.js?v=105"></script>
-<script src="howto_en.js?v=105"></script>
-<script src="i18n.js?v=105"></script>
-<script src="app.js?v=105"></script>
-<script type="module" src="cloud.js?v=105"></script>
+<script src="imgs.js?v=106"></script>
+<script src="howto.js?v=106"></script>
+<script src="howto_en.js?v=106"></script>
+<script src="i18n.js?v=106"></script>
+<script src="app.js?v=106"></script>
+<script type="module" src="cloud.js?v=106"></script>
 </body>
 </html>

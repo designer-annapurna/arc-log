@@ -4,14 +4,15 @@ Read this file fully before you change anything. It is everything the previous C
 
 ## 0. Start here (state on 20 Dec 2026)
 
-- **Live:** v105 (arc-log `?v=105`, sw `arclog-v105`, arc-admin loads `admin.js?v=105` from app.theabhinavarc.com).
+- **Live:** v106 (arc-log `?v=106`, sw `arclog-v106`, arc-admin loads `admin.js?v=106` from app.theabhinavarc.com).
+- **PT drafts (v106):** one rule set for all four PT forms (assessment, diet form, check-in, measurements); see the v106 note in section 8 before touching drafts.
 - **PT tab (v105):** no tab bar any more. One simple home (two big buttons Workout / Diet, three small Progress / Reports / Coach, then "Aapke kaam", "Is hafte"); each button opens its own page (`sub` = `p-wk`, `p-diet`, `p-prog`, `p-rep`, `p-coach`). See the v105 note in section 8; the v100 / v102 notes about `PTSEC` / `#ptTabs` are history.
 - **Security state (v104, 20 Dec 2026):** see the v104 note at the end of section 8 (XSS test `t90`, rules review, DNSSEC on, old github.io removed from Firebase authorized domains; GitHub and Cloudflare accounts still without two-factor login, the owner has to switch that on).
 - **Addresses (since v103, 20 Dec 2026):** user app **https://app.theabhinavarc.com/** (repo arc-log), admin **https://admin.theabhinavarc.com/** (repo arc-admin). Domain theabhinavarc.com is registered at Cloudflare (Abhinav's Cloudflare account); DNS: CNAME `app` and `admin` → `designer-annapurna.github.io`, **DNS only (grey cloud, not proxied)**, plus TXT `_github-pages-challenge-designer-annapurna` (domain verified in GitHub account settings → Pages). Each repo has a `CNAME` file and Enforce HTTPS on. Old `designer-annapurna.github.io/arc-log/…` and `/arc-admin/` links redirect automatically. Firebase Auth authorized domains include app. and admin.theabhinavarc.com.
 - **Two AI sessions worked on this repo on 20 Dec.** Before you upload, always start from the files that are on GitHub now (download or clone them), never from an older local copy: a web upload replaces the whole file and silently undoes the other session's work (this happened once and was repaired in v103). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
 - **PT Phase 1:** all done. Running, D training plan (v95), A + B + C diet (v96), **E, F, G (v98)**. Also in v98: privacy page, fewer Firestore reads, rebuilt test mocks. Next ideas: section 9.
 - **Last changes (v102):** client PT tab: Aaj / Workout / Diet / Progress / Reports, PT tour, welcome only in PT, profile-back fix, diet ticks kept, draft signs. v101: admin client page sorted, default welcome, weekly training plans, sabzi rule. See the v101 / v102 notes at the end of section 8.
-- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=105/?v=106/g; s/arclog-v105/arclog-v106/'`). Add a `### v106` note to this file and a Playwright test in `dev/` (pattern: `dev/t89.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
+- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=106/?v=107/g; s/arclog-v106/arclog-v107/'`). Add a `### v107` note to this file and a Playwright test in `dev/` (pattern: `dev/t89.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
 - **If you add a Firestore collection or field a client writes**, the rules must allow it and must be published in Firebase console → Firestore → Rules (the owner can paste them; never ask for his password).
 - **Replies to the owner:** short Roman Hinglish, one line per point he asked, plus screenshots of the changed screens.
 
@@ -164,6 +165,8 @@ Set `ROOT` in a script to the repository folder. Run the relevant old scripts af
 | `t87` | v105 (rewritten): simple PT home: Workout / Diet big buttons with today's line, Progress / Reports / Coach, dots, each page + back, to-do opens its form and back returns, milestones folded, keyboard, English. (Was the v100 tab-bar test.) Older PT tests open the right sub-page with `pts(pg, 'today'/'plan'/'prog'/'rep')` from `t50.py` |
 | `t88` | v101: admin PT sub-pages + to-do + check-in cards, default welcome (admin card, client popup, custom one pops again), training weekly prompt + next-week draft (1 week), diet sabzi check |
 | `t89` | v102: PT tabs Aaj / Workout / Diet / Progress / Reports, forms at the end of Workout and Diet, welcome only in the PT tab, PT tour (auto + replay from Aaj and More), diet ticks, profile → back returns to the diet form, check-in draft row, diet form card. Run with `?defwel=1&tour=1` (Q env) |
+| `t90` | v104: security: every free-text field filled with markup that would run if unescaped, then every admin and client screen opened; nothing may run |
+| `t91` | v106: PT drafts in every state + PT tab remembers the page / form you left |
 | `t52` | Mobile number (signup, Google waiting screen, profile sync to `access`), admin app at `admin/` (redirect, manifest, phone in rows/sheet, Call/WhatsApp, search by number) |
 
 Mock notes (v98): `dev/fb-app.js`, `fb-auth.js`, `fb-fs.js` were rebuilt in v98 (the repo copy had been replaced by a "404: Not Found" page). `fb-fs.js` also counts reads like billing (`__reads`, `__readsBy` by last path part). Google sign-in uses the uid `g_gg` (or `localStorage.mockGoogleUid`). Upload these three files with the rest of `dev/` and check them after upload.
@@ -574,6 +577,19 @@ After the form is sent, the PT home has a 4-button bar under "Mera PT" (`#ptTabs
 - **PT tour** steps now all point at the home: Workout aur Diet (`.ptt-big`), Aapke kaam, Progress · Reports · Coach (`.ptt-row`), Sunday check-in. The pre-form "after the form" step describes the new buttons.
 - CSS: `.ptt*`, `.pt-sub`, `.pt-wkc` (green Workout, blue Diet; gold title for PT clients as before).
 - Tests: `t50.pts(pg, k)` now goes back to the home and clicks `[data-pgo=k]` (`'today'` = the home, `'plan'` → `wk`). `t87` rewritten for the new home (buttons, lines, dots, pages + back, to-do → form → back with draft, keyboard, overflow, English). `t85` opens Coach for the coach card, `t82` opens Workout again after a workout, `t89` reads the new home and tour. Full suite passes.
+
+### v106: PT drafts done right + PT tab remembers where you were (owner, 20 Dec: "tab badal ke wapas aane par PT home pe aa raha hai; draft ka hint sahi nahi; har form me draft system sahi karo: kuch nahi bhara to bharne bolo, kuch bhara aur bheja nahi to draft dikhao")
+- **What counts as filled:** `pdSame(a, b)` compares form values with empty text / null / empty list as the same and "84" = 84. `PTD.base` = the form as it opened without a draft (prefilled name, last weight… are base, not input). `ptDirty()` and `ptDraftKeep()` use it, so typing and erasing leaves no draft, and a draft emptied back to the base is deleted.
+- **Leaving a form** (back, another tab, profile, any route): `ptLeave()` keeps the draft if something is filled, deletes it if not; neutral toast "📝 Draft save hua…" only when something changed this time, "Draft hata diya: form khaali tha" when an old draft got emptied. The app going to the background (`visibilitychange` hidden / `pagehide`) saves the draft silently, so closing the app mid-form keeps it.
+- **Sent or not** (`ptSent(kind)`: form = `ptSubmitted()`, diet = `dfDone()`, meas = `measThis()`, ci = `ptThisCi()`): four states, same words everywhere:
+  - not sent, nothing filled → "Bharo" / "X bharo";
+  - not sent, draft → yellow line `ptDraftHint` "📝 **Adhoora draft** · bheja nahi gaya · date", yellow "Poora karo" / "Poora karke bhejo";
+  - sent → "Edit";
+  - sent + unsaved changes → "📝 **Badlav save nahi hue** · abhi purana hi bheja hua hai", button "Badlav poore karo".
+  `ptBtnTxt(kind, fill, edit)` gives the button text; `ptDraftSign(kind)` the line on cards (form card, diet form card, check-in done card, measurements card); the to-do rows show the same line under the sub-text (no boxed background any more, CSS `.pdh`, `#view` prefixed so it wins).
+- **Inside the form** (`ptDraftNote`): "Adhoora draft…" or "Aapke adhoore badlav…" plus a link "Draft hatao, khaali se shuru karo" / "Badlav hatao, purana wapas lao" (`data-a=ptDropDraft`, asks first, then reopens the form without the draft).
+- **PT tab memory:** `keepableSub` no longer excludes PT forms and `tabSubOk('pt', s)` accepts `p-*` pages (after the form) and the four forms, so the bottom bar brings you back to the page / form you left (a form reopens with its draft). The tab click saves the draft first (`askLeavePT`). After a reload, `vPT` shows the loading screen while PT data loads instead of dropping the open form / page.
+- Tests: `t91` (new: untouched, typed-then-erased, partly filled, reopen + note, drop draft, sent form edited, page and form kept across tabs, draft kept after the app is hidden + reload). Full suite passes.
 
 ## 9. Ideas for later (from the PT discussion)
 
