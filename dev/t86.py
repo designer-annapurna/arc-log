@@ -59,10 +59,7 @@ async def main():
     await ad.click('[data-c="u8"]'); await ad.wait_for_timeout(600)
     await ad.click('[data-d="30"]'); await ad.check('#aPT'); await ad.click('[data-go]'); await ad.wait_for_timeout(1800)
     tx=await ad.locator('.modal textarea').count()
-    print('A1 welcome sheet after approve+PT', tx, (await ad.input_value('.modal textarea'))[:30] if tx else '')
-    await ad.screenshot(path=OUT+'/v99-a1-approve-welcome.png')
-    await ad.click('.modal [data-ok]'); await ad.wait_for_timeout(800)
-    print('A1b welcome saved', await ad.evaluate("(JSON.parse(localStorage.getItem('mockDB'))['pt/u8']||{}).welcome ? 'yes' : 'no'"))
+    print('A1 v101: no welcome sheet after approve+PT (default message is used)', tx)
     if await ad.locator('[data-sec=pt]').count():
       await ad.click('[data-sec=pt]'); await ad.wait_for_timeout(900)
       card=await ad.locator('.wl-card').bounding_box(); pill=await ad.locator('.wl-card [data-wl]').bounding_box()

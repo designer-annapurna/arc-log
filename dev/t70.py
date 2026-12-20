@@ -58,7 +58,7 @@ async def main():
       localStorage.setItem('mockDB',JSON.stringify(D));})()""" % json.dumps(A))
     await ad.reload(); await ad.wait_for_timeout(500); await ad.click('#g'); await ad.wait_for_timeout(1500)
     await ad.click('[data-ct=pt]'); await ad.wait_for_timeout(300); await ad.click('[data-c="u7"]'); await ad.wait_for_timeout(500)
-    await ad.click('[data-sec=pt]'); await ad.wait_for_timeout(1200); print('5 rp blocks', await ad.locator('.rp').count())
+    await ad.click('[data-sec=pt]'); await ad.wait_for_timeout(900); await ad.click('[data-sec=ci]'); await ad.wait_for_timeout(1200); print('5 rp blocks', await ad.locator('.rp').count())
     await ad.locator('[data-rp="2026-12-13"]').click(); await ad.wait_for_timeout(300); await ad.fill('.rp-in','Accha hafta. Bench 2.5 kg badhao.'); await ad.click('.modal [data-ok]'); await ad.wait_for_timeout(800)
     print('5b saved', await ad.evaluate("(__DB['pt/u7/reports/2026-12-13']||{}).text"), '| shown', await ad.locator('.rp.has').count())
     await ad.evaluate("document.querySelector('.rp.has').scrollIntoView({block:'center'})"); await ad.screenshot(path=OUT+'/v80-5-admin-report.png')

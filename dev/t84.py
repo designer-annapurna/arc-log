@@ -18,7 +18,7 @@ async def main():
       localStorage.setItem('mockDB',JSON.stringify(D));})()""" % json.dumps(A))
     await ad.reload(); await ad.wait_for_timeout(500); await ad.click('#g'); await ad.wait_for_timeout(1500)
     await ad.click('[data-ct=pt]'); await ad.wait_for_timeout(300); await ad.click('[data-c="u7"]'); await ad.wait_for_timeout(500)
-    await ad.click('[data-sec=pt]'); await ad.wait_for_timeout(800); print('A1 admin report label', [t for t in await ad.locator('.rp-h b').all_inner_texts()])
+    await ad.click('[data-sec=pt]'); await ad.wait_for_timeout(600); await ad.click('[data-sec=pf]'); await ad.wait_for_timeout(800); print('A1 admin report label', [t for t in await ad.locator('.rp-h b').all_inner_texts()])
     await ad.click('[data-sec=tp]'); await ad.wait_for_timeout(600); await ad.click('[data-tpa=new]'); await ad.wait_for_timeout(300)
     for q in ['Bench Press (Barbell)','Leg Press','Lat Pulldown']:
       await ad.click('[data-tpa=add]'); await ad.wait_for_timeout(200); await ad.fill('#tpQ', q); await ad.wait_for_timeout(150); await ad.locator('.tp-pick').first.click(); await ad.wait_for_timeout(200)

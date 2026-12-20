@@ -23,7 +23,7 @@ async def main():
     await ad.reload(); await ad.wait_for_timeout(500); await ad.click('#g'); await ad.wait_for_timeout(1500)
     await ad.click('[data-ct=pt]'); await ad.wait_for_timeout(300); await ad.click('[data-c="u7"]'); await ad.wait_for_timeout(500)
     print('A1 tabs', await ad.locator('.seg [data-sec]').all_inner_texts())
-    await ad.click('[data-sec=tp]'); await ad.wait_for_timeout(800); await ad.screenshot(path=OUT+'/v95-a1-empty.png')
+    await ad.click('[data-sec=pt]'); await ad.wait_for_timeout(600); await ad.click('[data-sec=tp]'); await ad.wait_for_timeout(800); await ad.screenshot(path=OUT+'/v95-a1-empty.png')
     await ad.click('[data-tpa=new]'); await ad.wait_for_timeout(300)
     print('A2 strip (3 days/week)', await ad.locator('.tp-strip button').all_inner_texts())
     await ad.fill('#tpN','Fat loss · Phase 1'); await ad.fill('#tpS', START); await ad.fill('#tpW','8'); await ad.fill('#tpNote','Pehle 2 hafte weight halka, form par dhyan.')

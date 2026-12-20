@@ -18,7 +18,7 @@ async def route(r):
     # older tests read Hinglish text: run them in Hinglish unless ARC_LANG=en (the app's own default is English)
     # the first-login tour would cover the screen in every older test: off unless the page is opened with ?tour
     if rel=='i18n.js' and os.path.exists(fp):
-      pre="try{if(!/tour/.test(location.search))localStorage.setItem('arclog_notour','1');else localStorage.removeItem('arclog_notour')}catch(e){}\n"
+      pre="try{if(!/tour/.test(location.search))localStorage.setItem('arclog_notour','1');else localStorage.removeItem('arclog_notour')}catch(e){}try{if(!/defwel/.test(location.search))localStorage.setItem('arclog_nodefwel','1');else localStorage.removeItem('arclog_nodefwel')}catch(e){}\n"
       if os.environ.get('ARC_LANG')!='en': pre+="try{if(!localStorage.getItem('arclog_lang'))localStorage.setItem('arclog_lang','hi')}catch(e){}\n"
       return await r.fulfill(body=pre+open(fp,encoding='utf8').read(), content_type='text/javascript')
     return await (r.fulfill(path=fp) if os.path.exists(fp) else r.fulfill(status=404))

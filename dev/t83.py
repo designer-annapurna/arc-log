@@ -23,7 +23,7 @@ async def main():
     await ad.reload(); await ad.wait_for_timeout(500); await ad.click('#g'); await ad.wait_for_timeout(1500)
     await ad.click('[data-ct=pt]'); await ad.wait_for_timeout(300); await ad.click('[data-c="u7"]'); await ad.wait_for_timeout(500)
     print('A1 tabs', await ad.locator('.seg [data-sec]').all_inner_texts())
-    await ad.click('[data-sec=dt]'); await ad.wait_for_timeout(800); await ad.screenshot(path=OUT+'/v96-a1-empty.png', full_page=True)
+    await ad.click('[data-sec=pt]'); await ad.wait_for_timeout(600); await ad.click('[data-sec=dt]'); await ad.wait_for_timeout(800); await ad.screenshot(path=OUT+'/v96-a1-empty.png', full_page=True)
     print('A1b form summary', (await ad.inner_text('.dp-form summary')).replace('\n',' / '))
     await ad.click('[data-dpa=new]'); await ad.wait_for_timeout(300)
     print('A2 meals (form says 4)', [await x.input_value() for x in await ad.locator('.dp-mn').all()], '| targets', [await x.input_value() for x in await ad.locator('[data-tg]').all()])
