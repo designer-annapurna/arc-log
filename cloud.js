@@ -372,7 +372,7 @@ const google = new GoogleAuthProvider();
 google.setCustomParameters({ prompt: 'select_account' });
 const TXT = {
   login: ['Wapas aao 👋', 'Apne account me login karo.', 'Login'],
-  signup: ['Account banao 💪', 'Free hai. Data online save rahega, kisi bhi phone se dekh sakte ho.', 'Account banao'],
+  signup: ['Account banao 💪', 'Account banao, Abhinav approve karenge. Data online save rahega, kisi bhi phone se dekh sakte ho.', 'Account banao'],
   reset: ['Password reset', 'Email daalo, naya password banane ka link bhej denge.', 'Link bhejo']
 };
 function setMode(m) {

@@ -984,6 +984,7 @@ function tourSteps() {
 }
 function tourStart() {
   if (TOUR || !S || LOCKED()) return;
+  if (document.querySelector('.modal .wel') && USER) try { localStorage.removeItem('arclog_welseen_' + USER.uid); } catch (e) { } /* welcome closed by the tour: show it again after */
   document.querySelectorAll('.modal').forEach(x => x.remove());
   TOUR = { i: 0, steps: tourSteps() }; S.settings.tourSeen = Date.now(); save();
   const o = document.createElement('div'); o.id = 'tour'; o.className = 'tour'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'tourT');
@@ -1025,6 +1026,7 @@ function tourEnd(home) {
   const was = TOUR; TOUR = null;
   if (home && was) { if (tab !== 'workout' || sub) go('workout'); else { render(); scrollTo(0, 0); } }
   cwSync();
+  if (was && isPT()) { ptLoad(true); setTimeout(welcomeCheck, 900); } /* the coach may have sent the welcome during the tour */
 }
 /* first login of a new user: once, when nothing else is on screen */
 function tourAuto(n = 0) {
@@ -1077,6 +1079,8 @@ function modal(html, onClick, noHist) {
   document.querySelectorAll('.toast').forEach(t => { t.style.bottom = 'auto'; t.style.top = 'calc(12px + env(safe-area-inset-top))'; });
   return { m, close };
 }
+/* Escape (keyboard) closes the top sheet, the same as back; a sheet with unsaved changes still asks first */
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || e.defaultPrevented || TOUR) return; const ms = document.querySelectorAll('.modal'), top = ms[ms.length - 1]; if (top && top._close) { e.preventDefault(); top._close(); } });
 /* bottom sheets slide up, can be dragged down to close, and slide away when closed */
 function sheetIn(m, close) {
   requestAnimationFrame(() => { if (m.classList.contains('full')) return; const sh = m.querySelector('.sheet');
@@ -1529,8 +1533,10 @@ function vPTHome() {
     view.innerHTML = `<section class="pt-hero on"><span class="pt-on">PT chalu hai ✓</span><h1 class="pt-title">Pehle aapko<br>jaan lein</h1>
         <p>Ek chhota form: goal, level, schedule, injury aur diet. Isi se Abhinav aapka pehla plan banayenge. Hinglish ya English, jaise chaho likho.</p></section>
       ${PT.err ? '<div class="card"><p class="small" style="margin:0;color:var(--yel)">Internet nahi mila, isliye purana form check nahi ho paya. Net on karke PT tab dobara kholo.</p></div>' : ''}
+      ${PT.err ? '' : coachCard()}
       ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai, isliye abhi form nahi bhar sakte.</p>${waBtn('renew')}</div>` : (ptDraftSign('form') + `<button class="btn wide pt-cta" data-a="go-form" type="button">${ptDraftGet('form') ? L('Form poora karke bhejo', 'Finish and send the form') : 'Assessment form bharo'}</button>`)}`;
-    view.onclick = e => { if (e.target.closest('[data-a=go-form]')) go('pt', 'form'); };
+    view.onclick = e => { if (e.target.closest('[data-a=go-form]')) return go('pt', 'form'); const b = e.target.closest('[data-a]'); if (!b) return;
+      if (b.dataset.a === 'ccW') return go('history', b.dataset.id); if (b.dataset.a === 'ccAll') return cnSheet(); if (b.dataset.a === 'ccWel') return welcomeSheet(); };
     return;
   }
   const a = PT.doc.a, sun = sundayOf(), next = new Date(sun); next.setDate(sun.getDate() + 7);
@@ -1706,7 +1712,9 @@ function monthStats(off) {
   const cis = ((PT && PT.checks) || []).filter(c => String(c.id).slice(0, 7) === id);
   const energy = cis.length ? kg1(cis.reduce((x, c) => x + (+c.energy || 0), 0) / cis.length) : null;
   const dp = cis.filter(c => c.dietPct != null), diet = dp.length ? Math.round(dp.reduce((x, c) => x + c.dietPct, 0) / dp.length) : null;
-  const per = (PT && PT.doc && PT.doc.a && PT.doc.a.daysPerWeek) || 0, end = Math.min(b, Date.now()), weeks = Math.max(1, (end - a) / (7 * 864e5)), target = per ? Math.max(1, Math.round(per * Math.min(weeks, (b - a) / (7 * 864e5)))) : 0;
+  /* target counts from the PT start (form sent) when PT started inside this month, else from the 1st; today counts as a day */
+  const per = (PT && PT.doc && PT.doc.a && PT.doc.a.daysPerWeek) || 0, ps0 = (PT && PT.doc && PT.doc.submittedAt) || 0, ps = ps0 ? new Date(ps0).setHours(0, 0, 0, 0) : 0;
+  const ta = ps > a && ps < b ? ps : a, end = Math.min(b, Date.now()), dN = Math.max(1, Math.ceil((end - ta) / 864e5)), target = per ? Math.max(1, Math.round(per * dN / 7)) : 0;
   const ms = ((PT && PT.meas) || []).find(m => m.id === id), pm = ((PT && PT.meas) || []).filter(m => m.id < id).slice(-1)[0];
   return { id, days, sets, vol, km, prs, cis, energy, diet, target, score: target ? Math.min(100, Math.round(days / target * 100)) : null, ms, pm, cur: off === 0, n: ws.length };
 }

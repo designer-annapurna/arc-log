@@ -575,7 +575,7 @@
     "Wapas aao 👋":"Welcome back 👋",
     "Apne account me login karo.":"Log in to your account.",
     "Account banao 💪":"Create an account 💪",
-    "Free hai. Data online save rahega, kisi bhi phone se dekh sakte ho.":"It's free. Your data is saved online and you can see it from any phone.",
+    "Account banao, Abhinav approve karenge. Data online save rahega, kisi bhi phone se dekh sakte ho.":"Create an account and Abhinav will approve it. Your data is saved online and you can see it from any phone.",
     "Account banao":"Create account",
     "Email daalo, naya password banane ka link bhej denge.":"Enter your email and we'll send a link to set a new password.",
     "Google se sign up karo":"Sign up with Google",

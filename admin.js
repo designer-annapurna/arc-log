@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=98', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=99', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -367,7 +367,7 @@ function msHtml(M) {
     ${rows.map((m, i) => { const p = rows[i + 1]; return `<div class="ms-tr" role="row"><span role="cell">${monA(m.id)}</span>${cols.map(([k]) => { const d = p && m[k] != null && p[k] != null ? k1(m[k] - p[k]) : null;
       return `<span role="cell">${m[k] != null ? k1(m[k]) : '—'}${d ? `<i class="${d < 0 ? 'dn' : 'up'}">${d > 0 ? '+' : ''}${d}</i>` : ''}</span>`; }).join('')}</div>${m.note ? `<p class="ms-nt">"${esc(m.note)}"</p>` : ''}`; }).join('')}</div>`;
 }
-const WEL_DEF = c => `Namaste ${(dispName(c) || '').split(' ')[0] || ''}! 🙏
+const WEL_DEF = c => `Namaste ${(c.name || dispName(c) || '').trim().split(' ')[0] || ''}! 🙏
 Personal Training me aapka swagat hai. Main Abhinav, aapka coach.
 
 PT tab me aapko sab milega: assessment form, mera banaya plan, diet aur har Sunday ka check-in. Workouts app me log karte rehna, main dekhta rahunga aur notes likhunga.
@@ -1274,7 +1274,8 @@ function secPlan(c, body) {
       const until = days === 'unl' ? null : from + days * DAY, act = g === 'pending' ? 'approve' : extendable ? 'extend' : 'renew', an = $('anm') ? $('anm').value : null;
       return run(async () => { await setAcc(c, patch, act, { days, until, ...(wantPT ? { pt: true } : {}) }); if (an != null) await saveAdminName(c, an); },
         `${an != null && an.trim() ? an.trim() : dispName(c)}: ${days === 'unl' ? 'Unlimited' : dt(until) + ' tak'} ✓`)
-        .then(ok => { if (ok) { PAYASK = { id: c.id, note: days === 'unl' ? 'Unlimited plan' : days + ' din plan', n: PAY.length }; render(); } });
+        .then(ok => { if (ok) { PAYASK = { id: c.id, note: days === 'unl' ? 'Unlimited plan' : days + ' din plan', n: PAY.length }; render();
+          if (wantPT) { const c2 = CL.find(x => x.id === c.id) || c; if (!(ptDoc(c2) && ptDoc(c2).welcome && ptDoc(c2).welcome.text)) setTimeout(() => welSheet(c2), 350); } } });
     }
     if (e.target.closest('[data-unl]')) return run(() => setAcc(c, planPatch('unl', now(), c.from), 'unlimited', { days: 'unl' }), `${dispName(c)}: Unlimited ✓`);
     if (e.target.closest('[data-resume]')) return run(() => setAcc(c, { status: 'active' }, 'resume', { until: c.unlimited ? null : c.exp }), 'Wapas chalu ho gaya ✓');

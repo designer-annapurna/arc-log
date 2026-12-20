@@ -4,10 +4,10 @@ Read this file fully before you change anything. It is everything the previous C
 
 ## 0. Start here (state on 20 Dec 2026)
 
-- **Live:** v98 (arc-log `?v=98`, sw `arclog-v98`, arc-admin loads `/arc-log/admin.js?v=98`). Firestore rules = `firestore.rules` in this repo (v98: `cnotes`, `meas`). **The v98 rules must be published in the Firebase console**, or coach notes and measurements fail with permission errors (the app and admin say so).
+- **Live:** v99 (arc-log `?v=99`, sw `arclog-v99`, arc-admin loads `/arc-log/admin.js?v=99`). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
 - **PT Phase 1:** all done. Running, D training plan (v95), A + B + C diet (v96), **E, F, G (v98)**. Also in v98: privacy page, fewer Firestore reads, rebuilt test mocks. Next ideas: section 9.
-- **Last changes (v98):** see the v98 note at the end of section 8.
-- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=98/?v=99/g; s/arclog-v98/arclog-v99/'`). Add a `### v99` note to this file and a Playwright test in `dev/` (pattern: `dev/t85.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
+- **Last changes (v99):** fixes from the v98 live test, see the v99 note at the end of section 8.
+- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=99/?v=100/g; s/arclog-v99/arclog-v100/'`). Add a `### v100` note to this file and a Playwright test in `dev/` (pattern: `dev/t86.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
 - **If you add a Firestore collection or field a client writes**, the rules must allow it and must be published in Firebase console → Firestore → Rules (the owner can paste them; never ask for his password).
 - **Replies to the owner:** short Roman Hinglish, one line per point he asked, plus screenshots of the changed screens.
 
@@ -156,6 +156,7 @@ Set `ROOT` in a script to the repository folder. Run the relevant old scripts af
 | `t49` | Nested sheets and back, sets stepper, detail buttons |
 | `t50` | Client access: pending gate, live approve, 7-day strip, plan khatam (read-only), revoke; admin Clients tab |
 | `t85` | v98: welcome popup, coach card, coach notes (History + admin), measurements form / draft / graph, report card, milestones, gold look, privacy (More + login), reads on reload, admin welcome / notes / measurements |
+| `t86` | v99: welcome popup after the tour (also when the coach sends it during the tour), coach card before the form, report-card target from the PT start, signup text, admin approve + PT → welcome sheet, welcome pill on the right. Run with `?tour=1` (the route helper turns the tour off otherwise) |
 | `t52` | Mobile number (signup, Google waiting screen, profile sync to `access`), admin app at `admin/` (redirect, manifest, phone in rows/sheet, Call/WhatsApp, search by number) |
 
 Mock notes (v98): `dev/fb-app.js`, `fb-auth.js`, `fb-fs.js` were rebuilt in v98 (the repo copy had been replaced by a "404: Not Found" page). `fb-fs.js` also counts reads like billing (`__reads`, `__readsBy` by last path part). Google sign-in uses the uid `g_gg` (or `localStorage.mockGoogleUid`). Upload these three files with the rest of `dev/` and check them after upload.
@@ -495,6 +496,16 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - Account delete (self and admin) also removes `cnotes` and `meas`; `freshStart` clears the sync keys.
 - CSS: new class prefixes `cc-`, `cn-`, `ms-`, `mz-`, `mr-`, `mb`, `pvn`, `wel` (`.rc-*`, `.ms-row`, `.pv` were already taken).
 - Tests: `t85` (new); `t64` passes again with the rebuilt mock.
+
+### v99: fixes from the v98 live test (real Firebase, test client account)
+The whole v98 flow was tested live with a test client: approve + PT, welcome, tour, assessment form, measurements (rules OK), workout, first milestone, coach note from admin → History chip + detail + coach card, privacy page, admin measurements table. Fixed:
+- Welcome popup lost behind the tour: `tourStart` closes all sheets, so if the welcome was open its seen key is cleared; `tourEnd` reloads PT (`ptLoad(true)`) and runs `welcomeCheck` (the coach may send it while the client is in the tour).
+- PT tab before the form now shows the coach card (plan end, welcome, WhatsApp); its buttons are wired there too.
+- Report card target: counts from the day the PT form was sent when that is inside the month (else the 1st), by days, today included (`per * days / 7`). Before, a client who started today saw "target 11".
+- Signup text no longer says "free": "Account banao, Abhinav approve karenge…" (+ English in `i18n.js`).
+- Escape closes the top sheet (desktop), same as back; sheets with unsaved changes still ask.
+- Admin: approve with "PT client bhi banao" opens the welcome sheet (before only the PT switch did). Default welcome uses the client's own name first (`c.name`), not the admin's label. Welcome card pill sits on the right.
+- Tests: `t86` (new); full suite t50–t86 passes.
 
 ## 9. Ideas for later (from the PT discussion)
 
