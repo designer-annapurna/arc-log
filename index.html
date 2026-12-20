@@ -152,10 +152,11 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-ci.due{border-color:var(--ok);background:linear-gradient(#16210f,var(--card) 70%)}
 .pt-week{display:flex;gap:6px}
 /* v100: PT sub-pages */
-.pt-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#0f1115;border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 14px;scroll-margin-top:70px}
-.pt-tabs button{position:relative;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:800;padding:10px 2px;border-radius:10px;cursor:pointer;min-height:40px}
+.pt-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:#0f1115;border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 14px;scroll-margin-top:70px}
+.pt-tabs button{position:relative;border:0;background:none;color:var(--mute);font:inherit;font-size:12.5px;font-weight:800;padding:10px 1px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:10px;cursor:pointer;min-height:40px}
 .pt-tabs button[aria-selected=true]{background:var(--ok);color:#0c0d10}
 .ptg .pt-tabs button[aria-selected=true]{background:var(--gold);color:#1a1405}
+.td-drs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;color:#ffe08a;font-size:12.5px;font-weight:700}.td-drs .pt-dpill{margin:0}.td-row.has-dr{background:rgba(255,196,0,.06);border-radius:12px;box-shadow:inset 3px 0 0 #ffd54a;padding-left:10px}.pt-tourb{margin-top:12px}
 .pt-tabs button:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
 .pt-tdot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--yel,#ffb648)}
 .pt-todo .h{display:flex;align-items:center;gap:8px}.td-n{font-size:12px;font-weight:800;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--yel);color:#1a1405;display:inline-grid;place-items:center}
@@ -190,7 +191,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pf-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .pf-rows .pf-row:first-child{margin-top:8px}
 .pf-dot{width:8px;height:8px;border-radius:50%;margin-top:7px;flex:none;background:var(--ok)}.pf-row.warn .pf-dot{background:var(--yel)}
-.pf-k{width:66px;flex:none;color:var(--mute);font-size:14px}.pf-v{flex:1;min-width:0;overflow-wrap:anywhere}
+.pf-k{width:66px;flex:none;color:var(--mute);font-size:14px}.pf-wide .pf-k{width:104px}.pf-v{flex:1;min-width:0;overflow-wrap:anywhere}
 .pf-v small{display:block;color:var(--mute);font-size:13px;margin-top:2px;line-height:1.4}
 .pf-sent{margin:6px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .ci-empty{display:flex;align-items:center;gap:12px;background:var(--card2);border:1px dashed var(--line);border-radius:14px;padding:12px}.ci-empty span{font-size:22px}
@@ -1022,11 +1023,11 @@ body.touring{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 </style>
 
-<script src="imgs.js?v=101"></script>
-<script src="howto.js?v=101"></script>
-<script src="howto_en.js?v=101"></script>
-<script src="i18n.js?v=101"></script>
-<script src="app.js?v=101"></script>
-<script type="module" src="cloud.js?v=101"></script>
+<script src="imgs.js?v=103"></script>
+<script src="howto.js?v=103"></script>
+<script src="howto_en.js?v=103"></script>
+<script src="i18n.js?v=103"></script>
+<script src="app.js?v=103"></script>
+<script type="module" src="cloud.js?v=103"></script>
 </body>
 </html>
