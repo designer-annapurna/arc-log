@@ -1638,10 +1638,24 @@ function planEndTxt() {
 }
 
 /* E: coach notes + welcome */
+/* v101: a default welcome (same words as the admin app's WEL_DEF) until the coach writes his own; dated by when PT was turned on */
+const welDefTxt = () => { const n = String((S.profile && S.profile.name) || (ACC && ACC.name) || '').trim().split(' ')[0] || '';
+  return L(`Namaste ${n}! 🙏
+Personal Training me aapka swagat hai. Main Abhinav, aapka coach.
+
+PT tab me aapko sab milega: assessment form, mera banaya plan, diet aur har Sunday ka check-in. Workouts app me log karte rehna, main dekhta rahunga aur notes likhunga.
+
+Koi bhi sawaal ho to WhatsApp karo. Chalo shuru karte hain! 💪`, `Hi ${n}! 🙏
+Welcome to Personal Training. I'm Abhinav, your coach.
+
+Everything is in the PT tab: the assessment form, the plan I make for you, your diet and the Sunday check-in. Keep logging your workouts in the app; I'll keep an eye on them and leave notes.
+
+Any questions, just WhatsApp me. Let's get started! 💪`); };
+function welOf() { const W = PT && PT.doc && PT.doc.welcome; if (W && W.text) return W; if (!isPT() || !PT || lsNum('arclog_nodefwel')) return null; /* arclog_nodefwel: set only by the test harness */ return { text: welDefTxt(), at: (ACC && ACC.ptAt) || 1, def: true }; }
 const cnOf = id => (PT && PT.cnotes && PT.cnotes[String(id)]) || null;
 const cnList = () => Object.entries((PT && PT.cnotes) || {}).map(([id, v]) => ({ id, ...v })).filter(x => x.text).sort((a, b) => (b.at || 0) - (a.at || 0));
 function coachCard() {
-  const W = PT.doc && PT.doc.welcome, N = cnList(), last = N[0], seenK = 'arclog_cnseen_' + USER.uid, isNew = !!last && last.at > lsNum(seenK);
+  const W = welOf(), N = cnList(), last = N[0], seenK = 'arclog_cnseen_' + USER.uid, isNew = !!last && last.at > lsNum(seenK);
   if (last) lsPut(seenK, last.at);
   const w = last && S.workouts.find(x => String(x.id) === last.id), end = planEndTxt();
   const msg = last ? `<div class="cc-msg${isNew ? ' new' : ''}"><p class="cc-lab">💬 ${L('Workout par note', 'Note on a workout')}${w ? ` · <b>${esc(w.name)}</b>, ${fmtDate(w.start)}` : ''}${isNew ? ` <span class="rp-new">${L('Naya', 'New')}</span>` : ''}</p>
@@ -1661,13 +1675,13 @@ function cnSheet() {
     (e, close) => { const w = e.target.closest('[data-w]'); if (w) { close(); return setTimeout(() => go('history', w.dataset.w), 30); } if (e.target.closest('[data-a=x]')) close(); });
 }
 function welcomeSheet() {
-  const W = PT && PT.doc && PT.doc.welcome; if (!W) return;
-  modal(`<div class="wel"><span class="cc-av big" aria-hidden="true">AV</span><p class="h" style="margin:10px 0 2px">${L('Abhinav ka message', 'A message from Abhinav')}</p><p class="small mute" style="margin:0 0 12px">${L('Aapke coach', 'Your coach')}${W.at ? ' · ' + accDate(W.at) : ''}</p>
+  const W = welOf(); if (!W) return;
+  modal(`<div class="wel"><span class="cc-av big" aria-hidden="true">AV</span><p class="h" style="margin:10px 0 2px">${L('Abhinav ka message', 'A message from Abhinav')}</p><p class="small mute" style="margin:0 0 12px">${L('Aapke coach', 'Your coach')}${W.at && !W.def ? ' · ' + accDate(W.at) : ''}</p>
     <p class="wel-tx" data-noi18n>${esc(W.text)}</p><button class="btn wide" data-a="ok" type="button">${L('Chalo shuru karein 💪', "Let's start 💪")}</button></div>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
 }
 /* the welcome message pops up once when it arrives (and again only if the coach changes it) */
 function welcomeCheck() {
-  const W = PT && PT.doc && PT.doc.welcome; if (!isPT() || RO() || !W || !W.at || !USER || document.querySelector('.modal') || TOUR || LOCKED()) return;
+  const W = welOf(); if (!isPT() || RO() || !W || !W.at || !USER || document.querySelector('.modal') || TOUR || LOCKED()) return;
   const k = 'arclog_welseen_' + USER.uid; if (W.at <= lsNum(k)) return;
   lsPut(k, W.at); welcomeSheet();
 }

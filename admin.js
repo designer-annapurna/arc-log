@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=100', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=101', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -340,7 +340,7 @@ function rpSheet(c, id, title, R) {
     try { const ref = doc(db, 'pt', c.id, 'reports', id);
       if (text) { await setDoc(ref, { text, at: serverTimestamp(), by: USER.email }); R.set(id, { text, at: now() }); toast('Report save ho gayi ✓ Client ko dikhegi.'); }
       else { await deleteDoc(ref); R.delete(id); toast('Report hata di'); }
-      close(); if (PAGE && PAGE.id === c.id && PAGE.sec === 'pt') secPT(c, $('cpBody')); }
+      close(); ptRe(c); }
     catch (x) { (ok || del).disabled = false; err.textContent = x && x.code === 'permission-denied' ? 'Permission nahi mili: naye Firestore rules publish karo.' : 'Save nahi hua. Internet check karke dobara try karo.'; } });
 }
 /* v98: coach notes on workouts (pt/{uid}/cnotes/{workoutId}), the welcome message (pt/{uid}.welcome), monthly measurements (pt/{uid}/meas/{YYYY-MM}) */
@@ -376,20 +376,21 @@ Koi bhi sawaal ho to WhatsApp karo. Chalo shuru karte hain! 💪`;
 /* the welcome message the client sees once as a popup and then on the coach card */
 function welSheet(c, after) {
   const P = ptDoc(c), W = P && P.welcome && P.welcome.text ? P.welcome : null;
-  const { m, close } = sheet(`<h2>Welcome message</h2><p class="meta">${W ? 'Badloge to client ko dobara popup me dikhega.' : 'Client ko app kholte hi ek baar popup me dikhega, phir uske PT tab me coach card par rahega.'}</p>
+  const { m, close } = sheet(`<h2>Welcome message</h2><p class="meta">${W ? 'Badloge to client ko dobara popup me dikhega.' : 'Abhi client ko ye default message dikh raha hai. Badal ke save karoge to naya message ek baar popup me dikhega, phir coach card par rahega.'}</p>
     <textarea class="in rp-in" maxlength="1500" rows="10" aria-label="Welcome message">${esc(W ? W.text : WEL_DEF(c))}</textarea>
     <p class="meta rp-n"></p><p class="err" role="alert"></p>
-    <div class="two"><button class="btn alt" type="button" data-x>${W ? 'Band karo' : 'Baad me'}</button><button class="btn" type="button" data-ok>${W ? 'Save karo' : 'Bhejo'}</button></div>
-    ${W ? '<button class="btn red wide" type="button" data-del style="margin-top:8px">Message hatao</button>' : ''}`);
+    <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Save karo</button></div>
+    ${W ? '<button class="btn alt wide" type="button" data-del style="margin-top:8px">Default message wapas lagao</button>' : ''}`);
   const ta = m.querySelector('textarea'), n = m.querySelector('.rp-n'), err = m.querySelector('.err'); const cnt = () => { n.textContent = `${ta.value.length}/1500`; }; cnt(); ta.oninput = () => { cnt(); err.textContent = ''; };
   m.addEventListener('click', async e => {
     const ok = e.target.closest('[data-ok]'), del = e.target.closest('[data-del]'); if (!ok && !del) return;
     const text = del ? '' : ta.value.trim(); if (!del && text.length < 5) { err.textContent = 'Message me kuch likho (kam se kam 5 akshar).'; return; }
+    if (!del && !W && text === WEL_DEF(c).trim()) { close(); return toast('Default message hi chal raha hai'); }
     (ok || del).disabled = true;
     try { const welcome = text ? { text, at: serverTimestamp(), by: USER.email } : null;
       await setDoc(doc(db, 'pt', c.id), { welcome }, { merge: true });
       PTM.set(c.id, { ...(ptDoc(c) || {}), welcome: text ? { text, at: now() } : null });
-      toast(text ? 'Welcome message chala gaya ✓' : 'Welcome message hata diya'); close(); if (after) after(); else if (PAGE && PAGE.id === c.id && PAGE.sec === 'pt') secPT(c, $('cpBody')); }
+      toast(text ? 'Welcome message save ho gaya ✓ Client ko popup me dikhega.' : 'Default welcome message wapas laga diya'); close(); if (after) after(); else ptRe(c); }
     catch (x) { (ok || del).disabled = false; err.textContent = x && x.code === 'permission-denied' ? 'Permission nahi mili: naye Firestore rules publish karo.' : 'Save nahi hua. Internet check karke dobara try karo.'; } });
 }
 /* the coach's note on one finished workout of a client */
@@ -504,70 +505,114 @@ function promptSheet(c, title, text, stampKey) {
     <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Copy karo</button></div>
     ${url ? `<a class="btn alt wide pt-open" href="${esc(url)}" target="_blank" rel="noopener">AI chat kholo ↗</a>` : ''}`);
   m.addEventListener('click', async e => { const ok = e.target.closest('[data-ok]'); if (!ok) return;
-    if (await copyText(text)) { ok.textContent = 'Copy ho gaya ✓'; toast('Prompt copy ho gaya ✓'); setNote(c, { [stampKey]: now() }).then(() => { if (PAGE && PAGE.sec === 'pt') secPT(c, $('cpBody')); }).catch(() => { }); }
+    if (await copyText(text)) { ok.textContent = 'Copy ho gaya ✓'; toast('Prompt copy ho gaya ✓'); setNote(c, { [stampKey]: now() }).then(() => { if (PAGE && (PAGE.sec === 'pt' || PAGE.sec === 'ci')) ptRe(c); }).catch(() => { }); }
     else { const ta = m.querySelector('textarea'); ta.removeAttribute('readonly'); ta.focus(); ta.select(); toast('Apne aap copy nahi hua. Text select hai, lamba dabake Copy karo.', true); } });
 }
 async function setPT(c, on) {
   await setAcc(c, on ? { isPTClient: true, ptAt: serverTimestamp(), ptBy: USER.email } : { isPTClient: false, ptAt: serverTimestamp(), ptBy: USER.email }, on ? 'pt_on' : 'pt_off');
 }
 /* the PT section of a client page */
-async function secPT(c, body) {
+/* ---------- the PT part of the client page (v101: sorted into sub-pages) ----------
+   Main tab "PT" has its own bar: Overview (pt) · Check-ins (ci) · Training (tp) · Diet (dt) · Form (pf). PAGE.sec holds the sub-page. */
+const PTSECS = [['pt', 'Overview'], ['ci', 'Check-ins'], ['tp', 'Training'], ['dt', 'Diet'], ['pf', 'Form']];
+const isPTSec = s => PTSECS.some(x => x[0] === s);
+let PTLAST = 'pt';
+const ptRe = c => { if (PAGE && PAGE.id === c.id && isPTSec(PAGE.sec)) { const b = $('cpBody'); if (b) ptPart(c, b); } };
+function ptPart(c, body) {
+  const P = ptDoc(c), on = !!c.isPTClient, any = on || (P && P.a) || TPC.get(c.id) || (DPC.get(c.id) || {}).cur;
+  const sub = any ? PAGE.sec : 'pt'; PTLAST = sub; PAGE.sec = sub;
+  body.innerHTML = (any ? `<div class="seg seg2" role="tablist" aria-label="PT">${PTSECS.map(([k, t]) => `<button type="button" role="tab" data-sec="${k}" aria-selected="${k === sub}">${t}</button>`).join('')}</div>` : '') + '<div id="ptBody"></div>';
+  const b = $('ptBody');
+  if (sub === 'tp') secTP(c, b); else if (sub === 'dt') secDT(c, b); else secPT(c, b, sub);
+}
+const welDef = c => WEL_DEF(c);
+async function secPT(c, body, part) {
+  part = part || (PAGE && PAGE.sec) || 'pt';
   const P = ptDoc(c), on = !!c.isPTClient, a = P && P.a, N = notesOf(c);
   const head = `<div class="card pt-tog ${on ? 'on' : ''}"><div class="pt-tog-row"><span class="sp"><h3>PT ${on ? 'chalu hai' : 'band hai'}</h3>
       <p class="meta">${on ? (a ? 'Form bhara hai. Har Sunday check-in aata rahega.' : 'Client ke PT tab me assessment form khula hai, abhi bhara nahi.') : 'On karne par client ke PT tab me assessment form aur Sunday check-in khulenge.'}</p></span>
       <button class="sw ${on ? 'on' : ''}" type="button" role="switch" aria-checked="${on}" data-pt aria-label="PT on ya off"><i></i></button></div>
       ${P && P.requestAt ? `<p class="pt-req">${on ? 'Request aayi thi' : 'PT request'}: ${dtt(P.requestAt)}${P.source === 'link' ? ' (PT link se)' : ''}${P.requestNote ? `<br><span>"${esc(P.requestNote)}"</span>` : ''}</p>` : ''}</div>`;
-  if (!on && !a) { body.innerHTML = head; return wirePT(c, body); }
-  body.innerHTML = head + `<div class="center small-c"><div class="spin"></div></div>`;
+  const stale = () => !PAGE || PAGE.id !== c.id || PAGE.sec !== part;
+  if (part === 'pt' && !on && !a) { body.innerHTML = head; return wirePT(c, body); }
+  if (part !== 'pt' && !a) { body.innerHTML = `<div class="card"><h3>${part === 'ci' ? 'Check-ins' : 'Assessment form'}</h3><p class="meta">Client ne abhi assessment form nahi bhara. Form aane ke baad ${part === 'ci' ? 'har Sunday ka check-in yahan dikhega' : 'saari details yahan dikhengi'}.</p>${remindBtn(c)}</div>`; return wirePT(c, body); }
+  body.innerHTML = (part === 'pt' ? head : '') + `<div class="center small-c"><div class="spin"></div></div>`;
   let W = null, L = [], R = new Map(), MS = [];
-  try { [W, L, R, MS] = await Promise.all([loadW(c), loadCI(c), loadRP(c), loadMS(c)]); }
-  catch (x) { if (PAGE && PAGE.id === c.id && PAGE.sec === 'pt') { body.innerHTML = head + `<p class="empty">${x && x.code === 'permission-denied' ? 'PT data padhne ki permission nahi mili. Naye rules publish karo.' : 'PT data load nahi hua. Internet check karke ↻ dabao.'}</p>`; wirePT(c, body); } return; }
-  if (!PAGE || PAGE.id !== c.id || PAGE.sec !== 'pt') return;
+  try { [W, L, R, MS] = await Promise.all([loadW(c), a ? loadCI(c) : [], loadRP(c), a ? loadMS(c) : []]);
+    if (part === 'pt') await Promise.all([loadTP(c).catch(() => null), loadDP(c).catch(() => null)]); }
+  catch (x) { if (!stale()) { body.innerHTML = (part === 'pt' ? head : '') + `<p class="empty">${x && x.code === 'permission-denied' ? 'PT data padhne ki permission nahi mili. Naye rules publish karo.' : 'PT data load nahi hua. Internet check karke ↻ dabao.'}</p>`; wirePT(c, body); } return; }
+  if (stale()) return;
   const sunNow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; })();
   const dueNow = a && P.submittedAt < sunNow.getTime() && !L.some(x => x.id === ymdA(sunNow));
-  const tl = L.slice().reverse().map((ci, i, arr) => { const prev = arr[i + 1], dw = prev ? ci.weightKg - prev.weightKg : a ? ci.weightKg - a.weightKg : 0;
-    const sun = new Date(ci.id + 'T00:00:00').getTime(), st = stats(W, sun - 7 * DAY, sun), tgt = prev && prev.nextDays != null ? prev.nextDays : a ? a.daysPerWeek : 0;
-    return `<div class="ci ${ci.pain ? 'pain' : ''}"><div class="ci-h"><b>Week ${ci.week || L.indexOf(ci) + 1}</b><span class="meta">Sunday ${dayId(ci.id)}</span></div>
-      <div class="ci-g"><span><small>Weight</small><b>${k1(ci.weightKg)}</b>${dw ? `<i class="${dw < 0 ? 'dn' : 'up'}">${dw > 0 ? '+' : ''}${k1(dw)}</i>` : ''}</span><span><small>Energy</small><b>${ci.energy}/5</b></span>
-        <span><small>Workouts</small><b>${st.days}/${tgt}</b></span><span><small>Run</small><b>${k1(st.km)}<em>km</em></b></span></div>
-      <p class="ci-l"><span>Plan:</span> ${esc(PTL.fb[ci.feedback] || ci.feedback)}${ci.feedbackNote ? ` — "${esc(ci.feedbackNote)}"` : ''}</p>
-      ${ci.pain ? `<p class="ci-l bad"><span>Dard / issue:</span> "${esc(ci.painNote)}"</p>` : ''}
-      ${ci.dietPct != null ? `<p class="ci-l"><span>Diet:</span> ${ci.dietPct}% meals ✓ (${ci.dietDone}/${ci.dietTot})</p>` : ''}
-      <p class="ci-l"><span>Agla hafta:</span> ${ci.nextDays} din${ci.nextNote ? ` — "${esc(ci.nextNote)}"` : ''}</p>
-      ${rpBlock(R, ci.id, 'Is hafte ki report')}</div>`; }).join('');
-  const last7 = stats(W, now() - 7 * DAY, now());
-  const flag = list => list && !list.includes('none') && list.length;
-  const WL = P && P.welcome && P.welcome.text ? P.welcome : null;
-  const wel = on ? `<div class="card wl-card ${WL ? '' : 'todo'}"><div class="rp-h"><h3 style="margin:0">Welcome message</h3><button class="pill rp-btn" type="button" data-wl>${WL ? 'Badlo' : '+ Bhejo'}</button></div>
-      ${WL ? `<p class="rp-t">${esc(WL.text)}</p><p class="meta">Client ko dikh raha hai · ${dtt(tsMs(WL.at))}</p>` : '<p class="meta amb">Abhi nahi bheja. Client ko app kholte hi ek baar popup me dikhega.</p>'}</div>` : '';
-  body.innerHTML = head + wel + (a ? `
-    <div class="card"><h3>AI coach</h3>
-      <div class="pt-ai"><button class="btn" type="button" data-pi>Initial AI prompt copy karo</button><span class="meta">${N.aiInitAt ? 'Pichli baar: ' + dtt(N.aiInitAt) : 'Naya AI chat shuru karte waqt ek baar.'}</span>
-        <button class="btn alt" type="button" data-pw>Weekly AI update copy karo</button><span class="meta">${N.aiWeekAt ? 'Pichli baar: ' + dtt(N.aiWeekAt) : 'Har Sunday check-in ke baad.'}${dueNow ? ' <b class="amb">Is hafte ka check-in abhi nahi aaya.</b>' : ''}</span></div>
+  if (part === 'ci') { body.innerHTML = ciPage(c, P, W, L, R, MS, dueNow, sunNow, N); return wirePT(c, body, W, L); }
+  if (part === 'pf') { body.innerHTML = formPage(c, P, R); return wirePT(c, body, W, L); }
+  /* Overview: to-do, last 7 days, welcome, AI coach */
+  const last7 = stats(W, now() - 7 * DAY, now()), WL = P && P.welcome && P.welcome.text ? P.welcome : null;
+  const todo = [], lastCi = L[L.length - 1], tp = TPC.get(c.id), dp = (DPC.get(c.id) || {}).cur;
+  const tpEnd = tp && /^\d{4}-\d{2}-\d{2}$/.test(tp.start) ? (s => { s.setDate(s.getDate() + tp.weeks * 7); return s.getTime(); })(new Date(tp.start + 'T00:00:00')) : 0;
+  if (on && !a) todo.push(['amb', 'Assessment form abhi nahi aaya', 'Client ko yaad dilao.', '', '']);
+  if (a && dueNow) todo.push(['amb', `Sunday ${dts(sunNow.getTime())} ka check-in baaki`, 'Client ne is hafte ka check-in nahi bhara.', 'ci', 'Check-ins']);
+  if (lastCi && !R.get(lastCi.id)) todo.push(['go', `Week ${lastCi.week || L.length} ki report likhni hai`, `Check-in ${dayId(lastCi.id)} ko aaya.`, 'ci', 'Report likho']);
+  if (a && !tp) todo.push(['go', 'Training plan abhi nahi bheja', 'Pehle hafte ka plan banao.', 'tp', 'Training']);
+  else if (tp && tpEnd && tpEnd - now() <= 2 * DAY) todo.push([tpEnd < now() ? 'amb' : 'go', tpEnd < now() ? 'Training plan khatam ho gaya' : 'Training plan ' + dts(tpEnd - DAY) + ' ko khatam', 'Check-in dekh ke agle hafte ka plan banao.', 'tp', 'Training']);
+  if (a && !dp) todo.push(['go', 'Diet plan abhi nahi bheja', 'Diet form aur targets dekh ke banao.', 'dt', 'Diet']);
+  body.innerHTML = head + `
+    ${todo.length ? `<div class="card"><h3>Kaam baaki (${todo.length})</h3><div class="ov-todo">${todo.map(([t, h, s, go, b]) => `<div class="ov-r ${t}"><span class="sp"><b>${esc(h)}</b><span class="meta">${esc(s)}</span></span>${go ? `<button class="pill" type="button" data-sec="${go}">${esc(b)}</button>` : remindBtn(c, true)}</div>`).join('')}</div></div>`
+      : a ? '<div class="card ov-ok"><h3>Sab up to date ✓</h3><p class="meta">Koi kaam baaki nahi: plan, diet aur reports sab bheje hue hain.</p></div>' : ''}
+    <p class="pt-sub">Pichle 7 din</p><div class="stats s4"><div><b class="disp">${last7.days}</b><span>Workout din</span></div><div><b class="disp">${last7.sets}</b><span>Sets</span></div><div><b class="disp">${k1(last7.km)}</b><span>Run km</span></div><div><b class="disp">${L.length}</b><span>Check-ins</span></div></div>
+    ${on ? `<div class="card wl-card"><div class="rp-h"><h3 style="margin:0">Welcome message</h3><span class="wl-pill ${WL ? 'own' : ''}">${WL ? 'Aapka message' : 'Default'}</span><button class="pill rp-btn" type="button" data-wl>Badlo</button></div>
+      <p class="rp-t">${esc(WL ? WL.text : welDef(c))}</p><p class="meta">${WL ? 'Client ko dikh raha hai · ' + dtt(tsMs(WL.at)) : 'Ye default message client ko apne aap dikhta hai (PT chalu hote hi ek baar popup, phir coach card par). Chaho to badal do.'}</p></div>` : ''}
+    ${a ? `<div class="card"><h3>AI coach</h3>
+      <div class="pt-ai"><button class="btn" type="button" data-pi>Initial AI prompt copy karo</button><span class="meta">${N.aiInitAt ? 'Pichli baar: ' + dtt(N.aiInitAt) : 'Naya AI chat shuru karte waqt ek baar.'}</span></div>
+      <p class="meta">Har hafte ke updates: <b>Check-ins</b> (poora hafta) aur <b>Training</b> (agle hafte ka plan) me.</p>
       <label class="l" for="aiU">Is client ka AI chat link <span class="tag-pv">sirf aapko dikhega</span></label>
       <div class="pt-url"><input class="in" id="aiU" type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://chatgpt.com/c/…" value="${esc(N.aiChatUrl || '')}"><button class="btn alt" type="button" data-us>Save</button></div>
-      <p class="err" id="aiErr" role="alert"></p>${N.aiChatUrl ? `<a class="pill pt-open" href="${esc(N.aiChatUrl)}" target="_blank" rel="noopener">AI chat kholo ↗</a>` : ''}</div>
-    <p class="pt-sub">Pichle 7 din</p><div class="stats s4"><div><b class="disp">${last7.days}</b><span>Workout din</span></div><div><b class="disp">${last7.sets}</b><span>Sets</span></div><div><b class="disp">${k1(last7.km)}</b><span>Run km</span></div><div><b class="disp">${L.length}</b><span>Check-ins</span></div></div>
-    <div class="card"><h3>Body measurements</h3>${msHtml(MS)}</div>
-    <div class="card"><h3>Check-ins</h3>${dueNow ? `<p class="alert-s">Sunday ${dts(sunNow.getTime())} ka check-in abhi baaki hai.</p>` : ''}${tl ? `<div class="ci-list">${tl}</div>` : `<p class="meta">Abhi koi check-in nahi. Form ${dt(P.submittedAt)} ko aaya; pehla check-in uske baad wale Sunday.</p>`}</div>
-    <div class="card"><h3>Assessment form</h3><p class="meta">${dtt(P.submittedAt)} ko bhara${P.updatedAt > P.submittedAt + 6e4 ? `, ${dtt(P.updatedAt)} ko badla` : ''}.</p>
-      ${R.err ? `<p class="alert-s">${R.err === 'rules' ? 'Reports ke liye naye Firestore rules publish karne hain.' : 'Reports load nahi hui. ↻ dabao.'}</p>` : rpBlock(R, 'form', `${esc(a.name || dispName(c))} ki assessment report (client ko dikhegi)`)}
-      ${flag(a.injuries) || flag(a.conditions) || HB_HI(a) ? `<div class="med"><b>Dhyan rakho</b>${HB_HI(a) ? `<p>Aadat: ${esc(habitsLine(a))}</p>` : ''}${flag(a.injuries) ? `<p>Injury: ${esc(lst(PTL.inj, a.injuries))}${a.injuryNote ? ` — "${esc(a.injuryNote)}"` : ''}</p>` : ''}${flag(a.conditions) ? `<p>Health: ${esc(lst(PTL.cond, a.conditions))}${a.conditionNote ? ` — "${esc(a.conditionNote)}"` : ''}</p>` : ''}</div>` : ''}
-      <dl class="dl"><div><dt>Naam</dt><dd>${esc(a.name)}</dd></div><div><dt>Age / Gender</dt><dd>${a.age} / ${esc(a.gender)}</dd></div><div><dt>Height</dt><dd>${hFmt(a.heightCm)}</dd></div>
-        <div><dt>Weight</dt><dd>${k1(a.weightKg)} kg → target ${k1(a.targetKg)} kg</dd></div><div><dt>Training</dt><dd>${a.train ? PTL.train[a.train] : '—'}</dd></div><div><dt>Goal</dt><dd>${esc(goalsOf(a).join(', ')) || '—'}</dd></div><div><dt>Level</dt><dd>${esc(lvlOf(a))}</dd></div>
-        <div><dt>Schedule</dt><dd>${a.daysPerWeek} din / hafta, ${a.sessionMin} min</dd></div><div><dt>Setup</dt><dd>${PTL.setup[a.setup]}</dd></div>
-        <div><dt>Injury</dt><dd>${flag(a.injuries) ? esc(lst(PTL.inj, a.injuries)) : 'Koi nahi'}</dd></div><div><dt>Medical issues</dt><dd>${flag(a.conditions) ? esc(lst(PTL.cond, a.conditions)) : 'Koi nahi'}</dd></div>
-        <div><dt>Diet</dt><dd>${PTL.diet[a.diet]}</dd></div><div><dt>Neend</dt><dd>${a.sleepHrs} ghante</dd></div><div><dt>Kaam</dt><dd>${PTL.job[a.job]}</dd></div>
-        <div><dt>Smoking</dt><dd>${a.smoke ? PTL.smoke[a.smoke] : '—'}</dd></div><div><dt>Alcohol</dt><dd>${a.alcohol ? PTL.alcohol[a.alcohol] : '—'}</dd></div>${a.tobacco ? `<div><dt>Tobacco</dt><dd>${PTL.tobacco[a.tobacco]}</dd></div>` : ''}${a.habitNote ? `<div><dt>Aadat note</dt><dd>"${esc(a.habitNote)}"</dd></div>` : ''}</dl></div>`
-    : `<div class="card"><h3>Assessment form</h3><p class="meta">Client ne abhi form nahi bhara. Form aane ke baad yahan details aur AI prompt ke buttons dikhenge.</p>${c.phone ? `<a class="pill wa" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}?text=${encodeURIComponent('Namaste! Arc Log app me PT tab kholke apna assessment form bhar do. Usi se aapka plan banega.')}" target="_blank" rel="noopener">${I.wa}Form ki yaad dilao</a>` : ''}</div>`);
+      <p class="err" id="aiErr" role="alert"></p>${N.aiChatUrl ? `<a class="pill pt-open" href="${esc(N.aiChatUrl)}" target="_blank" rel="noopener">AI chat kholo ↗</a>` : ''}</div>` : ''}`;
   wirePT(c, body, W, L);
+}
+const remindBtn = (c, small) => c.phone ? `<a class="pill wa${small ? '' : ' wa-r'}" href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}?text=${encodeURIComponent('Namaste! Arc Log app me PT tab kholke apna assessment form bhar do. Usi se aapka plan banega.')}" target="_blank" rel="noopener">${I.wa}${small ? 'Yaad dilao' : 'Form ki yaad dilao'}</a>` : '';
+/* Check-ins: the weekly assessment, one tidy card per Sunday (newest open), then the monthly measurements */
+function ciPage(c, P, W, L, R, MS, dueNow, sunNow, N) {
+  const a = P.a;
+  const cards = L.slice().reverse().map((ci, i, arr) => { const prev = arr[i + 1], dw = prev ? ci.weightKg - prev.weightKg : ci.weightKg - a.weightKg, tot = ci.weightKg - a.weightKg;
+    const sun = new Date(ci.id + 'T00:00:00').getTime(), st = stats(W, sun - 6 * DAY, sun + DAY), tgt = prev && prev.nextDays != null ? prev.nextDays : a.daysPerWeek, rep = R.get(ci.id);
+    const toward = d => a.targetKg < a.weightKg ? d < 0 : a.targetKg > a.weightKg ? d > 0 : Math.abs(d) < 0.5;
+    const chip = (t, cls) => `<span class="cq ${cls || ''}">${t}</span>`;
+    return `<details class="ci2 ${ci.pain ? 'pain' : ''}"${i === 0 ? ' open' : ''}><summary><span class="sp"><b>Week ${ci.week || L.indexOf(ci) + 1}</b><span class="meta">Sunday ${dayId(ci.id)}</span></span>
+        <span class="cq-row">${chip(`${k1(ci.weightKg)} kg${dw ? ` ${dw > 0 ? '+' : ''}${k1(dw)}` : ''}`, dw ? (toward(dw) ? 'ok' : 'amb') : '')}${chip(`${st.days}/${tgt} din`, st.days >= tgt ? 'ok' : 'amb')}${ci.dietPct != null ? chip(`🍽 ${ci.dietPct}%`, ci.dietPct >= 70 ? 'ok' : 'amb') : ''}${ci.pain ? chip('⚠ Dard', 'bad') : ''}${chip(rep ? 'Report ✓' : 'Report baaki', rep ? 'ok' : 'amb')}</span></summary>
+      <div class="ci2-b">
+        <div class="ci2-s"><h4>Body</h4><div class="ci2-g"><span><small>Weight</small><b>${k1(ci.weightKg)} kg</b></span><span><small>Pichle hafte se</small><b class="${dw ? (toward(dw) ? 'gok' : 'gam') : ''}">${dw > 0 ? '+' : ''}${k1(dw)} kg</b></span><span><small>Shuru se</small><b class="${tot ? (toward(tot) ? 'gok' : 'gam') : ''}">${tot > 0 ? '+' : ''}${k1(tot)} kg</b></span><span><small>Energy</small><b>${ci.energy}/5</b></span></div></div>
+        <div class="ci2-s"><h4>Training (Mon–Sun)</h4><div class="ci2-g"><span><small>Workout din</small><b>${st.days}/${tgt}</b></span><span><small>Sets</small><b>${st.sets}</b></span><span><small>Volume</small><b>${st.vol ? Math.round(st.vol).toLocaleString('en-IN') : 0}<em>kg</em></b></span><span><small>Run</small><b>${k1(st.km)}<em>km</em></b></span></div>
+          <p class="ci-l"><span>Plan kaisa laga:</span> ${esc(PTL.fb[ci.feedback] || ci.feedback)}${ci.feedbackNote ? ` — "${esc(ci.feedbackNote)}"` : ''}</p></div>
+        <div class="ci2-s"><h4>Diet</h4>${ci.dietPct != null ? `<div class="ci2-bar"><i style="width:${Math.min(100, ci.dietPct)}%"></i></div><p class="ci-l">${ci.dietPct}% meals ✓ <span>(${ci.dietDone}/${ci.dietTot} meals)</span></p>` : '<p class="meta">Is hafte diet plan nahi tha (ya meals tick nahi kiye).</p>'}</div>
+        ${ci.pain ? `<div class="ci2-s bad"><h4>Dard / issue</h4><p class="ci-l">"${esc(ci.painNote)}"</p></div>` : ''}
+        <div class="ci2-s"><h4>Agla hafta</h4><p class="ci-l">${ci.nextDays} din available${ci.nextNote ? ` — "${esc(ci.nextNote)}"` : ''}</p></div>
+        ${rpBlock(R, ci.id, 'Is hafte ki report')}</div></details>`; }).join('');
+  return `<div class="card"><h3>Is hafte</h3>${dueNow ? `<p class="alert-s">Sunday ${dts(sunNow.getTime())} ka check-in abhi baaki hai.</p>` : L.length ? `<p class="meta">Last check-in: Sunday ${dayId(L[L.length - 1].id)}.</p>` : ''}
+      <div class="pt-ai"><button class="btn" type="button" data-pw>Weekly AI update copy karo</button><span class="meta">${N.aiWeekAt ? 'Pichli baar: ' + dtt(N.aiWeekAt) : 'Har Sunday check-in ke baad: poora hafta (training, diet, check-in) AI chat me.'}</span>
+        <button class="btn alt" type="button" data-sec="tp">Agle hafte ka training plan →</button></div></div>
+    <div class="card"><h3>Weekly check-ins (${L.length})</h3>${cards ? `<div class="ci2-list">${cards}</div>` : `<p class="meta">Abhi koi check-in nahi. Form ${dt(P.submittedAt)} ko aaya; pehla check-in uske baad wale Sunday.</p>`}</div>
+    <div class="card"><h3>Body measurements (har mahine)</h3>${msHtml(MS)}</div>`;
+}
+function formPage(c, P, R) {
+  const a = P.a, flag = list => list && !list.includes('none') && list.length;
+  return `<div class="card"><h3>Assessment form</h3><p class="meta">${dtt(P.submittedAt)} ko bhara${P.updatedAt > P.submittedAt + 6e4 ? `, ${dtt(P.updatedAt)} ko badla` : ''}.</p>
+      ${flag(a.injuries) || flag(a.conditions) || HB_HI(a) ? `<div class="med"><b>Dhyan rakho</b>${HB_HI(a) ? `<p>Aadat: ${esc(habitsLine(a))}</p>` : ''}${flag(a.injuries) ? `<p>Injury: ${esc(lst(PTL.inj, a.injuries))}${a.injuryNote ? ` — "${esc(a.injuryNote)}"` : ''}</p>` : ''}${flag(a.conditions) ? `<p>Health: ${esc(lst(PTL.cond, a.conditions))}${a.conditionNote ? ` — "${esc(a.conditionNote)}"` : ''}</p>` : ''}</div>` : ''}
+      <h4 class="pf-h">Body</h4><dl class="dl"><div><dt>Naam</dt><dd>${esc(a.name)}</dd></div><div><dt>Age / Gender</dt><dd>${a.age} / ${esc(a.gender)}</dd></div><div><dt>Height</dt><dd>${hFmt(a.heightCm)}</dd></div>
+        <div><dt>Weight</dt><dd>${k1(a.weightKg)} kg → target ${k1(a.targetKg)} kg</dd></div></dl>
+      <h4 class="pf-h">Goal aur training</h4><dl class="dl"><div><dt>Goal</dt><dd>${esc(goalsOf(a).join(', ')) || '—'}</dd></div><div><dt>Training</dt><dd>${a.train ? PTL.train[a.train] : '—'}</dd></div><div><dt>Level</dt><dd>${esc(lvlOf(a))}</dd></div>
+        <div><dt>Schedule</dt><dd>${a.daysPerWeek} din / hafta, ${a.sessionMin} min</dd></div><div><dt>Setup</dt><dd>${PTL.setup[a.setup]}</dd></div></dl>
+      <h4 class="pf-h">Health</h4><dl class="dl"><div><dt>Injury</dt><dd>${flag(a.injuries) ? esc(lst(PTL.inj, a.injuries)) : 'Koi nahi'}</dd></div><div><dt>Medical issues</dt><dd>${flag(a.conditions) ? esc(lst(PTL.cond, a.conditions)) : 'Koi nahi'}</dd></div></dl>
+      <h4 class="pf-h">Lifestyle</h4><dl class="dl"><div><dt>Diet</dt><dd>${PTL.diet[a.diet]}</dd></div><div><dt>Neend</dt><dd>${a.sleepHrs} ghante</dd></div><div><dt>Kaam</dt><dd>${PTL.job[a.job]}</dd></div>
+        <div><dt>Smoking</dt><dd>${a.smoke ? PTL.smoke[a.smoke] : '—'}</dd></div><div><dt>Alcohol</dt><dd>${a.alcohol ? PTL.alcohol[a.alcohol] : '—'}</dd></div>${a.tobacco ? `<div><dt>Tobacco</dt><dd>${PTL.tobacco[a.tobacco]}</dd></div>` : ''}${a.habitNote ? `<div><dt>Aadat note</dt><dd>"${esc(a.habitNote)}"</dd></div>` : ''}</dl></div>
+    <div class="card">${R.err ? `<p class="alert-s">${R.err === 'rules' ? 'Reports ke liye naye Firestore rules publish karne hain.' : 'Reports load nahi hui. ↻ dabao.'}</p>` : rpBlock(R, 'form', `${esc(a.name || dispName(c))} ki assessment report (client ko dikhegi)`)}</div>
+    <p class="meta pf-more">Diet form <b>Diet</b> tab me hai.</p>`;
 }
 function wirePT(c, body, W, L) {
   body.onclick = async e => {
     const sw = e.target.closest('[data-pt]');
     if (sw) { const on = !c.isPTClient;
-      const go = async () => { sw.disabled = true; try { await setPT(c, on); toast(on ? `${dispName(c)}: PT chalu ✓` : `${dispName(c)}: PT band`); await loadCl(); render();
-          const c2 = CL.find(x => x.id === c.id) || c; if (on && !(ptDoc(c2) && ptDoc(c2).welcome && ptDoc(c2).welcome.text)) setTimeout(() => welSheet(c2), 250); }
+      const go = async () => { sw.disabled = true; try { await setPT(c, on); toast(on ? `${dispName(c)}: PT chalu ✓ Default welcome message client ko dikhega.` : `${dispName(c)}: PT band`); await loadCl(); render(); }
         catch (x) { sw.disabled = false; toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye rules publish hue?' : 'Save nahi hua. Dobara try karo.', true); } };
       return on ? go() : confirmAcc(`${dispName(c)} ka PT band karna hai?`, 'Client ke PT tab me form aur check-in band ho jayenge. Ab tak ka form aur check-ins mitenge nahi.', 'Haan, band karo', go); }
     const P = ptDoc(c);
@@ -579,7 +624,7 @@ function wirePT(c, body, W, L) {
     if (us) { const v = $('aiU').value.trim(), err = t => { $('aiErr').textContent = t; };
       if (v && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(v)) return err('Poora link daalo, https:// se shuru hone wala.');
       if (v === (notesOf(c).aiChatUrl || '')) return toast('Link pehle se save hai');
-      us.disabled = true; try { await setNote(c, { aiChatUrl: v }); toast(v ? 'AI chat link save ho gaya ✓' : 'Link hata diya'); secPT(c, body); } catch (x) { us.disabled = false; err('Save nahi hua. Internet check karke dobara try karo.'); } }
+      us.disabled = true; try { await setNote(c, { aiChatUrl: v }); toast(v ? 'AI chat link save ho gaya ✓' : 'Link hata diya'); ptRe(c); } catch (x) { us.disabled = false; err('Save nahi hua. Internet check karke dobara try karo.'); } }
   };
   body.oninput = e => { if (e.target.id === 'aiU') $('aiErr').textContent = ''; };
 }
@@ -661,12 +706,13 @@ function openClient(id, sec) {
   sec = sec || (group(c) === 'deleted' ? 'det' : 'plan');
   PAGE = { id, sec }; history.pushState({ pg: 'c', id, sec }, ''); render(); scrollTo(0, 0);
 }
-function setSec(sec) { if (!PAGE) return; PAGE.sec = sec; try { history.replaceState({ ...(history.state || {}), pg: 'c', id: PAGE.id, sec }, ''); } catch (e) { } vClient(); }
+function setSec(sec) { if (!PAGE) return; if (sec === 'pt' && !isPTSec(PAGE.sec)) sec = PTLAST; PAGE.sec = sec; try { history.replaceState({ ...(history.state || {}), pg: 'c', id: PAGE.id, sec }, ''); } catch (e) { } vClient(); }
 function vClient() {
   const c = CL.find(x => x.id === PAGE.id); if (!c) { PAGE = null; return render(); }
   const g = group(c), r = runway(c), [stText, stCls] = STATUS[g], own = c.name && c.name !== dispName(c) ? c.name : '';
-  const secs = g === 'deleted' ? [['det', 'Details'], ['pay', '₹ Paise'], ['plan', 'Record']] : [['plan', 'Plan'], ['pay', '₹ Paise'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ...(c.isPTClient || TPC.get(c.id) ? [['tp', 'Training']] : []), ...(c.isPTClient || (DPC.get(c.id) || {}).cur ? [['dt', 'Diet']] : []), ['det', 'Details'], ['wk', 'Workouts']];
-  if (!secs.some(s => s[0] === PAGE.sec)) PAGE.sec = secs[0][0];
+  const secs = g === 'deleted' ? [['det', 'Details'], ['pay', '₹ Paise'], ['plan', 'Record']] : [['plan', 'Plan'], ['pay', '₹ Paise'], ['pt', c.isPTClient ? 'PT ●' : hasReq(c) ? 'PT !' : 'PT'], ['wk', 'Workouts'], ['det', 'Details']];
+  const inPTs = g !== 'deleted' && isPTSec(PAGE.sec);
+  if (!inPTs && !secs.some(s => s[0] === PAGE.sec)) PAGE.sec = secs[0][0];
   main.innerHTML = `<div class="cp">
     <div class="cp-top"><button class="iconb" type="button" data-back aria-label="Wapas">${I.back}</button><span class="st ${stCls}">${stText}</span></div>
     <section class="cp-hero g-${g}">
@@ -678,14 +724,12 @@ function vClient() {
       ${g === 'deleted' || g === 'pending' ? '' : `<div class="runway t-${r.tone}"><div class="rw-top"><b class="disp">${r.big}</b><span>${g === 'over' ? 'Plan ' + dt(c.exp) + ' ko khatam hua' : g === 'band' ? (c.status === 'rejected' ? 'Request reject ki' : 'Access band hai') : c.unlimited ? 'Unlimited plan' : 'baaki, ' + dt(c.exp) + ' tak'}</span></div>
         ${railHtml(r)}${!c.unlimited && c.from && g === 'active' && r.total ? `<div class="rw-ends"><span>Shuru ${dts(c.from)}</span><span>${r.used} / ${r.total} din</span><span>Khatam ${dts(c.exp)}</span></div>` : !c.unlimited && c.from && g !== 'band' ? `<div class="rw-ends"><span>${dts(c.from)}</span><span>${dts(c.exp)}</span></div>` : ''}</div>`}
     </section>
-    <div class="seg" role="tablist">${secs.map(([k, t]) => `<button type="button" role="tab" data-sec="${k}" aria-selected="${k === PAGE.sec}">${t}</button>`).join('')}</div>
+    <div class="seg" role="tablist">${secs.map(([k, t]) => `<button type="button" role="tab" data-sec="${k}" aria-selected="${k === 'pt' ? inPTs : k === PAGE.sec}">${t}</button>`).join('')}</div>
     <div class="cp-body" id="cpBody"></div></div>`;
   const body = $('cpBody');
   if (PAGE.sec === 'plan') g === 'deleted' ? secRecord(c, body) : secPlan(c, body);
   else if (PAGE.sec === 'det') secDetails(c, body);
-  else if (PAGE.sec === 'pt') secPT(c, body);
-  else if (PAGE.sec === 'tp') secTP(c, body);
-  else if (PAGE.sec === 'dt') secDT(c, body);
+  else if (inPTs) ptPart(c, body);
   else if (PAGE.sec === 'pay') secPay(c, body);
   else secWorkouts(c, body);
 }
@@ -698,8 +742,8 @@ let TPD = null, TPDAY = 0;   /* the draft being edited, the open day */
 const tpKey = id => 'arcadm_tp_' + id;
 const ymdT = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const nextMon = () => { const d = new Date(); d.setHours(0, 0, 0, 0); const k = (d.getDay() + 6) % 7; if (k) d.setDate(d.getDate() + 7 - k); return ymdT(d); };
-const tpBlank = () => ({ name: '', start: nextMon(), weeks: 4, note: '', days: TDOW.map(() => ({ rest: true, name: '', note: '', items: [] })) });
-const tpClone = p => JSON.parse(JSON.stringify({ name: p.name || '', start: p.start || nextMon(), weeks: +p.weeks || 4, note: p.note || '', days: TDOW.map((_, k) => { const d = (p.days || [])[k] || {}; return { rest: !!d.rest || !(d.items || []).length && d.rest !== false, name: d.name || '', note: d.note || '', items: (d.items || []).map(x => ({ ...x })) }; }) }));
+const tpBlank = () => ({ name: '', start: nextMon(), weeks: 1, note: '', days: TDOW.map(() => ({ rest: true, name: '', note: '', items: [] })) });
+const tpClone = p => JSON.parse(JSON.stringify({ name: p.name || '', start: p.start || nextMon(), weeks: +p.weeks || 1, note: p.note || '', days: TDOW.map((_, k) => { const d = (p.days || [])[k] || {}; return { rest: !!d.rest || !(d.items || []).length && d.rest !== false, name: d.name || '', note: d.note || '', items: (d.items || []).map(x => ({ ...x })) }; }) }));
 async function loadTP(c, force) {
   if (TPC.has(c.id) && !force) return TPC.get(c.id);
   const s = await getDoc(doc(db, 'pt', c.id, 'plan', 'current')); const v = s.exists() ? s.data() : null;
@@ -747,8 +791,11 @@ function tpRender(c, body) {
   if (!D) { body.innerHTML = `<div class="card tp-empty"><h3>Training plan</h3><p class="meta">${c.isPTClient ? 'Abhi koi plan nahi bheja. Hafte ke 7 din ka plan banao: har din exercises, sets aur target, ya rest day. Client ko app me "Aaj ka workout" dikhega.' : 'PT band hai. Plan bana sakte ho, client ko tab dikhega jab PT chalu hoga.'}</p>
       <button class="btn wide" type="button" data-tpa="new">+ Naya plan banao</button>${aiBtns}</div>`; return tpWire(c, body); }
   const v = D.v, d = v.days[TPDAY], dirty = tpDirty(c), errs = D.err || [];
+  const wkCard = hasForm ? `<div class="card tp-wk"><h3>Har hafte ka plan</h3><p class="meta">Plan 1 hafte ka banta hai. Har Sunday check-in ke baad agle hafte ka plan yahan se banao: pichle hafte ke workouts aur check-in dekh ke.</p>
+      <div class="tp-ai"><button class="btn" type="button" data-tpa="wprompt">Weekly AI update (training) copy karo</button>${cur ? `<button class="btn alt" type="button" data-tpa="next">Isi plan se agla hafta banao (${dts(new Date(tpNextStart(cur) + 'T00:00:00').getTime())} se)</button>` : ''}<button class="btn alt" type="button" data-tpa="paste">AI ka plan paste karo</button></div>
+      <p class="meta">${notesOf(c).aiTpWeekAt ? 'Weekly training update pichli baar: ' + dtt(notesOf(c).aiTpWeekAt) : 'AI ke reply ka JSON "AI ka plan paste karo" me daalo, check karke bhejo.'}</p></div>` : '';
   const end = (() => { const s = new Date(v.start + 'T00:00:00'); if (isNaN(s)) return ''; s.setDate(s.getDate() + v.weeks * 7 - 1); return dts(s.getTime()); })();
-  body.innerHTML = `<div class="card tp-head"><div class="tp-st">${cur ? `<span class="st st-on">Bheja · v${cur.ver}</span><span class="meta">${dtt(cur.sentAt)}</span>` : '<span class="st st-pend">Abhi bheja nahi</span>'}${dirty ? '<span class="tp-draft">Draft (badlav bheje nahi)</span>' : ''}</div>
+  body.innerHTML = wkCard + `<div class="card tp-head"><div class="tp-st">${cur ? `<span class="st st-on">Bheja · v${cur.ver}</span><span class="meta">${dtt(cur.sentAt)}</span>` : '<span class="st st-pend">Abhi bheja nahi</span>'}${dirty ? '<span class="tp-draft">Draft (badlav bheje nahi)</span>' : ''}</div>
       <label class="l" for="tpN">Plan ka naam</label><input class="in" id="tpN" maxlength="60" placeholder="Jaise: Fat loss · Phase 1" value="${esc(v.name)}">
       <div class="two tp-two"><div><label class="l" for="tpS">Shuru (date)</label><input class="in" id="tpS" type="date" value="${esc(v.start)}"></div><div><label class="l" for="tpW">Kitne hafte</label><input class="in" id="tpW" type="number" inputmode="numeric" min="1" max="52" value="${v.weeks}"></div></div>
       <p class="meta" id="tpEnd">${end ? 'Khatam: ' + end : ''}</p>
@@ -790,6 +837,11 @@ function tpWire(c, body) {
     if (a === 'new') { TPD = { cid: c.id, v: tpBlank(), base: 0 }; const P = ptDoc(c), n = P && P.a && P.a.daysPerWeek; if (n) { const on = [[0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]][n - 1]; on.forEach(k => TPD.v.days[k].rest = false); } TPDAY = 0; tpKeep(c); return re(); }
     if (a === 'prompt') { const P = ptDoc(c); if (P && P.a) return promptSheet(c, 'Training plan ka AI prompt', tpPrompt(c, P), 'aiPlanAt'); return; }
     if (a === 'paste') return tpPaste(c, body);
+    if (a === 'wprompt') { const P = ptDoc(c); if (!(P && P.a)) return; b.disabled = true;
+      try { const [W, L] = await Promise.all([loadW(c), loadCI(c)]); promptSheet(c, 'Weekly AI update (training)', tpWeekPrompt(c, P, W, L, TPC.get(c.id)), 'aiTpWeekAt'); }
+      catch (x) { toast('Workouts load nahi hue. Internet check karke dobara try karo.', true); } b.disabled = false; return; }
+    if (a === 'next') { const cur = TPC.get(c.id); if (!cur) return; const go = () => { TPD = { cid: c.id, v: { ...tpClone(cur), start: tpNextStart(cur), weeks: 1 }, base: cur.ver }; TPDAY = Math.max(0, TPD.v.days.findIndex(x => !x.rest)); tpKeep(c); re(); toast('Agle hafte ka draft bana ✓ Check-in dekh ke badlo, phir bhejo.'); };
+      return TPD && TPD.cid === c.id && tpDirty(c) ? confirmAcc('Abhi wala draft badalna hai?', 'Editor ka draft hat ke bheja hua plan agle hafte ke liye aa jayega.', 'Haan, badlo', go) : go(); }
     if (!D()) return;
     if (a === 'rest') return edit(() => { const d = day(); d.rest = !d.rest; });
     if (a === 'add') return tpPick(x => edit(() => { const d = day(); d.rest = false; d.items.push(x); }));
@@ -856,35 +908,81 @@ function tpPaste(c, body) {
     if (TPD && TPD.cid === c.id && tpDirty(c)) return confirmAcc('Abhi wala draft badalna hai?', 'Editor ka abhi wala draft hat ke AI wala plan aa jayega.', 'Haan, badlo', go);
     go(); });
 }
-function tpPrompt(c, P) {
+/* the JSON format + rules + exercise list, shared by the first-plan prompt and the weekly one */
+function tpFmt(start) {
   const names = MUSCLES.map(mu => { const r = rows().filter(x => x.muscle === mu && x.status !== 'deleted'); return r.length ? `${mu}: ${r.map(x => x.name).join(' | ')}` : ''; }).filter(Boolean).join('\n');
-  return `${profileText(c, P.a, P)}
-
-TASK
-Make a weekly training plan for this client. The same 7-day week repeats for the number of weeks you choose (usually 4). Respect injuries, medical conditions, level, days per week, session length and equipment.
-
-REPLY FORMAT
+  return `REPLY FORMAT
 First write 3–5 short lines in simple Hinglish explaining the plan for me. Then give ONLY this JSON in one code block:
 {
-  "name": "short plan name, e.g. Fat loss · Phase 1",
-  "weeks": 4,
+  "name": "short plan name, e.g. Fat loss · Week 1",
+  "start": "${start}",
+  "weeks": 1,
   "note": "one or two lines for the client, simple Hinglish",
   "days": [
     { "day": "Mon", "name": "Push", "note": "optional", "items": [
-      { "name": "<exact exercise name from the list>", "sets": 4, "target": "8-10 reps", "note": "optional, e.g. RPE 7" },
+      { "name": "<exact exercise name from the list>", "sets": 4, "target": "8-10 reps", "note": "optional, e.g. RPE 7 or 40 kg" },
       { "name": "Easy Run", "sets": 1, "km": 5, "pace": "6:45", "note": "conversational pace" } ] },
     { "day": "Tue", "rest": true, "note": "20 min easy walk" }
   ]
 }
 RULES
-- Give all 7 days, Mon to Sun. A rest day is { "day": "...", "rest": true }.
+- One week only: "weeks": 1 and "start": "${start}" (a Monday). Give all 7 days, Mon to Sun. A rest day is { "day": "...", "rest": true }.
 - Use ONLY exercise names exactly as written in the list below.
 - Runs (Running list): give "km" and, if useful, "pace" as m:ss per km; "sets" = rounds (e.g. Intervals: sets 6, km 0.4).
-- Other exercises: "target" like "8-10 reps", "12 reps", "30 sec", "10 min", max 30 characters.
+- Other exercises: "target" like "8-10 reps", "12 reps", "30 sec", "10 min", max 30 characters. Put a suggested weight in "note" when you know the client's numbers.
 - sets 1–20. Keep notes short.
 
 EXERCISE LIST
 ${names}`;
+}
+function tpPrompt(c, P) {
+  return `${profileText(c, P.a, P)}
+
+TASK
+Make the training plan for this client's FIRST WEEK. Plans are made one week at a time: after every Sunday check-in I will send you what the client actually did and how the week felt, and you will make the next week from that. Respect injuries, medical conditions, level, days per week, session length and equipment.
+
+${tpFmt(nextMon())}`;
+}
+/* the next week of a sent plan: the day after it ends, or the coming Monday if that is already past */
+function tpNextStart(cur) {
+  const e = new Date((cur.start || nextMon()) + 'T00:00:00'); e.setDate(e.getDate() + (+cur.weeks || 1) * 7);
+  const t = new Date(); t.setHours(0, 0, 0, 0); return e.getTime() >= t.getTime() ? ymdT(e) : nextMon();
+}
+/* weekly training update: last plan vs what was done + the check-in → next week's plan as JSON */
+function tpWeekPrompt(c, P, W, L, cur) {
+  const a = P.a, end = now(), from = end - 7 * DAY, st = stats(W, from, end), last = L[L.length - 1], before = L.length > 1 ? L[L.length - 2] : null;
+  const start = cur ? tpNextStart(cur) : nextMon(), avail = last && last.nextDays != null ? last.nextDays : a.daysPerWeek;
+  const planTxt = cur ? cur.days.map((d, k) => `  - ${TDOW[k]}: ${d.rest ? 'Rest' + (d.note ? ` (${d.note})` : '') : `${d.name || 'Workout'}: ${d.items.map(x => `${x.name} ${tpLine(x)}${x.note ? ` [${x.note}]` : ''}`).join('; ')}`}`).join('\n') : '  (no plan was sent yet)';
+  const exLine = w => w.items.map(it => { const ex = exInfo(it.ex, W.custom), done = it.sets.filter(s => s.done); return done.length ? `${ex.name} ${done.map(s => setText(ex, s)).join(', ')}${it.note ? ` (client note: "${it.note}")` : ''}` : ''; }).filter(Boolean).join('; ');
+  const sess = st.ws.map(w => `  - ${new Date(w.start).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}: ${w.name || 'Workout'} (${Math.round(((w.end || w.start) - w.start) / 60000)} min): ${exLine(w) || 'no sets marked done'}`).join('\n');
+  const runs = st.runs.map(r => `  - ${dayId(r.date)}: ${k1(r.km)} km in ${pace(r.sec || 0)}${+r.km >= 1 && r.sec ? ` (${pace(r.sec / r.km)} /km)` : ''}`).join('\n');
+  const planned = cur ? cur.days.filter(d => !d.rest).length : a.daysPerWeek;
+  const ci = last ? `SUNDAY CHECK-IN (${dayId(last.id)})${last.id < ymdA(new Date(end - 7 * DAY)) ? ' — older check-in, this week\'s is not filled yet' : ''}
+- How last week's plan felt: ${PTL.fb[last.feedback] || last.feedback}${last.feedbackNote ? ` — "${last.feedbackNote}"` : ''}
+- Energy: ${last.energy}/5 | Weight: ${k1(last.weightKg)} kg${before ? ` (previous ${k1(before.weightKg)} kg)` : ''}, target ${k1(a.targetKg)} kg
+- New pain / injury: ${last.pain ? 'YES: "' + (last.painNote || '') + '"' : 'No'}
+- Days available next week: ${avail}${last.nextNote ? ` — "${last.nextNote}"` : ''}` : 'SUNDAY CHECK-IN\n- Not filled yet. Plan for ' + avail + ' days.';
+  return `WEEKLY TRAINING UPDATE — ${a.name}
+${profileText(c, a, P)}
+
+LAST WEEK'S PLAN${cur ? ` (${cur.name || 'Training plan'}, from ${cur.start}, ${cur.weeks} week${cur.weeks > 1 ? 's' : ''})` : ''}
+${planTxt}
+
+WHAT THE CLIENT DID (last 7 days: ${dts(from)} – ${dts(end)})
+- Workout days: ${st.days} of ${planned} planned${st.days < planned ? ` (${planned - st.days} missed)` : ''} | Sets done: ${st.sets}${st.vol ? ` | Volume: ${Math.round(st.vol).toLocaleString('en-IN')} kg` : ''}
+${sess ? sess + '\n' : '  (no workouts logged)\n'}- New personal records: ${st.prs.length ? st.prs.join('; ') : 'none'}
+${runs ? '- Runs:\n' + runs + '\n' : ''}
+${ci}
+
+TASK
+Make NEXT WEEK's plan (start ${start}, one week) from this data: compare the plan with what was really done.
+- Exercises done fully with good feel: progress a little (one more rep, or +2.5 kg / +5% on the main lifts).
+- Missed, too hard or painful: repeat lighter, swap for a safer exercise, or drop it. Never load a painful area.
+- "Confusing" feedback: simpler exercises. "Too easy": more sets or load.
+- Fit exactly ${avail} training day${avail === 1 ? '' : 's'}; the rest are rest days.
+Start your reply with 2-3 short Hinglish lines on what changed and why.
+
+${tpFmt(start)}`;
 }
 /* ---------- diet plan (PT Phase 1, B): pt/{uid}/diet/current (+ diet/v<ver> per send), read by the client's app ----------
    { name, note, start (first send, YYYY-MM-DD), ver, sentAt, by, tg: { kcal, p, c, f },
@@ -977,6 +1075,11 @@ function dpTargets(a) {
   const f = Math.round(kcal * 0.25 / 9), c = Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4));
   return { kcal, p, c, f, why: `BMR ${Math.round(bmr)} × activity ${act.toFixed(2)} = ${Math.round(tdee)} kcal maintenance; goal "${PTL.goal[g] || g}" → ${mul === 1 ? 'same' : (mul < 1 ? '−' : '+') + Math.round(Math.abs(1 - mul) * 100) + '%'}. Protein ${pk} g/kg, fat 25%.` };
 }
+/* v101: a sabzi / curry / dal is eaten with roti, rice or something like it, so an option with one needs one of those too */
+const DP_SIDE = /sabzi|sabji|bhaji|bhurji|curry|kadhi|\bdal\b|rajma|chole|sambar|palak paneer|korma|masala$/i;
+const DP_BASE = /roti|chapati|phulka|paratha|parantha|chawal|rice|khichdi|idli|dosa|uttapam|appam|chilla|bread|toast|quinoa|\bpav\b|naan|kulcha|puri|poori|thepla|bhakri|biryani|pulao|daliya|millet|bajra|jowar|ragi/i;
+const dpSide = x => { const fd = foodBy(x.n); if (fd) return (fd.g === 'Sabzi' && !/salad|biryani/i.test(fd.n)) || /curry|^dal |rajma|chole|sambar/i.test(fd.n); return DP_SIDE.test(x.n) && !DP_BASE.test(x.n); };
+const dpBase = x => DP_BASE.test(x.n) || /pav bhaji|sandwich|pizza|maggi/i.test(x.n);
 function dpCheck(v) {
   const e = [], tg = v.tg, n = x => x === '' || x == null ? NaN : +x;
   if (!(n(tg.kcal) >= 800 && n(tg.kcal) <= 6000)) e.push('Calories 800 se 6000 ke beech rakho.');
@@ -987,7 +1090,8 @@ function dpCheck(v) {
   v.meals.forEach((m, i) => { const nm = m.name.trim() || `Meal ${i + 1}`; if (!m.name.trim()) e.push(`Meal ${i + 1}: naam likho.`);
     if (m.time && !/^\d{2}:\d{2}$/.test(m.time)) e.push(`${nm}: time theek se chuno.`);
     m.opts.forEach((o, k) => { if (!o.items.length) e.push(`${nm} · option ${k + 1}: khana jodo ya option hatao.`);
-      o.items.forEach(x => { if (!(+x.q > 0 && +x.q <= 5000)) e.push(`${nm} · ${x.n}: quantity 0 se zyada likho.`); }); }); });
+      o.items.forEach(x => { if (!(+x.q > 0 && +x.q <= 5000)) e.push(`${nm} · ${x.n}: quantity 0 se zyada likho.`); });
+      const side = o.items.filter(dpSide); if (side.length && !o.items.some(dpBase)) e.push(`${nm} · option ${k + 1}: ${side.map(x => x.n).join(', ')} ke saath roti, chawal ya aisa kuch jodo (sabzi akeli nahi khaate).`); }); });
   return [...new Set(e)];
 }
 async function secDT(c, body) {
@@ -1042,7 +1146,7 @@ function dpRender(c, body) {
         <div class="dp-items">${o.items.map((x, j) => { const s2 = itCalc(x); return `<div class="dp-it"><span class="sp"><b>${esc(x.n)}</b><span class="meta">${dpMac(s2)}</span></span>
             <label class="dp-q"><input class="in" type="number" inputmode="decimal" min="0" step="any" data-q="${j}" data-mi="${i}" value="${esc(x.q)}" aria-label="${esc(x.n)} quantity"><span>${esc(x.u)}</span></label><button class="iconb tp-x" type="button" data-dpa="irm" data-mi="${i}" data-j="${j}" aria-label="${esc(x.n)} hatao">✕</button></div>`; }).join('') || '<p class="meta">Is option me abhi kuch nahi.</p>'}</div>
         <div class="two dp-add"><button class="btn alt" type="button" data-dpa="food" data-mi="${i}">+ Khana jodo</button><button class="btn alt" type="button" data-dpa="custom" data-mi="${i}">+ Apna khana</button></div>
-        <p class="dp-osum">Option ${k + 1}: <b>${dpMac(s)}</b></p>
+        <p class="dp-osum">Option ${k + 1}: <b>${dpMac(s)}</b></p>${o.items.some(dpSide) && !o.items.some(dpBase) ? `<p class="dp-warn">Sabzi akeli hai: is option me roti, chawal ya aisa kuch jodo.</p>` : ''}
         <input class="in tp-note" maxlength="200" data-of="note" data-mi="${i}" placeholder="Option ${k + 1} ka note (zaroori nahi): jaise paneer ki jagah tofu chalega" value="${esc(o.note)}">
         <input class="in tp-note" maxlength="200" data-mf="note" data-mi="${i}" placeholder="Meal ka note (zaroori nahi): jaise workout ke 1 ghante pehle" value="${esc(m.note)}">
         <div class="tp-links">${m.opts.length > 1 ? `<button class="linkb red-t" type="button" data-dpa="orm" data-mi="${i}">Option ${k + 1} hatao</button>` : ''}${m.opts.length < 3 ? `<button class="linkb" type="button" data-dpa="ocopy" data-mi="${i}">Option ${k + 1} copy karke naya option</button>` : ''}</div></div>`; }).join('')}</div>
@@ -1203,6 +1307,7 @@ First 3–5 short lines in simple Hinglish for me. Then ONLY this JSON in one co
 RULES
 - Prefer foods from the list below, written exactly as there, with the unit in [brackets]. For g and ml give grams / ml.
 - A food that is not in the list must have kcal, protein, carbs and fat for that qty.
+- A sabzi, curry or dal is never served alone: the same option must also have roti, chawal / rice, paratha, idli / dosa, chilla or bread with it.
 - 1 to 8 meals, max 3 options per meal, max 15 foods per option. Times as HH:MM (24 h).
 
 FOOD LIST (unit in brackets)
@@ -1275,7 +1380,7 @@ function secPlan(c, body) {
       return run(async () => { await setAcc(c, patch, act, { days, until, ...(wantPT ? { pt: true } : {}) }); if (an != null) await saveAdminName(c, an); },
         `${an != null && an.trim() ? an.trim() : dispName(c)}: ${days === 'unl' ? 'Unlimited' : dt(until) + ' tak'} ✓`)
         .then(ok => { if (ok) { PAYASK = { id: c.id, note: days === 'unl' ? 'Unlimited plan' : days + ' din plan', n: PAY.length }; render();
-          if (wantPT) { const c2 = CL.find(x => x.id === c.id) || c; if (!(ptDoc(c2) && ptDoc(c2).welcome && ptDoc(c2).welcome.text)) setTimeout(() => welSheet(c2), 350); } } });
+          } });
     }
     if (e.target.closest('[data-unl]')) return run(() => setAcc(c, planPatch('unl', now(), c.from), 'unlimited', { days: 'unl' }), `${dispName(c)}: Unlimited ✓`);
     if (e.target.closest('[data-resume]')) return run(() => setAcc(c, { status: 'active' }, 'resume', { until: c.unlimited ? null : c.exp }), 'Wapas chalu ho gaya ✓');

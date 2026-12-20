@@ -4,10 +4,10 @@ Read this file fully before you change anything. It is everything the previous C
 
 ## 0. Start here (state on 20 Dec 2026)
 
-- **Live:** v100 (arc-log `?v=100`, sw `arclog-v100`, arc-admin loads `/arc-log/admin.js?v=100`). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
+- **Live:** v101 (arc-log `?v=101`, sw `arclog-v101`, arc-admin loads `/arc-log/admin.js?v=101`). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
 - **PT Phase 1:** all done. Running, D training plan (v95), A + B + C diet (v96), **E, F, G (v98)**. Also in v98: privacy page, fewer Firestore reads, rebuilt test mocks. Next ideas: section 9.
-- **Last changes (v100):** PT tab split into four sub-pages (Aaj / Plan / Progress / Reports), see the v100 note at the end of section 8.
-- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=100/?v=101/g; s/arclog-v100/arclog-v101/'`). Add a `### v101` note to this file and a Playwright test in `dev/` (pattern: `dev/t87.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
+- **Last changes (v101):** admin client page sorted (PT tab with its own sub-pages), default welcome message, 1-week training plans + weekly training AI update, diet sabzi-with-roti check. See the v101 note at the end of section 8.
+- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=101/?v=102/g; s/arclog-v101/arclog-v102/'`). Add a `### v102` note to this file and a Playwright test in `dev/` (pattern: `dev/t88.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
 - **If you add a Firestore collection or field a client writes**, the rules must allow it and must be published in Firebase console → Firestore → Rules (the owner can paste them; never ask for his password).
 - **Replies to the owner:** short Roman Hinglish, one line per point he asked, plus screenshots of the changed screens.
 
@@ -109,7 +109,7 @@ There is no git push from the sandbox. Files were uploaded through GitHub's web 
    - `admin.js` (it fetches `app.js?v=N`) and, in the **arc-admin** repo, `index.html` (`imgs.js?v=N`, `admin.js?v=N`);
    - `CACHE = 'arclog-vN'` **and** the `?v=N` entries in `SHELL` in `sw.js`.
 
-   The current version is **v97**.
+   The current version is **v101**.
 2. Open https://github.com/designer-annapurna/arc-log/upload/main (use `/upload/main/img` for images).
 3. Find the file input and use `file_upload`, with paths under the session's home folder (not /tmp).
 4. Wait until every file shows as uploaded. For images, wait about 25 s for 13–15 files. Commits that were made too early silently dropped files.
@@ -158,6 +158,7 @@ Set `ROOT` in a script to the repository folder. Run the relevant old scripts af
 | `t85` | v98: welcome popup, coach card, coach notes (History + admin), measurements form / draft / graph, report card, milestones, gold look, privacy (More + login), reads on reload, admin welcome / notes / measurements |
 | `t86` | v99: welcome popup after the tour (also when the coach sends it during the tour), coach card before the form, report-card target from the PT start, signup text, admin approve + PT → welcome sheet, welcome pill on the right. Run with `?tour=1` (the route helper turns the tour off otherwise) |
 | `t87` | v100: PT sub-pages: which card is on which page, to-do list on Aaj, tab dots, choice kept after tab switch and reload, to-do opens its form and back returns, milestones folded, keyboard, English. Older PT tests open the right sub-page with `pts(pg, 'today'/'plan'/'prog'/'rep')` from `t50.py` |
+| `t88` | v101: admin PT sub-pages + to-do + check-in cards, default welcome (admin card, client popup, custom one pops again), training weekly prompt + next-week draft (1 week), diet sabzi check |
 | `t52` | Mobile number (signup, Google waiting screen, profile sync to `access`), admin app at `admin/` (redirect, manifest, phone in rows/sheet, Call/WhatsApp, search by number) |
 
 Mock notes (v98): `dev/fb-app.js`, `fb-auth.js`, `fb-fs.js` were rebuilt in v98 (the repo copy had been replaced by a "404: Not Found" page). `fb-fs.js` also counts reads like billing (`__reads`, `__readsBy` by last path part). Google sign-in uses the uid `g_gg` (or `localStorage.mockGoogleUid`). Upload these three files with the rest of `dev/` and check them after upload.
@@ -518,6 +519,17 @@ After the form is sent, the PT home has a 4-button bar under "Mera PT" (`#ptTabs
 - Links that used to open the PT home now open the right sub-page with `ptGo(sec)`: "Plan dekho" (workout strip / new-plan popup) and the diet bar → Plan.
 - Before the form is sent the PT tab is unchanged (hero + coach card + form button).
 - Tests: `t87` (new); `t68 t70 t73 t82 t83 t84 t85 t86` now open the right sub-page; full suite t50–t87 passes.
+
+### v101: admin client page sorted, default welcome, weekly training plans, sabzi rule (owner, 20 Dec: "admin me client kholne ke baad bahut congested hai")
+- **Admin client page:** main tabs are now Plan · ₹ Paise · PT · Workouts · Details. The PT tab has its own pill bar (`PTSECS`, `.seg2`): **Overview** (`pt`), **Check-ins** (`ci`), **Training** (`tp`), **Diet** (`dt`), **Form** (`pf`). `PAGE.sec` holds the sub-page (old checks like `PAGE.sec === 'tp'` still work); `ptPart(c, body)` draws the bar and the sub-page into `#ptBody`; `ptRe(c)` re-draws the current PT sub-page; the main PT tab returns to the last sub-page (`PTLAST`). Without PT and form only Overview (switch) shows.
+  - Overview: PT switch + request, "Kaam baaki" to-do (form missing, this Sunday's check-in missing, latest check-in without report, training plan not sent / ends within 2 days / ended, diet plan not sent; each row jumps to its sub-page), last 7 days, welcome card, AI coach (initial prompt + chat link).
+  - Check-ins: "Weekly AI update" button + link to Training, then one card per Sunday (`ciPage`, `.ci2`, newest open): chips in the summary (weight change, days done / target, diet %, pain, report status), sections Body / Training (Mon–Sun) / Diet / Dard / Agla hafta, then the report. Monthly measurements below.
+  - Form: assessment grouped Body / Goal aur training / Health / Lifestyle (`formPage`) + the form report.
+- **Default welcome:** the client app shows a default message (`welDefTxt()`, same words as admin `WEL_DEF`, English in English mode) when the coach has not written one: `welOf()` returns it with `at` = `ACC.ptAt`, so it pops up once when PT is turned on; a custom message pops up again (newer `at`). Admin: the welcome card always shows the text with a "Default" / "Aapka message" pill and "Badlo"; saving the unchanged default writes nothing; "Default message wapas lagao" clears the custom one. Turning PT on (switch or approve) no longer opens the welcome sheet.
+- **Training, one week at a time:** new plans default to 1 week (`tpBlank`, `tpClone`), the AI prompt asks for the first week only (`tpFmt(start)` holds the JSON format + rules + list, shared). Training sub-page starts with "Har hafte ka plan": **Weekly AI update (training) copy karo** (`tpWeekPrompt`: profile, last week's plan per day, what was done in the last 7 days per session with sets, PRs, runs, the latest check-in incl. feel / pain / days available, task = next week from `tpNextStart(cur)` (day after the plan ends, or next Monday), progress / ease / swap rules, same JSON) stamped `aiTpWeekAt`; **Isi plan se agla hafta banao** (draft = current plan, start = next week, 1 week); **AI ka plan paste karo**.
+- **Diet:** an option with a sabzi / curry / dal (`dpSide`: FOODS group Sabzi except salad / biryani, curries, dal, rajma, chole, sambar; custom names by regex) must also have roti / chawal / paratha / idli / dosa / chilla / bread or similar (`dpBase`). Amber line under the option (`.dp-warn`) and `dpCheck` blocks the send. The diet AI prompt has the same rule.
+- Test harness: `t50.route` sets `arclog_nodefwel` (no default welcome popup) unless the page URL has `?defwel`, like `arclog_notour` / `?tour`. Older admin tests open the Training / Diet sub-pages through the PT tab first.
+- Tests: `t88`.
 
 ## 9. Ideas for later (from the PT discussion)
 
