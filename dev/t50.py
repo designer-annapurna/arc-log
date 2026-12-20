@@ -8,7 +8,7 @@ async def route(r):
   if 'gstatic.com/firebasejs' in u:
     f={'firebase-app.js':'fb-app.js','firebase-auth.js':'fb-auth.js','firebase-firestore.js':'fb-fs.js'}[u.split('/')[-1]]
     return await r.fulfill(path=os.path.join(DEV,f), content_type='text/javascript')
-  # v101: the live sites are app.theabhinavarc.com (arc-log) and admin.theabhinavarc.com (arc-admin); the admin page loads the user app's files from app.theabhinavarc.com
+  # v103: the live sites are app.theabhinavarc.com (arc-log) and admin.theabhinavarc.com (arc-admin); the admin page loads the user app's files from app.theabhinavarc.com
   H={}
   if u.startswith('https://app.theabhinavarc.com/'): u='http://app.test/arc-log/'+u[len('https://app.theabhinavarc.com/'):]; H={'Access-Control-Allow-Origin':'*'}
   elif u.startswith('https://admin.theabhinavarc.com/'): u='http://app.test/arc-admin/'+u[len('https://admin.theabhinavarc.com/'):]; H={'Access-Control-Allow-Origin':'*'}
@@ -22,13 +22,13 @@ async def route(r):
     # older tests read Hinglish text: run them in Hinglish unless ARC_LANG=en (the app's own default is English)
     # the first-login tour would cover the screen in every older test: off unless the page is opened with ?tour
     if rel=='i18n.js' and os.path.exists(fp):
-      pre="try{if(!/tour/.test(location.search))localStorage.setItem('arclog_notour','1');else localStorage.removeItem('arclog_notour')}catch(e){}\n"
+      pre="try{if(!/tour/.test(location.search))localStorage.setItem('arclog_notour','1');else localStorage.removeItem('arclog_notour')}catch(e){}try{if(!/defwel/.test(location.search))localStorage.setItem('arclog_nodefwel','1');else localStorage.removeItem('arclog_nodefwel')}catch(e){}\n"
       if os.environ.get('ARC_LANG')!='en': pre+="try{if(!localStorage.getItem('arclog_lang'))localStorage.setItem('arclog_lang','hi')}catch(e){}\n"
       return await r.fulfill(body=pre+open(fp,encoding='utf8').read(), content_type='text/javascript', headers=H)
     return await (r.fulfill(path=fp, headers=H) if os.path.exists(fp) else r.fulfill(status=404))
   return await r.fulfill(status=200, body='')
 async def pts(pg, k):
-    """v100: open one PT sub-page (today / plan / prog / rep)"""
+    """open one PT sub-page (v102: today / wk / diet / prog / rep)"""
     if await pg.locator(f'[data-pts={k}]').count():
         await pg.click(f'[data-pts={k}]'); await pg.wait_for_timeout(250)
 async def L(ad):

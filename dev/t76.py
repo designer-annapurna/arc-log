@@ -5,7 +5,7 @@ from t50 import route
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 import re
-EX=re.search(r'https://designer-annapurna\.github\.io/arc-log/#(w=Push\S+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ai-guide.txt')).read()).group(1)   # the example link in the AI guide
+EX=re.search(r'https://app\.theabhinavarc\.com/#(w=Push\S+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ai-guide.txt')).read()).group(1)   # the example link in the AI guide
 async def main():
   async with async_playwright() as p:
     b=await p.chromium.launch(); ctx=await b.new_context(viewport={'width':390,'height':844}, device_scale_factor=2); await ctx.route('**/*', route)

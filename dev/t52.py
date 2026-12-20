@@ -40,7 +40,7 @@ async def main():
     # admin: old link redirects to admin/, phone shown, installable manifest
     ad=await ctx.new_page(); ad.on('pageerror', lambda e: errs.append('admin: '+str(e)))
     await ad.goto('http://app.test/arc-log/admin.html'); await ad.wait_for_timeout(600); print('4 redirect', ad.url)
-    await ad.goto('http://app.test/arc-admin/'); await ad.wait_for_timeout(400)  # v101: the redirect goes to admin.theabhinavarc.com; the test keeps using the local copy
+    await ad.goto('http://app.test/arc-admin/'); await ad.wait_for_timeout(400)  # v103: the redirect goes to admin.theabhinavarc.com; the test keeps using the local copy
     await ad.evaluate("localStorage.setItem('mockGoogle','adv12rocks@gmail.com'); localStorage.removeItem('mockCur:arc-admin')"); await ad.reload(); await ad.wait_for_timeout(500)
     o=await ctx.new_page(); await o.goto('http://app.test/arc-log/admin/'); await o.wait_for_timeout(500); print('4a old admin/ redirect', o.url); await o.close()
     print('4a2 sw + base', await ad.evaluate("[window.ADMIN_SW, document.baseURI]"))
