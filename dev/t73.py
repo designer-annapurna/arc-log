@@ -2,7 +2,7 @@
 # picker keeps its height when switching body part, PR / Est. 1RM / Sessions explain themselves on tap
 import asyncio, os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 A = {'train':'gym','goals':['muscle'],'level':'beginner','daysPerWeek':4,'sessionMin':45,'setup':'gym','weightKg':72,'targetKg':76,'heightCm':175,'hUnit':'cm',
      'injuries':['accident'],'injuryNote':'Bike accident 2 mahine pehle','conditions':['none'],'smoke':'some','alcohol':'none','habitNote':'','diet':'veg','sleepHrs':7,'job':'desk','name':'Ravi','age':30,'gender':'Male'}
 from playwright.async_api import async_playwright
@@ -44,6 +44,7 @@ async def main():
       localStorage.removeItem('arclog_pt_'+U);})()""" % (U, json.dumps(A)))
     await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(200); await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(800)
     await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(1200)
+    await pts(pg,'rep')
     await pg.locator('.rp-card').scroll_into_view_if_needed()
     print('4 visible items', await pg.locator('.rp-card > .rp-i').count(), '| older', await pg.locator('.rp-old > summary').inner_text() if await pg.locator('.rp-old').count() else None, '| open', await pg.locator('.rp-card details[open]').count())
     await pg.locator('.rp-card').screenshot(path=OUT+'/v83-4-reports.png')

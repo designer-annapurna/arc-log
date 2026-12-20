@@ -3,7 +3,7 @@
 # picker asks before dropping picked exercises, first-login tour + More → tour
 import asyncio, os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 async def signup(pg, mail, phone, url='http://app.test/index.html'):
@@ -116,6 +116,7 @@ async def main():
     await m.click('[data-a=ptSave]'); await m.wait_for_timeout(400); print('1e missing run level', await m.inner_text('#pe_runLevel'))
     await m.click('[data-k=runLevel] [data-v=beginner]'); await m.click('[data-a=ptSave]'); await m.wait_for_timeout(800)
     a=await m.evaluate("(__DB['pt/u1']||__DB['pt/u0']).a"); print('1f saved', a['train'], a.get('level'), a.get('runLevel'))
+    await pts(m,'rep')
     print('1g card tags', await m.evaluate("[...document.querySelectorAll('.pf-tag')].map(x=>x.textContent).join(' | ')"))
     print('errors', errs)
     await b.close()

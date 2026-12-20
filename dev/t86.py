@@ -6,7 +6,7 @@
 # 5 admin: approve with "PT client bhi banao" opens the welcome sheet; welcome pill sits on the right
 import asyncio, os, sys, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 import re
@@ -46,6 +46,7 @@ async def main():
       localStorage.removeItem('arclog_pt_'+U); localStorage.setItem('mockDB', JSON.stringify(__DB));})()""" % (U, json.dumps(A)))
     await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(1200)
     if await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(400)
+    await pts(pg,'prog')
     rc=(await pg.inner_text('.mr-card')).replace('\n',' / ')
     print('R1 report card', rc[:200])
     import re; print('R1b target', re.findall(r'target (\d+)', rc), '| score', re.findall(r'(\d+)% / Consistency', rc))

@@ -2,7 +2,7 @@
 # G (plan end date, PT gold look), privacy page + login link, fewer reads on reload (only changed workouts), admin side of all of it.
 import asyncio, os, sys, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 A = {'train':'gym','goals':['fatloss'],'level':'beginner','daysPerWeek':4,'sessionMin':45,'setup':'gym','weightKg':84,'targetKg':76,'heightCm':175,'hUnit':'cm',
@@ -47,6 +47,7 @@ async def main():
     print('E2 coach card', (await pg.inner_text('.coach-card')).replace('\n',' / ')[:260])
     print('E2b wa link', (await pg.get_attribute('.coach-card .wa-btn','href') or '')[:60])
     await pg.locator('.coach-card').screenshot(path=OUT+'/v98-2-coach.png')
+    await pts(pg,'prog')
     print('F1 milestones', await pg.inner_text('.ms-badges .row'), '| earned', await pg.locator('.mb.on').count())
     print('F2 report card', (await pg.inner_text('.mr-card')).replace('\n',' / ')[:220])
     await pg.click('[data-a=rmPrev]'); await pg.wait_for_timeout(300); print('F2b prev month', (await pg.inner_text('.mr-h b')))

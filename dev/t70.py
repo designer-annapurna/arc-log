@@ -2,7 +2,7 @@
 # PT: accident option, no tobacco, habits hidden on the PT home, admin report → client sees it; admin last workout day
 import asyncio, os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 A = {'train':'gym','goals':['muscle'],'level':'beginner','daysPerWeek':4,'sessionMin':45,'setup':'gym','weightKg':72,'targetKg':76,'heightCm':175,'hUnit':'cm',
@@ -44,7 +44,7 @@ async def main():
       __DB['pt/'+U+'/reports/2026-12-13']={text:'Accha hafta. Agle hafte bench 2.5 kg badhao.',at:n-3*864e5};
       localStorage.removeItem('arclog_pt_'+U);})()""" % (U, json.dumps(A)))
     await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(200); await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(800)
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(1200)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(1200); await pts(pg,'rep')
     t=await pg.inner_text('#view'); print('4 report', 'Abhinav ki report' in t, 'Hafte ki report' in t, '| habits shown', 'Smoking' in t, '| accident', 'Recent accident' in t)
     await pg.screenshot(path=OUT+'/v80-4-pt-report.png', full_page=True)
     # 5 admin (own mock data): write a report, last workout day

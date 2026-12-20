@@ -1,7 +1,7 @@
 # v97: assessment report title has the name and starts closed; form card tags: goals line, then the rest on a new line; admin send box at the end (not sticky), Draft hatao as a button.
 import asyncio, os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 A = {'train':'both','goals':['fatloss','stamina'],'level':'beginner','runLevel':'beginner','daysPerWeek':4,'sessionMin':45,'setup':'gym','weightKg':82,'targetKg':75,'heightCm':175,'hUnit':'cm',
@@ -34,10 +34,10 @@ async def main():
     await pg.evaluate("""(()=>{const n=Date.now(), U='%s'; __DB['pt/'+U]={a:%s, submittedAt:n-2*864e5, updatedAt:n-2*864e5}; __DB['pt/'+U+'/reports/form']={text:'Bahut badhiya shuruaat. Roz 8k steps.',at:n}; localStorage.removeItem('arclog_pt_'+U);})()""" % (U, json.dumps(A)))
     await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(900)
     for i in range(2):
-      await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(700)
+      await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(700); await pts(pg,'rep')
       print('C%d report' % (i+1), (await pg.inner_text('.rp-card summary')).replace('\n',' / '), '| open', await pg.locator('.rp-card details[open]').count())
       await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(400)
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(700)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(700); await pts(pg,'rep')
     print('C3 tag rows', [t.replace('\n',' | ') for t in await pg.locator('.pf-card .pf-tags').all_inner_texts()])
     await pg.locator('.rp-card').screenshot(path=OUT+'/v97-c-report.png'); await pg.locator('.pf-card').screenshot(path=OUT+'/v97-c-form.png')
     print('errors', errs); await b.close()

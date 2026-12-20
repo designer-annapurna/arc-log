@@ -2,7 +2,7 @@
 # client: "naya plan" popup, Workout page "Aaj" card, PT plan card (week strip, Week x/y), start from the plan (targets, run km prefilled), done tick, rest day.
 import asyncio, os, sys, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 A = {'train':'both','goals':['fatloss'],'level':'beginner','runLevel':'beginner','daysPerWeek':3,'sessionMin':45,'setup':'gym','weightKg':82,'targetKg':75,'heightCm':175,'hUnit':'cm',
@@ -72,7 +72,7 @@ async def main():
     await pg.click('.modal [data-a=later]'); await pg.wait_for_timeout(400)
     print('C2 workout card', (await pg.inner_text('.pl-bar')).replace('\n',' / ')); await pg.screenshot(path=OUT+'/v95-c2-workout.png')
     await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(200); await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(900); print('C2b popup again?', await pg.locator('.modal').count())
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900); await pts(pg,'plan')
     print('C3 plan card', (await pg.inner_text('.pl-card')).replace('\n',' / ')[:300]); await pg.screenshot(path=OUT+'/v95-c3-pt.png', full_page=True)
     # a rest day in the strip
     rest=[i for i,d in enumerate(P['days']) if d['rest']][0]; await pg.click(f'[data-pld="{rest}"]'); await pg.wait_for_timeout(300); print('C4 rest day', (await pg.inner_text('.pl-rest')).replace('\n',' / '))

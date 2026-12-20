@@ -23,6 +23,10 @@ async def route(r):
       return await r.fulfill(body=pre+open(fp,encoding='utf8').read(), content_type='text/javascript')
     return await (r.fulfill(path=fp) if os.path.exists(fp) else r.fulfill(status=404))
   return await r.fulfill(status=200, body='')
+async def pts(pg, k):
+    """v100: open one PT sub-page (today / plan / prog / rep)"""
+    if await pg.locator(f'[data-pts={k}]').count():
+        await pg.click(f'[data-pts={k}]'); await pg.wait_for_timeout(250)
 async def L(ad):
   await ad.evaluate("document.querySelector('.cp') && history.back()"); await ad.wait_for_timeout(350)
 async def main():

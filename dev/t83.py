@@ -2,7 +2,7 @@
 # Diet: admin plan editor (targets from form, foods, custom food, options, template, AI paste, send, history), client diet form, "Aaj ka diet" (ticks, swap), check-in diet %.
 import asyncio, os, sys, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 A = {'train':'gym','goals':['fatloss'],'level':'beginner','daysPerWeek':4,'sessionMin':45,'setup':'gym','weightKg':82,'targetKg':75,'heightCm':175,'hUnit':'cm',
@@ -78,11 +78,11 @@ async def main():
     await pg.evaluate("""(()=>{const n=Date.now(), U='%s'; __DB['pt/'+U]={a:%s, submittedAt:n-20*864e5, updatedAt:n-20*864e5}; localStorage.removeItem('arclog_pt_'+U); localStorage.removeItem('arclog_ptd_'+U+'_form');})()""" % (U, json.dumps(A)))
     await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(900)
     await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(600)
-    print('C2 diet form card', (await pg.inner_text('.dt-fcard')).replace('\n',' / ')[:160])
-    await pg.click('.dt-fcard [data-a=go-diet]'); await pg.wait_for_timeout(400); await pg.screenshot(path=OUT+'/v96-c2-dietform.png', full_page=True)
+    print('C2 diet form card', (await pg.inner_text('.td-row:has([data-a=go-diet])')).replace('\n',' / ')[:160])
+    await pg.click('[data-a=go-diet]'); await pg.wait_for_timeout(400); await pg.screenshot(path=OUT+'/v96-c2-dietform.png', full_page=True)
     await pg.click('[data-k=meals] [data-v="4"]'); await pg.go_back(); await pg.wait_for_timeout(400)
-    print('C3 diet draft sign', await pg.locator('.dt-fcard .pt-dsign').count(), '| btn', await pg.inner_text('.dt-fcard [data-a=go-diet]'))
-    await pg.click('.dt-fcard [data-a=go-diet]'); await pg.wait_for_timeout(400)
+    print('C3 diet draft sign', await pg.locator('.td-row:has([data-a=go-diet]) .td-dr').count(), '| btn', await pg.inner_text('[data-a=go-diet]'))
+    await pg.click('[data-a=go-diet]'); await pg.wait_for_timeout(400)
     await pg.click('[data-a=ptSave]'); await pg.wait_for_timeout(300); print('C4 errors', [t for t in await pg.locator('.pt-err').all_inner_texts() if t][:6])
     await pg.click('[data-k=diet] [data-v=veg]'); await pg.fill('#dfDay', F['dayFood']); await pg.click('[data-k=avoid] [data-v=other]'); await pg.fill('#dfWk','07:00'); await pg.fill('#dfSl','23:30')
     await pg.click('[data-k=trainTime] [data-v=evening]'); await pg.click('[data-k=cook] [data-v=home]'); await pg.click('[data-k=outside] [data-v=w12]'); await pg.click('[data-k=budget] [data-v=mid]')
@@ -90,11 +90,11 @@ async def main():
     await pg.click('[data-a=ptSave]'); await pg.wait_for_timeout(300); print('C5 other needs note', [t for t in await pg.locator('.pt-err').all_inner_texts() if t])
     await pg.fill('#dfAv','mushroom'); await pg.click('[data-a=ptSave]'); await pg.wait_for_timeout(800)
     print('C6 saved', await pg.evaluate(f"JSON.stringify(__DB['pt/{U}/diet/form'].f)"))
-    print('C6b card', (await pg.inner_text('.dt-fcard')).replace('\n',' / ')[:200])
+    await pts(pg,'rep'); print('C6b card', (await pg.inner_text('.dt-fcard')).replace('\n',' / ')[:200])
     # diet plan arrives
     await pg.evaluate("""(()=>{const U='%s'; __DB['pt/'+U+'/diet/current']=%s; localStorage.removeItem('arclog_pt_'+U);})()""" % (U, json.dumps(D)))
     await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(900)
-    await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(400); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(600)
+    await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(400); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(600); await pts(pg,'plan')
     print('C7 diet card', (await pg.inner_text('#dtCard')).replace('\n',' / ')[:260]); await pg.screenshot(path=OUT+'/v96-c3-diet.png', full_page=True)
     await pg.locator('[data-dm="0"]').click(); await pg.wait_for_timeout(300); await pg.locator('[data-dm="1"]').click(); await pg.wait_for_timeout(300)
     await pg.locator('[data-ds="0"]').click(); await pg.wait_for_timeout(300); await pg.screenshot(path=OUT+'/v96-c4-swap.png'); await pg.locator('.modal [data-op="1"]').click(); await pg.wait_for_timeout(400)
@@ -106,7 +106,7 @@ async def main():
     await pg.evaluate("""(()=>{const U='%s', S0=new Date(); S0.setHours(0,0,0,0); S0.setDate(S0.getDate()-S0.getDay()); const k=d=>{const x=new Date(S0); x.setDate(S0.getDate()-d); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
       const P=JSON.parse(localStorage.getItem('arclog_pt_'+U)); P.diet.start=k(8); localStorage.setItem('arclog_pt_'+U, JSON.stringify(P)); __DB['pt/'+U+'/diet/current'].start=k(8); localStorage.setItem('mockDB', JSON.stringify(__DB));
       const L=JSON.parse(localStorage.getItem('arclog_dl_'+U)||'{}'); L[k(0)]={ver:2,pick:{},done:[0,1,2,3],n:4,at:1}; L[k(1)]={ver:2,pick:{},done:[0,2],n:4,at:1}; L[k(3)]={ver:2,pick:{},done:[1],n:4,at:1}; localStorage.setItem('arclog_dl_'+U, JSON.stringify(L)); })()""" % U)
-    await pg.reload(); await pg.wait_for_timeout(2500); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(500)
+    await pg.reload(); await pg.wait_for_timeout(2500); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(500); await pts(pg,'today')
     if await pg.locator('[data-a=go-ci]').count():
       await pg.click('[data-a=go-ci]'); await pg.wait_for_timeout(400); print('C10 ci diet', (await pg.inner_text('.dt-ci')).replace('\n',' ') if await pg.locator('.dt-ci').count() else None); await pg.screenshot(path=OUT+'/v96-c6-ci.png', full_page=True); await pg.go_back(); await pg.wait_for_timeout(300)
     else: print('C10 no check-in due today')

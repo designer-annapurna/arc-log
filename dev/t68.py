@@ -2,7 +2,7 @@
 # progress picker chips, PT home (form + check-ins), PT answers in English, dips, admin name fixed at approval
 import asyncio, os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route
+from t50 import route, pts
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 A = {'train':'both','goals':['fatloss','stamina'],'level':'beginner','daysPerWeek':4,'sessionMin':45,'setup':'home_db','weightKg':82,'targetKg':74,'heightCm':172,'hUnit':'cm',
@@ -56,6 +56,7 @@ async def main():
       Object.assign(__DB['access/'+U],{isPTClient:true,ptAt:n-40*864e5}); __fire('access/'+U)})()""" % json.dumps(A)); await pg.wait_for_timeout(900)
     await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900); await pg.screenshot(path=OUT+'/v77-7-pt-home.png', full_page=True)
     print('7 pt', (await pg.inner_text('#view'))[:400].replace('\n',' / '))
+    await pts(pg,'rep')
     await pg.click('[data-a=go-form]'); await pg.wait_for_timeout(400); print('7b answers', await pg.evaluate("[...document.querySelectorAll('[data-k=smoke] button,[data-k=injuries] button')].map(b=>b.textContent).join('|')"))
     await pg.go_back(); await pg.wait_for_timeout(300)
     # 8 apply card (PT off)
