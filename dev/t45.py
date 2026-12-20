@@ -1,3 +1,4 @@
+from t50 import tset
 import asyncio, os
 from playwright.async_api import async_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,7 +37,7 @@ async def main():
     await pg.click('[data-a=hedit]'); await pg.wait_for_timeout(400)
     await pg.screenshot(path='hedit.png', full_page=True)
     await pg.fill('#heN','Morning Push'); await pg.fill('#heH','1'); await pg.fill('#heM','75'); await pg.click('[data-a=saveH]'); await pg.wait_for_timeout(200); print('err', await pg.text_content('#heErr'))
-    await pg.fill('#heM','15'); await pg.fill('#heD','2026-12-10'); await pg.fill('#heT','07:30')
+    await pg.fill('#heM','15'); await pg.fill('#heD','2026-12-10'); await tset(pg,'heT','07:30')
     await pg.fill('input[data-f=w][data-i="0"][data-s="0"]','0'); await pg.dispatch_event('input[data-f=w][data-i="0"][data-s="0"]','input'); await pg.click('[data-a=saveH]'); await pg.wait_for_timeout(200); print('err2', await pg.text_content('#heErr'))
     await pg.fill('input[data-f=w][data-i="0"][data-s="0"]','70'); await pg.dispatch_event('input[data-f=w][data-i="0"][data-s="0"]','input'); await pg.click('.modal [data-a=show]'); await pg.wait_for_timeout(400); print('ticked?', await pg.locator('[data-a=ck][data-i="0"][data-s="0"].on').count())
     if not await pg.locator('[data-a=ck][data-i="0"][data-s="0"].on').count(): await pg.click('[data-a=ck][data-i="0"][data-s="0"]')

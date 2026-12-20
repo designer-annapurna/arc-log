@@ -2,7 +2,7 @@
 # Diet: admin plan editor (targets from form, foods, custom food, options, template, AI paste, send, history), client diet form, "Aaj ka diet" (ticks, swap), check-in diet %.
 import asyncio, os, sys, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from t50 import route, pts
+from t50 import route, pts, tset
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 A = {'train':'gym','goals':['fatloss'],'level':'beginner','daysPerWeek':4,'sessionMin':45,'setup':'gym','weightKg':82,'targetKg':75,'heightCm':175,'hUnit':'cm',
@@ -84,7 +84,7 @@ async def main():
     print('C3 diet draft sign', await pg.locator('.td-row:has([data-a=go-diet]) .td-dr').count(), '| btn', await pg.inner_text('[data-a=go-diet]'))
     await pg.click('[data-a=go-diet]'); await pg.wait_for_timeout(400)
     await pg.click('[data-a=ptSave]'); await pg.wait_for_timeout(300); print('C4 errors', [t for t in await pg.locator('.pt-err').all_inner_texts() if t][:6])
-    await pg.click('[data-k=diet] [data-v=veg]'); await pg.fill('#dfDay', F['dayFood']); await pg.click('[data-k=avoid] [data-v=other]'); await pg.fill('#dfWk','07:00'); await pg.fill('#dfSl','23:30')
+    await pg.click('[data-k=diet] [data-v=veg]'); await pg.fill('#dfDay', F['dayFood']); await pg.click('[data-k=avoid] [data-v=other]'); await tset(pg,'dfWk','07:00'); await tset(pg,'dfSl','23:30')
     await pg.click('[data-k=trainTime] [data-v=evening]'); await pg.click('[data-k=cook] [data-v=home]'); await pg.click('[data-k=outside] [data-v=w12]'); await pg.click('[data-k=budget] [data-v=mid]')
     await pg.fill('#dfWt','2.5'); await pg.fill('#dfTe','2'); await pg.click('[data-k=supps] [data-v=whey]')
     await pg.click('[data-a=ptSave]'); await pg.wait_for_timeout(300); print('C5 other needs note', [t for t in await pg.locator('.pt-err').all_inner_texts() if t])

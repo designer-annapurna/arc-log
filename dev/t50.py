@@ -27,6 +27,10 @@ async def route(r):
       return await r.fulfill(body=pre+open(fp,encoding='utf8').read(), content_type='text/javascript', headers=H)
     return await (r.fulfill(path=fp, headers=H) if os.path.exists(fp) else r.fulfill(status=404))
   return await r.fulfill(status=200, body='')
+async def tset(pg, iid, hhmm):
+    """v104: set a 12-hour time picker (tp12) whose hidden input has id iid to "HH:MM" (24 h)"""
+    h, m = map(int, hhmm.split(':')); g = f'.tp12:has(#{iid})'
+    await pg.select_option(f'{g} .tp-h', str(h % 12 or 12)); await pg.select_option(f'{g} .tp-m', str(m)); await pg.select_option(f'{g} .tp-ap', 'pm' if h >= 12 else 'am')
 async def pts(pg, k):
     """open one PT sub-page (v102: today / wk / diet / prog / rep)"""
     if await pg.locator(f'[data-pts={k}]').count():
