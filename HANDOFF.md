@@ -4,10 +4,10 @@ Read this file fully before you change anything. It is everything the previous C
 
 ## 0. Start here (state on 20 Dec 2026)
 
-- **Live:** v97 (arc-log `?v=97`, sw `arclog-v97`, arc-admin loads `/arc-log/admin.js?v=97`). Firestore rules live = `firestore.rules` in this repo (header says v96; v97 changed no rules).
-- **PT Phase 1 progress (owner's list, see v94 note):** done: Running, D training plan (v95), A + B + C diet (v96). **Next, when he says go: E** (coach note on a client's workout, coach card on the client's PT tab, welcome message when PT starts, WhatsApp button to the coach), **F** (monthly body measurements + graph, monthly report card, milestones), **G** (plan end date shown to the client, PT "gold" look). Ask him the order before starting if he does not say.
-- **Last changes (v97):** report title with the client's name + closed by default, form-card tags on separate lines, admin send box no longer sticky. Details in the v94–v97 notes at the end of section 8.
-- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=97/?v=98/g; s/arclog-v97/arclog-v98/'`). Add a `### v98` note to this file and a Playwright test in `dev/` (pattern: `dev/t83.py`, `dev/t84.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
+- **Live:** v98 (arc-log `?v=98`, sw `arclog-v98`, arc-admin loads `/arc-log/admin.js?v=98`). Firestore rules = `firestore.rules` in this repo (v98: `cnotes`, `meas`). **The v98 rules must be published in the Firebase console**, or coach notes and measurements fail with permission errors (the app and admin say so).
+- **PT Phase 1:** all done. Running, D training plan (v95), A + B + C diet (v96), **E, F, G (v98)**. Also in v98: privacy page, fewer Firestore reads, rebuilt test mocks. Next ideas: section 9.
+- **Last changes (v98):** see the v98 note at the end of section 8.
+- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=98/?v=99/g; s/arclog-v98/arclog-v99/'`). Add a `### v99` note to this file and a Playwright test in `dev/` (pattern: `dev/t85.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
 - **If you add a Firestore collection or field a client writes**, the rules must allow it and must be published in Firebase console → Firestore → Rules (the owner can paste them; never ask for his password).
 - **Replies to the owner:** short Roman Hinglish, one line per point he asked, plus screenshots of the changed screens.
 
@@ -155,7 +155,10 @@ Set `ROOT` in a script to the repository folder. Run the relevant old scripts af
 | `t48` | More page, profile, toast, delete in history edit |
 | `t49` | Nested sheets and back, sets stepper, detail buttons |
 | `t50` | Client access: pending gate, live approve, 7-day strip, plan khatam (read-only), revoke; admin Clients tab |
+| `t85` | v98: welcome popup, coach card, coach notes (History + admin), measurements form / draft / graph, report card, milestones, gold look, privacy (More + login), reads on reload, admin welcome / notes / measurements |
 | `t52` | Mobile number (signup, Google waiting screen, profile sync to `access`), admin app at `admin/` (redirect, manifest, phone in rows/sheet, Call/WhatsApp, search by number) |
+
+Mock notes (v98): `dev/fb-app.js`, `fb-auth.js`, `fb-fs.js` were rebuilt in v98 (the repo copy had been replaced by a "404: Not Found" page). `fb-fs.js` also counts reads like billing (`__reads`, `__readsBy` by last path part). Google sign-in uses the uid `g_gg` (or `localStorage.mockGoogleUid`). Upload these three files with the rest of `dev/` and check them after upload.
 
 Mock notes (v61): `fb-fs.js` auto-approves a new `pending` access record as Unlimited so the old scripts keep working; set `localStorage.mockNoAuto = '1'` to test the gate. `onSnapshot`, `Timestamp` and `__fire(path)` (push a change to listeners) are mocked. `localStorage.mockGoogle` sets the email of the mock Google login (use the admin email for the admin page). After signup, wait about 1.6 s (the access check adds a server round trip).
 
@@ -477,11 +480,27 @@ The user app's manifest scope is `/arc-log/`, which contained `/arc-log/admin/`,
 - Admin Training + Diet editors: the send box (`.tp-send`) is no longer sticky (it covered the middle of the editor); it is a card at the end, and the links under it (Draft hatao, Badlav chhodo, Plan band karo) are full buttons, destructive ones red.
 - Tests: `t84`.
 
+### v98: PT Phase 1 E, F, G + privacy + fewer reads
+- **E · coach touch**
+  - **Welcome message:** `pt/{uid}.welcome = { text, at, by }` (admin writes, ≤1500). The admin writes it on the client page → PT tab ("Welcome message" card, amber until sent); turning PT on opens the sheet with a template (`WEL_DEF`). The client sees it once as a popup (`welcomeCheck()`, seen key `arclog_welseen_<uid>` = `at`; a changed message pops up again) and then on the coach card.
+  - **Coach notes on workouts:** `pt/{uid}/cnotes/{workoutId} = { text, at, by }` (admin writes, ≤1000). Admin: client page → Workouts tab, PT clients only: "+ Coach note likho" under each opened workout, 💬 on rows with a note (`CNCACHE`, `cnSheetA`). Client: 💬 chip on the History card, a gold "Abhinav ka note" card on the workout detail page, newest note on the coach card ("Naya" until seen, `arclog_cnseen_<uid>`), "Saare notes" sheet (`cnSheet`).
+  - **Coach card** (top of the PT home, `coachCard()`): AV avatar, PT chip, plan end date, newest note or the welcome message, WhatsApp button (`waBtn('coach')`).
+- **F · progress proof**
+  - **Monthly measurements:** `pt/{uid}/meas/{YYYY-MM}` = `{ weightKg, waistCm` (required) `, chestCm, hipsCm, armCm, thighCm, fatPct` (null when empty) `, note, at, updatedAt }`. Form at PT sub `meas` (`vPTMeas`, same draft system as the other PT forms, draft key per month). Due every month until filled (`measDue()`): card on the PT home and a Workout-page strip after the check-in strip ("Baad me" per day, `arclog_ms_later_<uid>`). PT home card (`measCard`): metric chips, line graph (`lineSvg`), change since the first month (green when it moves the right way: weight toward the target, waist / hips / fat down, chest / arm up), latest month vs the one before. Admin PT tab: table (`msHtml`) and a measurements block in the weekly AI update.
+  - **Monthly report card** (`monthCard`, `‹ ›` from the first month with data): consistency ring (workout days / target from the form's days per week), days, sets, kg volume, km, PRs, avg energy and diet % from that month's check-ins, weight / waist change from the measurements (or first → last check-in).
+  - **Milestones** (`msDefs`, `msCard`): 15 badges (workouts 1/10/25/50/100, weeks in a row 4/12, 10 PRs, runs 5/10/21.1 km, check-ins 4/12, 3 months measured, target weight). Gold when earned; a toast for new ones (`msCheck`; the first time on a phone it stores the old ones quietly, `arclog_ms_<uid>`).
+- **G:** plan end date (`planEndTxt()`) on the coach card. `body.ptg` (PT on, plan running) gives the gold look: profile avatar ring, PT tab icon, PT title, chips / ring / graph in gold, "PT" chip on the profile page.
+- **Privacy:** More → "Privacy note" (sub `privacy`, `vPrivacy`, allowed in read-only mode) and a link on the login screen (`#aPriv`, sheet). Text in `privHtml()`; contact = WhatsApp (`waBtn('privacy')`). The login line now says only the user and the coach can see the data (it used to say "no one else").
+- **Fewer reads (cloud.js):** workout / run docs carry `_u` (server time of the write); `users/{uid}.ck = { w: [count, hash], r: [count, hash] }` (XOR of FNV id hashes). With a clean phone copy (`arclog_dirty_<uid>` unset; set by `cloudSave`, cleared when all batches commit) and `arclog_sync_<uid>` (newest `_u` seen), `load()` asks only for docs with `_u >= T + 1 ms`, merges, and checks `ck`; any mismatch (another phone deleted / added) → the old full read. A reopen now costs ~2 reads for workouts + runs instead of one per workout. The session safety check runs every 3 min (was 90 s). Admin `loadW` ignores `_u`.
+- Account delete (self and admin) also removes `cnotes` and `meas`; `freshStart` clears the sync keys.
+- CSS: new class prefixes `cc-`, `cn-`, `ms-`, `mz-`, `mr-`, `mb`, `pvn`, `wel` (`.rc-*`, `.ms-row`, `.pv` were already taken).
+- Tests: `t85` (new); `t64` passes again with the rebuilt mock.
+
 ## 9. Ideas for later (from the PT discussion)
 
 Suggested in phases (access is done):
-- **Phase 1:** access plus timer, a client dashboard (last workout, days this week, inactive-client alert), assigning plans to clients.
-- **Phase 2:** coach feedback notes on workouts, body measurements and progress photos, a payment record (weekly check-in done in v70).
+- **Done:** access + timer (v61), plans to clients (v95), coach notes (v98), measurements (v98), payments (v86), weekly check-in (v70).
+- **Still open:** an inactive-client alert in the admin app, progress photos (only client + admin).
 - **Phase 3:** form-check videos, a monthly shareable report, a client challenge with a leaderboard, push reminders.
 - **Paid plan:** push notifications on a schedule, blocking before login and heavy video storage need the Blaze plan.
 

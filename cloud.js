@@ -39,8 +39,25 @@ window.cloudStatus = () => !navigator.onLine ? 'Offline ho: data phone me save h
 const showStatus = () => { const el = $('syncState'); if (el) el.textContent = window.cloudStatus(); };
 addEventListener('online', showStatus); addEventListener('offline', showStatus);
 
+/* ---------- fewer reads (v98) ----------
+   Every workout / run doc carries _u = server time of its last write, and users/{uid} carries ck = { w: [count, hash], r: [count, hash] }
+   (hash = XOR of the ids' FNV hashes). When this phone has a clean copy (nothing waiting to go up: no arclog_dirty_<uid>) and knows the
+   newest _u it has seen (arclog_sync_<uid>), load() reads only docs written since then; if the counts / hashes then differ from the
+   server's ck (something was deleted, or added without _u) it reads everything as before. Docs from before v98 have no _u: they are
+   already on the phone, and the hash check proves the set of ids is the same. */
+const SYNCK = u => 'arclog_sync_' + u, DIRTYK = u => 'arclog_dirty_' + u;
+const hid = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const ckOf = list => { let x = 0; for (const it of list || []) x = (x ^ hid(String(it.id))) >>> 0; return [(list || []).length, x]; };
+const ckAll = S => ({ w: ckOf(S.workouts), r: ckOf(S.runs) });
+const metaKey = S => metaOf(S) + '|' + JSON.stringify(ckAll(S));
+const docData = d => { const v = d.data() || {}; delete v._u; return v; };
+const uOf = d => { const v = d.data() || {}; return msOf(v._u); };
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } };
+
 window.cloudSave = () => {
   if (!uidNow || App.accMode() !== 'full') return;
+  lsSet(DIRTYK(uidNow), '1');
   if (!loaded) { dirtyWhileLoading = true; return; }
   clearTimeout(timer); timer = setTimeout(push, 800);
 };
@@ -51,14 +68,15 @@ function push() {
   timer = null;
   const S = App.getS(); if (!S || !uidNow || App.accMode() !== 'full') return;
   const uid = uidNow, ops = [];
-  const m = metaOf(S); if (m !== synced.meta) ops.push(['set', doc(db, 'users', uid), { ...JSON.parse(m), updated: Date.now() }]);
+  const m = metaKey(S); if (m !== synced.meta) ops.push(['set', doc(db, 'users', uid), { ...JSON.parse(metaOf(S)), ck: ckAll(S), updated: Date.now() }]);
   const sync = (list, map, col) => {
     const seen = new Set();
-    for (const it of list) { const id = String(it.id); seen.add(id); const j = JSON.stringify(it); if (map.get(id) !== j) { ops.push(['set', doc(db, 'users', uid, col, id), clean(it)]); map.set(id, j); } }
+    for (const it of list) { const id = String(it.id); seen.add(id); const j = JSON.stringify(it); if (map.get(id) !== j) { ops.push(['set', doc(db, 'users', uid, col, id), { ...clean(it), _u: serverTimestamp() }]); map.set(id, j); } }
     for (const id of [...map.keys()]) if (!seen.has(id)) { ops.push(['del', doc(db, 'users', uid, col, id)]); map.delete(id); }
   };
   synced.meta = m; sync(S.workouts, synced.w, 'workouts'); sync(S.runs, synced.r, 'runs');
-  if (!ops.length) return;
+  if (!ops.length) { if (!pending) lsSet(DIRTYK(uid), null); return; }
+  let failed = false;
   for (let i = 0; i < ops.length; i += 20) {
     const b = writeBatch(db);
     for (const [k, ref, data] of ops.slice(i, i + 20)) k === 'set' ? b.set(ref, data) : b.delete(ref);
@@ -67,17 +85,29 @@ function push() {
       lastErr = e.code === 'permission-denied' ? 'permission nahi mili (plan check karo)' : 'server se jud nahi paaye';
       if (e.code === 'permission-denied' && auth.currentUser) accessCheck(auth.currentUser);
       synced = { meta: null, w: new Map(), r: new Map() }; /* resend everything next time */
-      App.toast('Online save nahi hua. Data phone me safe hai.');
-    }).finally(() => { pending--; showStatus(); });
+      failed = true; App.toast('Online save nahi hua. Data phone me safe hai.');
+    }).finally(() => { pending--; showStatus(); if (!pending && !timer && !failed && uidNow === uid) lsSet(DIRTYK(uid), null); });
   }
 }
 
 async function load(user) {
   loaded = false; dirtyWhileLoading = false; uidNow = user.uid;
   synced = { meta: null, w: new Map(), r: new Map() };
+  const uid = user.uid, local = App.local(uid), T = +lsGet(SYNCK(uid)) || 0;
+  let inc = !!(T && local && Array.isArray(local.workouts) && Array.isArray(local.runs) && !lsGet(DIRTYK(uid)));
+  const col = c => collection(db, 'users', uid, c), since = () => where('_u', '>=', new Date(T + 1));   /* docs of the newest batch seen share T: skip them */
+  const fetchAll = (part) => Promise.all([getDoc(doc(db, 'users', uid)), getDocs(part ? query(col('workouts'), since()) : col('workouts')), getDocs(part ? query(col('runs'), since()) : col('runs'))]);
   let meta, ws, rs;
   try {
-    [meta, ws, rs] = await Promise.all([getDoc(doc(db, 'users', user.uid)), getDocs(collection(db, 'users', user.uid, 'workouts')), getDocs(collection(db, 'users', user.uid, 'runs'))]);
+    [meta, ws, rs] = await fetchAll(inc);
+    if (inc && meta.exists()) {
+      /* merge the changed docs into the phone's copy, then prove the id sets match the server's */
+      const mw = new Map(local.workouts.map(w => [String(w.id), w])), mr = new Map(local.runs.map(r => [String(r.id), r]));
+      ws.docs.forEach(d => mw.set(d.id, docData(d))); rs.docs.forEach(d => mr.set(d.id, docData(d)));
+      const sv = meta.data().ck, mine = ckAll({ workouts: [...mw.values()], runs: [...mr.values()] });
+      if (sv && JSON.stringify(sv) === JSON.stringify(mine)) { ws = { docs: [...ws.docs], merged: [...mw.values()] }; rs = { docs: [...rs.docs], merged: [...mr.values()] }; }
+      else { inc = false; [meta, ws, rs] = await fetchAll(false); }
+    } else if (inc) inc = false;
   } catch (e) {
     /* offline with nothing cached: keep this phone's copy */
     const local = App.local(user.uid);
@@ -94,9 +124,12 @@ async function load(user) {
     if (moved) { try { localStorage.setItem('arclog_v1_moved', localStorage.getItem('arclog_v1')); localStorage.removeItem('arclog_v1'); } catch (e) { } App.toast('Phone ka purana data aapke account me daal diya ✓'); }
     loaded = true; push(); return;
   }
-  const m = meta.data(), workouts = ws.docs.map(d => d.data()).sort((a, b) => (a.start || 0) - (b.start || 0)), runs = rs.docs.map(d => d.data()).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const m = meta.data(), workouts = (ws.merged || ws.docs.map(docData)).sort((a, b) => (a.start || 0) - (b.start || 0)), runs = (rs.merged || rs.docs.map(docData)).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  /* newest server write time seen (docs from before v98 have none: 1 still lets the next load ask only for newer docs) */
+  lsSet(SYNCK(uid), String(Math.max(inc ? T : 0, ...ws.docs.map(uOf), ...rs.docs.map(uOf), 1)));
+  const ckFix = !m.ck || JSON.stringify(m.ck) !== JSON.stringify(ckAll({ workouts, runs }));
   const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, trash: m.trash || [], profile: m.profile || null, workouts, runs };
-  synced.meta = metaOf({ ...App.fresh(), ...cloud, settings: { ...App.fresh().settings, ...(m.settings || {}) } });
+  synced.meta = ckFix ? null : metaKey({ ...App.fresh(), ...cloud, settings: { ...App.fresh().settings, ...(m.settings || {}) } });
   for (const w of workouts) synced.w.set(String(w.id), JSON.stringify(w));
   for (const r of runs) synced.r.set(String(r.id), JSON.stringify(r));
   if (dirtyWhileLoading && App.getS()) { loaded = true; push(); }   /* user already changed things on this phone: phone copy wins */
@@ -104,6 +137,7 @@ async function load(user) {
     const cur = App.getS(), same = cur && JSON.stringify([cur.workouts, cur.runs]) === JSON.stringify([workouts, runs]) && metaOf(cur) === synced.meta;
     if (!same) App.setS(cloud, !!cur); loaded = true;
   }
+  if (ckFix && App.accMode() === 'full' && !timer) timer = setTimeout(push, 1500);   /* write the counts / hashes the next load checks */
   showStatus();
 }
 
@@ -132,7 +166,7 @@ function pendingProfile(user) {
 }
 /* forget this login's data kept on the phone (old workouts, profile, plan) */
 function freshStart(uid) {
-  try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem('arclog_pt_' + uid); } catch (e) { }
+  try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem('arclog_pt_' + uid); localStorage.removeItem(SYNCK(uid)); localStorage.removeItem(DIRTYK(uid)); } catch (e) { }
   App.dropData && App.dropData(uid);
 }
 async function accessCheck(user) {
@@ -182,14 +216,14 @@ async function claimSession(user, d) {
   return 'ok';
 }
 /* the live listener is the fast path; this asks the server directly as a safety net:
-   every 90 s while the app is open, whenever it comes back to the screen, and when access changes */
+   every 3 min while the app is open, whenever it comes back to the screen, and when access changes */
 async function sessionCheck(user) {
   if (!user || kicking || !sameUser(user)) return;
   let snap; try { snap = await getDocFromServer(doc(db, 'access', user.uid)); } catch (e) { return; }
   if (!sameUser(user) || !snap.exists()) return;
   await claimSession(user, snap.data());
 }
-setInterval(() => sessionCheck(auth.currentUser), 90000);
+setInterval(() => sessionCheck(auth.currentUser), 180000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sessionCheck(auth.currentUser); });
 addEventListener('online', () => sessionCheck(auth.currentUser));
 async function kickOut(user) {
@@ -222,8 +256,13 @@ window.cloudPT = {
     const from = (t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)(new Date(Date.now() - 21 * 864e5));
     const [dc, df, dl] = await Promise.all([getDoc(doc(db, 'pt', u.uid, 'diet', 'current')).catch(() => null), getDoc(doc(db, 'pt', u.uid, 'diet', 'form')).catch(() => null),
       getDocs(query(collection(db, 'pt', u.uid, 'dlog'), where(documentId(), '>=', from))).catch(() => null)]);
+    /* v98: coach notes on workouts, monthly body measurements (null: rules not published yet) */
+    const [cn, ms] = await Promise.all([getDocs(collection(db, 'pt', u.uid, 'cnotes')).catch(() => null), getDocs(collection(db, 'pt', u.uid, 'meas')).catch(() => null)]);
     const x = d.exists() ? d.data() : null;
-    return { doc: x ? { a: x.a || null, submittedAt: msOf(x.submittedAt), updatedAt: msOf(x.updatedAt), requestAt: msOf(x.requestAt), requestNote: x.requestNote || '' } : null,
+    return { doc: x ? { a: x.a || null, submittedAt: msOf(x.submittedAt), updatedAt: msOf(x.updatedAt), requestAt: msOf(x.requestAt), requestNote: x.requestNote || '',
+        welcome: x.welcome && x.welcome.text ? { text: String(x.welcome.text).slice(0, 1500), at: msOf(x.welcome.at) } : null } : null,
+      cnotes: cn ? Object.fromEntries(cn.docs.map(r => { const v = r.data(); return [r.id, { text: String(v.text || '').slice(0, 1000), at: msOf(v.at) }]; }).filter(([, v]) => v.text)) : undefined,
+      meas: ms ? ms.docs.map(r => { const v = r.data(); return { ...v, id: r.id, at: msOf(v.at), updatedAt: msOf(v.updatedAt) }; }).sort((a, b) => a.id < b.id ? -1 : 1) : undefined,
       checks: cs.docs.map(c => { const v = c.data(); return { ...v, id: c.id, at: msOf(v.at), updatedAt: msOf(v.updatedAt) }; }).sort((a, b) => a.id < b.id ? -1 : 1),
       reports: rp ? Object.fromEntries(rp.docs.map(r => { const v = r.data(); return [r.id, { text: String(v.text || '').slice(0, 2000), at: msOf(v.at) }]; })) : null,
       plan: pl === null ? undefined : pl.exists() ? (v => ({ name: String(v.name || ''), start: String(v.start || ''), weeks: +v.weeks || 1, note: String(v.note || ''), ver: +v.ver || 1, sentAt: msOf(v.sentAt), days: Array.isArray(v.days) ? v.days : [] }))(pl.data()) : null,
@@ -240,7 +279,10 @@ window.cloudPT = {
   /* one day's meal ticks: { ver, pick: { meal: option }, done: [meal…], n: meals that day } */
   dayLog(id, data) { const u = ptUser(); return soon(setDoc(doc(db, 'pt', u.uid, 'dlog', id), { ver: data.ver, pick: data.pick, done: data.done, n: data.n, updatedAt: serverTimestamp() }), 5000); },
   checkin(id, data, first) { const u = ptUser();
-    return soon(setDoc(doc(db, 'pt', u.uid, 'checkins', id), { ...data, ...(first ? { at: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true })); }
+    return soon(setDoc(doc(db, 'pt', u.uid, 'checkins', id), { ...data, ...(first ? { at: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true })); },
+  /* monthly body measurements: pt/{uid}/meas/{YYYY-MM} (v98) */
+  meas(id, data, first) { const u = ptUser();
+    return soon(setDoc(doc(db, 'pt', u.uid, 'meas', id), { ...data, ...(first ? { at: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true })); }
 };
 window.cloudAccessCheck = () => auth.currentUser ? accessCheck(auth.currentUser) : null;
 /* approve / extend / revoke on the admin page shows up here at once */
@@ -292,12 +334,12 @@ window.cloudDelete = () => {
         else await reauthenticateWithPopup(u, google);
         const uid = u.uid, refs = [doc(db, 'users', uid)];
         for (const c of ['workouts', 'runs']) (await getDocs(collection(db, 'users', uid, c))).forEach(d => refs.push(d.ref));
-        (await getDocs(collection(db, 'pt', uid, 'checkins'))).forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', uid, 'reports'))).forEach(d => refs.push(d.ref)); } catch (x) { } for (const sc of ['plan', 'diet', 'dlog']) try { (await getDocs(collection(db, 'pt', uid, sc))).forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', uid));   /* PT form and check-ins go too */
+        (await getDocs(collection(db, 'pt', uid, 'checkins'))).forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', uid, 'reports'))).forEach(d => refs.push(d.ref)); } catch (x) { } for (const sc of ['plan', 'diet', 'dlog', 'cnotes', 'meas']) try { (await getDocs(collection(db, 'pt', uid, sc))).forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', uid));   /* PT form and check-ins go too */
         for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
         uidNow = null; clearTimeout(timer); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
         /* leave a note for the admin: details and plan stay in access/{uid}, shown under Deleted */
         try { await updateDoc(doc(db, 'access', uid), { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'self' }); } catch (x) { }
-        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); localStorage.removeItem('arclog_pending_profile'); localStorage.removeItem('arclog_pt_' + uid); localStorage.removeItem('arclog_dl_' + uid); } catch (x) { }
+        try { localStorage.removeItem('arclog_v1_' + uid); localStorage.removeItem(SID(uid)); localStorage.removeItem('arclog_acc_' + uid); localStorage.removeItem('arclog_pending_profile'); localStorage.removeItem('arclog_pt_' + uid); localStorage.removeItem('arclog_dl_' + uid); localStorage.removeItem('arclog_sync_' + uid); localStorage.removeItem('arclog_dirty_' + uid); } catch (x) { }
         await deleteUser(u); close(); App.toast('Account aur data delete ho gaya');
       } catch (x) { a.disabled = false; err.textContent = msg(x); }
     });

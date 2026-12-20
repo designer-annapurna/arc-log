@@ -539,7 +539,7 @@ const WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 /* WhatsApp button to Abhinav (number is set on the admin page) */
 function waBtn(why, cls = '') {
   const n = ACC && ACC.wa, nm = (S && S.profile && S.profile.name) || (ACC && ACC.name) || '';
-  const txt = { pending: 'Namaste Abhinav, maine Arc Log me account banaya hai. Please access de do.', renew: 'Namaste Abhinav, mera Arc Log plan renew karna hai.', revoked: 'Namaste Abhinav, mera Arc Log access band dikh raha hai.', pt: 'Namaste Abhinav, mujhe Arc Log me Personal Training (PT) leni hai.' }[why] + (nm ? ' (' + nm + ')' : '');
+  const txt = { pending: 'Namaste Abhinav, maine Arc Log me account banaya hai. Please access de do.', renew: 'Namaste Abhinav, mera Arc Log plan renew karna hai.', revoked: 'Namaste Abhinav, mera Arc Log access band dikh raha hai.', pt: 'Namaste Abhinav, mujhe Arc Log me Personal Training (PT) leni hai.', coach: 'Namaste Abhinav, PT ke baare me ek baat poochni hai.', privacy: 'Namaste Abhinav, Arc Log me mere data ke baare me ek sawaal hai.' }[why] + (nm ? ' (' + nm + ')' : '');
   return n ? `<a class="btn wide wa-btn ${cls}" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA_SVG}WhatsApp par baat karo</a>` : '';
 }
 /* full-screen loading screen while logging in / bringing the data (uses the gate's place) */
@@ -1121,10 +1121,12 @@ function render() {
   view.oninput = view.onchange = null;
   if (RO() && (tab === 'workout' || tab === 'run')) { vPlanOver(); profBtn(); return; }
   if (RO() && tab === 'history' && String(sub).startsWith('e:')) { hDraft = null; sub = sub === 'e:new' ? null : sub.slice(2); }
-  if (RO() && tab === 'more' && sub && sub !== 'profile') sub = null;
-  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, pt: vPT, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
+  if (RO() && tab === 'more' && sub && sub !== 'profile' && sub !== 'privacy') sub = null;
+  ({ workout: S.active ? vActive : (sub === 'routine' ? vRoutineEdit : sub === 'rview' ? vRoutineView : vStart), history: sub ? (String(sub).startsWith('e:') ? vHEdit : vDetail) : vHistory, progress: vProgress, pt: vPT, run: vRun, more: sub === 'share' ? vShareList : sub === 'trash' ? vTrash : sub === 'privacy' ? vPrivacy : String(sub).startsWith('t:') ? vTrashItem : vMore })[tab]();
   profBtn();
-  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), planBarHtml() + dietBarHtml() + ptBar()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) setTimeout(planNewCheck, 400); }
+  document.body.classList.toggle('ptg', isPT() && !RO());
+  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), planBarHtml() + dietBarHtml() + ptBar()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) { setTimeout(welcomeCheck, 300); setTimeout(planNewCheck, 700); setTimeout(msCheck, 900); } }
+  if (tab === 'pt' && !sub && isPT()) setTimeout(welcomeCheck, 300);
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
   cwSync();
 }
@@ -1148,14 +1150,15 @@ function ptLoad(force) {
   if (!USER || !window.cloudPT || ptBusy || (ACC && ACC.admin)) return;
   if (PT && PT.uid === USER.uid && !force && Date.now() - PT.at < 60000) return;
   if (!PT || PT.uid !== USER.uid) { try { const c = JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null'); PT = c && c.uid === USER.uid ? { ...c, at: 0 } : null; } catch (e) { PT = null; } }
-  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm]);
+  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm, PT.cnotes, PT.meas]);
   window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {}, plan: r.plan === undefined ? (PT && PT.plan) || null : r.plan,
-      diet: r.diet === undefined ? (PT && PT.diet) || null : r.diet, dietForm: r.dietForm === undefined ? (PT && PT.dietForm) || null : r.dietForm };
+      diet: r.diet === undefined ? (PT && PT.diet) || null : r.diet, dietForm: r.dietForm === undefined ? (PT && PT.dietForm) || null : r.dietForm,
+      cnotes: r.cnotes === undefined ? (PT && PT.cnotes) || {} : r.cnotes, meas: r.meas === undefined ? (PT && PT.meas) || [] : r.meas };
     if (dlMerge(r.dlog)) PT.dlch = Date.now();
     try { localStorage.setItem(ptKey(u0), JSON.stringify(PT)); } catch (e) { } })
     .catch(() => { if (!USER || USER.uid !== u0) return; PT = PT && PT.uid === u0 ? { ...PT, at: Date.now(), err: !PT.doc && !PT.checks.length } : { uid: u0, at: Date.now(), doc: null, checks: [], err: true }; })
-    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm]) === before && !(PT && PT.dlch > Date.now() - 5000) && !(PT && PT.err)) return;
-      if (S && !LOCKED() && !document.querySelector('.modal') && ((tab === 'pt' && !ptDirty()) || (tab === 'workout' && !sub && !S.active))) render(); });
+    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm, PT.cnotes, PT.meas]) === before && !(PT && PT.dlch > Date.now() - 5000) && !(PT && PT.err)) return;
+      if (S && !LOCKED() && !document.querySelector('.modal') && ((tab === 'pt' && !ptDirty()) || (tab === 'workout' && !sub && !S.active) || (tab === 'history' && !String(sub || '').startsWith('e:')))) render(); });
 }
 const ptKeep = () => { if (PT && USER) try { localStorage.setItem(ptKey(USER.uid), JSON.stringify(PT)); } catch (e) { } };
 
@@ -1192,10 +1195,11 @@ const ptNum = v => { const s = String(v ?? '').trim().replace(',', '.'); return 
 const kg1 = v => Math.round(v * 10) / 10;
 
 /* ---------- draft + leave warning ---------- */
-const PTSUB = s => s === 'form' || s === 'ci' || s === 'diet';
+const PTSUB = s => s === 'form' || s === 'ci' || s === 'diet' || s === 'meas';
+const pdWeek = kind => kind === 'ci' ? ymd(sundayOf()) : kind === 'meas' ? ym() : null;
 function ptDirty() { return !!(PTD && tab === 'pt' && PTSUB(sub) && PTD.kind === sub && JSON.stringify(PTD.v) !== PTD.snap); }
 function ptDraft(kind) {
-  if (PTD && PTD.kind === kind && PTD.week === (kind === 'ci' ? ymd(sundayOf()) : null)) return PTD;
+  if (PTD && PTD.kind === kind && PTD.week === pdWeek(kind)) return PTD;
   let v;
   if (kind === 'form') { const a = (PT && PT.doc && PT.doc.a) || {}, p = S.profile || {};
     v = { name: a.name || p.name || '', age: a.age || p.age || '', gender: a.gender || p.gender || '', hUnit: a.hUnit || 'cm', heightCm: a.heightCm || '', ft: a.heightCm ? ftIn(a.heightCm)[0] : '', inch: a.heightCm ? ftIn(a.heightCm)[1] : '',
@@ -1204,16 +1208,20 @@ function ptDraft(kind) {
   else if (kind === 'diet') { const f = (PT && PT.dietForm && PT.dietForm.f) || {}, a = (PT && PT.doc && PT.doc.a) || {};
     v = { diet: f.diet || a.diet || '', meals: f.meals || 0, dayFood: f.dayFood || '', likes: f.likes || '', avoid: f.avoid || [], avoidNote: f.avoidNote || '', wake: f.wake || '', sleep: f.sleep || '', trainTime: f.trainTime || '',
       cook: f.cook || '', outside: f.outside || '', budget: f.budget || '', water: f.water ?? '', tea: f.tea ?? '', supps: f.supps || [], suppNote: f.suppNote || '', note: f.note || '' }; }
+  else if (kind === 'meas') { const c = measThis(), last = (PT.meas || []).filter(m => m.weightKg != null).slice(-1)[0], ci = PT.checks[PT.checks.length - 1];
+    v = Object.fromEntries(MS.map(([k]) => [k, c && c[k] != null ? c[k] : '']));
+    if (!c) v.weightKg = (ci && ci.weightKg) || (last && last.weightKg) || (PT.doc && PT.doc.a && PT.doc.a.weightKg) || '';
+    v.note = c ? c.note || '' : ''; }
   else { const c = ptThisCi(), lastW = PT && PT.checks.length ? PT.checks[PT.checks.length - 1].weightKg : PT && PT.doc && PT.doc.a ? PT.doc.a.weightKg : '';
     v = c ? { weightKg: c.weightKg, energy: c.energy, pain: c.pain, painNote: c.painNote || '', feedback: c.feedback, feedbackNote: c.feedbackNote || '', nextDays: c.nextDays, nextNote: c.nextNote || '' }
       : { weightKg: lastW || '', energy: 0, pain: null, painNote: '', feedback: '', feedbackNote: '', nextDays: PT && PT.doc && PT.doc.a ? PT.doc.a.daysPerWeek : null, nextNote: '' }; }
   const snap = JSON.stringify(v), kept = ptDraftGet(kind);
   if (kept) v = { ...v, ...kept.v };
-  PTD = { kind, week: kind === 'ci' ? ymd(sundayOf()) : null, v, snap, err: {}, kept: !!kept };
+  PTD = { kind, week: pdWeek(kind), v, snap, err: {}, kept: !!kept };
   return PTD;
 }
 /* draft on the phone: back / leaving the form keeps what was filled (nothing is sent); only the submit button sends, and only when complete */
-const ptDraftKey = kind => USER ? `arclog_ptd_${USER.uid}_${kind}${kind === 'ci' ? '_' + ymd(sundayOf()) : ''}` : null;
+const ptDraftKey = kind => USER ? `arclog_ptd_${USER.uid}_${kind}${pdWeek(kind) ? '_' + pdWeek(kind) : ''}` : null;
 function ptDraftGet(kind) { try { const k = ptDraftKey(kind), d = k && JSON.parse(localStorage.getItem(k) || 'null'); return d && d.v ? d : null; } catch (e) { return null; } }
 function ptDraftKeep() { if (!PTD) return false; try { const k = ptDraftKey(PTD.kind); if (!k) return false;
   if (JSON.stringify(PTD.v) === PTD.snap) { localStorage.removeItem(k); return false; } localStorage.setItem(k, JSON.stringify({ v: PTD.v, at: Date.now() })); return true; } catch (e) { return false; } }
@@ -1246,14 +1254,18 @@ function ptLinkCheck() {
 function ptBar() {
   if (!isPT() || RO() || !PT) return '';
   if (!ptSubmitted() && !PT.err) return `<div class="pt-bar"><span class="sp"><b>${ptDraftGet('form') ? L('📝 Form ka draft save hai, bheja nahi', '📝 Form draft saved, not sent') : 'PT ke liye assessment form bharo'}</b><span>${ptDraftGet('form') ? L('Bacha hua bhar ke bhejo, tabhi Abhinav plan banayenge.', 'Fill the rest and send it so Abhinav can make your plan.') : '5 minute lagenge. Isi se Abhinav aapka plan banayenge.'}</span></span><button class="btn sm" data-a="ptForm" type="button">Form bharo</button></div>`;
-  if (!ciDue()) return '';
+  if (!ciDue()) { if (!measDue()) return ''; let ml = ''; try { ml = localStorage.getItem('arclog_ms_later_' + USER.uid) || ''; } catch (e) { } if (ml === ymd(new Date())) return '';
+    return `<div class="pt-bar"><span class="sp"><b>${ptDraftGet('meas') ? L('📝 Measurements ka draft save hai, bheja nahi', '📝 Measurements draft saved, not sent') : L('Is mahine ke body measurements baaki', 'This month\'s body measurements are due')}</b><span>${L('Weight aur waist, 2 minute. Isse pata chalega body kitni badli.', 'Weight and waist, 2 minutes. It shows how much your body changed.')}</span></span>
+      <span class="pt-bar-acts"><button class="btn sm" data-a="ptMs" type="button">${L('Bharo', 'Fill in')}</button><button class="linkb" data-a="ptMsLater" type="button">${L('Baad me', 'Later')}</button></span></div>`; }
   let later = ''; try { later = localStorage.getItem('arclog_ci_later_' + USER.uid) || ''; } catch (e) { }
   if (later === ymd(new Date())) return '';
   return `<div class="pt-bar"><span class="sp"><b>${ptDraftGet('ci') ? L('📝 Check-in ka draft save hai, bheja nahi', '📝 Check-in draft saved, not sent') : 'Sunday check-in baaki hai'}</b><span>Weight, energy aur feedback. 2 minute, isse agle hafte ka plan banega.</span></span>
     <span class="pt-bar-acts"><button class="btn sm" data-a="ptCi" type="button">Bharo</button><button class="linkb" data-a="ptLater" type="button">Baad me</button></span></div>`;
 }
-$('view').addEventListener('click', e => { const b = e.target.closest('[data-a=ptForm],[data-a=ptCi],[data-a=ptLater]'); if (!b || tab !== 'workout') return; e.stopPropagation();
+$('view').addEventListener('click', e => { const b = e.target.closest('[data-a=ptForm],[data-a=ptCi],[data-a=ptLater],[data-a=ptMs],[data-a=ptMsLater]'); if (!b || tab !== 'workout') return; e.stopPropagation();
   if (b.dataset.a === 'ptForm') return go('pt', 'form');
+  if (b.dataset.a === 'ptMs') return go('pt', 'meas');
+  if (b.dataset.a === 'ptMsLater') { try { localStorage.setItem('arclog_ms_later_' + USER.uid, ymd(new Date())); } catch (x) { } render(); return toast(L('Theek hai, PT tab me kabhi bhi bhar sakte ho', 'OK, you can fill them in from the PT tab any time')); }
   if (b.dataset.a === 'ptCi') return go('pt', 'ci');
   try { localStorage.setItem('arclog_ci_later_' + USER.uid, ymd(new Date())); } catch (x) { } render(); toast('Theek hai, PT tab me kabhi bhi bhar sakte ho'); }, true);
 
@@ -1477,10 +1489,12 @@ function vPT() {
   if (PTSUB(sub) && (!isPT() || RO())) sub = null;
   if (sub === 'ci' && !(ciDue() || ptThisCi())) sub = null;
   if (sub === 'diet' && PT && !ptSubmitted()) sub = null;
+  if (sub === 'meas' && (!PT || !ptSubmitted())) sub = null;
   if (!PTSUB(sub)) PTD = null;
   if (sub === 'form') return vPTForm();
   if (sub === 'diet') return vPTDiet();
   if (sub === 'ci') return vPTCi();
+  if (sub === 'meas') return vPTMeas();
   if (!isPT()) return vPTOpt();
   return vPTHome();
 }
@@ -1527,13 +1541,18 @@ function vPTHome() {
     : mine ? `<div class="card pt-ci"><div class="row" style="align-items:center"><span class="sp"><b>✓ Is Sunday ka check-in ho gaya</b><br><span class="small mute">Agla check-in: Sunday, ${ptDay(ymd(next))}</span></span>${ro ? '' : '<button class="btn alt sm" data-a="go-ci" type="button">Edit</button>'}</div></div>`
     : `<div class="card pt-ci"><b>Agla check-in: Sunday, ${ptDay(ymd(first ? next : sun))}</b><p class="small mute" style="margin:4px 0 0">${first ? 'Form isi hafte bhara hai, pehla check-in agle Sunday.' : ''}</p></div>`;
   const hist = PT.checks.slice().reverse();
+  setTimeout(msCheck, 500);
   view.innerHTML = `<section class="pt-hero on slim"><h1 class="pt-title">Mera PT<span class="pt-tick" role="img" aria-label="${L('PT chalu hai', 'PT is on')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></h1></section>
     ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
+    ${coachCard()}
     ${dfDone() || ro ? '' : dietFormCardHtml(ro)}
     ${planCardHtml()}
     ${dietCardHtml()}
     ${ciCard}
+    ${measCard()}
     ${ptReportCard()}
+    ${monthCard()}
+    ${msCard()}
     <div class="card"><p class="h" style="margin-top:0">Is hafte <span class="small mute">(Sunday se)</span></p>
       <div class="pt-week">${Array.from({ length: Math.max(tgt, done) }, (_, i) => `<span class="${i < done ? 'on' : ''}"></span>`).join('')}</div>
       <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
@@ -1542,7 +1561,12 @@ function vPTHome() {
     ${ptCiCard(hist, a)}`;
   view.onclick = e => { const d = e.target.closest('[data-pld]'); if (d) { PLDAY = +d.dataset.pld; const y = scrollY; vPTHome(); scrollTo(0, y); return; }
     const t = e.target.closest('[data-dm],[data-ds]'); if (t) return t.dataset.dm != null ? dietTick(+t.dataset.dm) : dietSwap(+t.dataset.ds);
-    const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); if (b.dataset.a === 'go-diet') go('pt', 'diet'); if (b.dataset.a === 'plStart') planStart(+b.dataset.di); };
+    const ms = e.target.closest('[data-ms]'); if (ms) { MSEL = ms.dataset.ms; return keepScroll(); }
+    const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); if (b.dataset.a === 'go-diet') go('pt', 'diet'); if (b.dataset.a === 'go-meas') go('pt', 'meas'); if (b.dataset.a === 'plStart') planStart(+b.dataset.di);
+    if (b.dataset.a === 'ccW') return go('history', b.dataset.id);
+    if (b.dataset.a === 'ccAll') return cnSheet();
+    if (b.dataset.a === 'ccWel') return welcomeSheet();
+    if (b.dataset.a === 'rmPrev' || b.dataset.a === 'rmNext') { RMON += b.dataset.a === 'rmPrev' ? -1 : 1; return keepScroll(); } };
 }
 /* PT home: reports Abhinav writes after the form and after each Sunday check-in (newest first) */
 function ptReportCard() {
@@ -1559,6 +1583,205 @@ function ptReportCard() {
       const showForm = ids.includes('form') && wkIds.length < 3;
       return top.map(one).join('') + (showForm ? one('form', top.length) : '') + (!showForm && old.length ? `<details class="rp-old"><summary>${L(`Purani reports (${old.length})`, `Older reports (${old.length})`)}</summary>${old.map(k => one(k, 1)).join('')}</details>` : ''); })()}</div>`;
 }
+/* ---------- v98: coach touch (E), progress proof (F), plan end date + PT gold look (G), privacy ----------
+   pt/{uid}.welcome = { text, at, by }: the coach's welcome message (admin writes), shown once as a popup and on the coach card.
+   pt/{uid}/cnotes/{workoutId} = { text, at, by }: the coach's note on one finished workout (admin writes; History + coach card).
+   pt/{uid}/meas/{YYYY-MM} = { weightKg, waistCm, chestCm, hipsCm, armCm, thighCm, fatPct, note, at, updatedAt }: monthly body measurements (client writes). */
+const ym = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const monName = id => new Date(id + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+const monShort = id => new Date(id + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short' });
+const lsNum = k => { try { return +(localStorage.getItem(k) || 0); } catch (e) { return 0; } };
+const lsPut = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { } };
+/* [key, label, unit, min, max, required] */
+const MS = [['weightKg', 'Weight', 'kg', 25, 250, true], ['waistCm', 'Waist', 'cm', 40, 200, true], ['chestCm', 'Chest', 'cm', 50, 200], ['hipsCm', 'Hips', 'cm', 50, 200],
+  ['armCm', 'Arm', 'cm', 15, 70], ['thighCm', 'Thigh', 'cm', 25, 100], ['fatPct', 'Body fat', '%', 3, 60]];
+const measThis = () => PT && (PT.meas || []).find(m => m.id === ym());
+function measDue() { return isPT() && !RO() && !!PT && ptSubmitted() && !measThis(); }
+let MSEL = 'weightKg', RMON = 0;
+
+/* G: the client's plan end date, in one line */
+function planEndTxt() {
+  if (!ACC || ACC.admin) return '';
+  if (ACC.unlimited) return L('Unlimited plan', 'Unlimited plan');
+  if (!ACC.exp) return '';
+  const d = Math.ceil(daysLeft());
+  return d <= 0 ? L(`Plan khatam: ${accDate(ACC.exp)}`, `Plan ended: ${accDate(ACC.exp)}`)
+    : L(`${accDate(ACC.exp)} tak · ${d} din baaki`, `Till ${accDate(ACC.exp)} · ${d} day${d === 1 ? '' : 's'} left`);
+}
+
+/* E: coach notes + welcome */
+const cnOf = id => (PT && PT.cnotes && PT.cnotes[String(id)]) || null;
+const cnList = () => Object.entries((PT && PT.cnotes) || {}).map(([id, v]) => ({ id, ...v })).filter(x => x.text).sort((a, b) => (b.at || 0) - (a.at || 0));
+function coachCard() {
+  const W = PT.doc && PT.doc.welcome, N = cnList(), last = N[0], seenK = 'arclog_cnseen_' + USER.uid, isNew = !!last && last.at > lsNum(seenK);
+  if (last) lsPut(seenK, last.at);
+  const w = last && S.workouts.find(x => String(x.id) === last.id), end = planEndTxt();
+  const msg = last ? `<div class="cc-msg${isNew ? ' new' : ''}"><p class="cc-lab">💬 ${L('Workout par note', 'Note on a workout')}${w ? ` · <b>${esc(w.name)}</b>, ${fmtDate(w.start)}` : ''}${isNew ? ` <span class="rp-new">${L('Naya', 'New')}</span>` : ''}</p>
+      <p class="cc-tx" data-noi18n>${esc(last.text)}</p>
+      <div class="cc-acts">${w ? `<button class="btn alt sm" data-a="ccW" data-id="${esc(last.id)}" type="button">${L('Workout dekho', 'Open workout')}</button>` : ''}${N.length > 1 ? `<button class="linkb" data-a="ccAll" type="button">${L(`Saare notes (${N.length})`, `All notes (${N.length})`)}</button>` : ''}${W ? `<button class="linkb" data-a="ccWel" type="button">${L('Welcome message', 'Welcome message')}</button>` : ''}</div></div>`
+    : W ? `<div class="cc-msg"><p class="cc-lab">👋 ${L('Welcome message', 'Welcome message')}</p><p class="cc-tx" data-noi18n>${esc(W.text)}</p></div>`
+    : `<p class="small mute cc-empty">${L('Abhinav aapke workouts dekhte rahenge aur yahan notes likhenge.', 'Abhinav will look at your workouts and leave notes here.')}</p>`;
+  return `<div class="card coach-card"><div class="cc-h"><span class="cc-av" aria-hidden="true">AV</span><span class="sp"><b>Abhinav Vyas</b><span class="small">${L('Aapke coach', 'Your coach')}</span></span><span class="pt-gold-chip">PT</span></div>
+    ${end ? `<p class="cc-end">📅 ${L('Aapka plan', 'Your plan')}: <b>${esc(end)}</b></p>` : ''}
+    ${msg}${waBtn('coach', 'alt cc-wa')}</div>`;
+}
+function cnSheet() {
+  const N = cnList();
+  modal(`<p class="h" style="margin:0 0 10px">${L('Abhinav ke notes', 'Notes from Abhinav')}</p><div class="cn-all">${N.map(n => { const w = S.workouts.find(x => String(x.id) === n.id);
+      return `<div class="cn-i"><p class="small mute" style="margin:0">${w ? `<b>${esc(w.name)}</b> · ${fmtDate(w.start)}` : L('Workout hata diya gaya', 'Workout was deleted')} · ${n.at ? accDate(n.at) : ''}</p><p class="cn-tx" data-noi18n>${esc(n.text)}</p>${w ? `<button class="btn alt sm" data-w="${esc(n.id)}" type="button">${L('Workout dekho', 'Open workout')}</button>` : ''}</div>`; }).join('')}</div>
+    <button class="btn alt wide" data-a="x" type="button" style="margin-top:12px">${L('Band karo', 'Close')}</button>`,
+    (e, close) => { const w = e.target.closest('[data-w]'); if (w) { close(); return setTimeout(() => go('history', w.dataset.w), 30); } if (e.target.closest('[data-a=x]')) close(); });
+}
+function welcomeSheet() {
+  const W = PT && PT.doc && PT.doc.welcome; if (!W) return;
+  modal(`<div class="wel"><span class="cc-av big" aria-hidden="true">AV</span><p class="h" style="margin:10px 0 2px">${L('Abhinav ka message', 'A message from Abhinav')}</p><p class="small mute" style="margin:0 0 12px">${L('Aapke coach', 'Your coach')}${W.at ? ' · ' + accDate(W.at) : ''}</p>
+    <p class="wel-tx" data-noi18n>${esc(W.text)}</p><button class="btn wide" data-a="ok" type="button">${L('Chalo shuru karein 💪', "Let's start 💪")}</button></div>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
+}
+/* the welcome message pops up once when it arrives (and again only if the coach changes it) */
+function welcomeCheck() {
+  const W = PT && PT.doc && PT.doc.welcome; if (!isPT() || RO() || !W || !W.at || !USER || document.querySelector('.modal') || TOUR || LOCKED()) return;
+  const k = 'arclog_welseen_' + USER.uid; if (W.at <= lsNum(k)) return;
+  lsPut(k, W.at); welcomeSheet();
+}
+
+/* F: monthly body measurements */
+function vPTMeas() {
+  if (!PT) return ptLoading();
+  const D = ptDraft('meas'), v = D.v, edit = !!measThis(), id = ym();
+  const fld = ([k, t, u, lo, hi, req]) => `<div><label class="l" for="ms_${k}">${t} (${u})${req ? '' : ` <span class="mute small">${L('(zaroori nahi)', '(optional)')}</span>`}</label><input class="in" id="ms_${k}" data-f="${k}" type="number" inputmode="decimal" min="${lo}" max="${hi}" step="0.1" value="${esc(v[k])}">${fErr(k)}</div>`;
+  view.innerHTML = `${backBtn(edit ? L('Measurements edit karo', 'Edit measurements') : L('Body measurements', 'Body measurements'))}
+    <p class="small mute" style="margin:-4px 0 14px">${L(`${monName(id)} ke liye. Mahine me ek baar, subah naashte se pehle naapo.`, `For ${monName(id)}. Once a month, in the morning before breakfast.`)}</p>${ptDraftNote(D)}
+    <form class="pt-form" id="ptF" novalidate>
+    <fieldset class="card"><legend class="h">${L('Zaroori', 'Required')}</legend><div class="he-two ms-two">${fld(MS[0])}${fld(MS[1])}</div>
+      <p class="small mute ms-tip">${L('📏 Waist: naabhi (belly button) ki seedh me naapo. Saans normal chhodo, tape tight mat karo.', '📏 Waist: measure level with the belly button. Breathe out normally, keep the tape snug, not tight.')}</p></fieldset>
+    <fieldset class="card"><legend class="h">${L('Aur naap', 'More measurements')} <span class="mute small">${L('(zaroori nahi)', '(optional)')}</span></legend>
+      <div class="he-two ms-two">${fld(MS[2])}${fld(MS[3])}</div><div class="he-two ms-two">${fld(MS[4])}${fld(MS[5])}</div>${fld(MS[6])}
+      <p class="small mute ms-tip">${L('Chest: nipple ki seedh me. Hips: sabse chaudi jagah. Arm: right bicep ka beech, haath seedha. Thigh: right jaangh ka sabse mota hissa.', 'Chest: at nipple level. Hips: at the widest point. Arm: middle of the right bicep, arm straight. Thigh: thickest part of the right thigh.')}</p>
+      <label class="l" for="msN">Note <span class="mute small">${L('(zaroori nahi)', '(optional)')}</span></label><textarea class="in" id="msN" data-f="note" rows="2" maxlength="300" placeholder="${L('Jaise: aaj thoda bloated tha', 'For example: felt a bit bloated today')}">${esc(v.note)}</textarea></fieldset>
+    <button class="btn wide pt-cta" data-a="ptSave" type="button">${edit ? L('Changes save karo', 'Save changes') : L('Measurements bhejo', 'Send measurements')}</button></form>`;
+  ptWire();
+}
+/* which way is "better" for a measurement (weight follows the client's target) */
+function msGood(k, ch) {
+  if (!ch) return null;
+  const a = PT && PT.doc && PT.doc.a;
+  if (k === 'weightKg') return a && a.targetKg && a.weightKg && a.targetKg !== a.weightKg ? (a.targetKg < a.weightKg ? ch < 0 : ch > 0) : null;
+  if (k === 'waistCm' || k === 'hipsCm' || k === 'fatPct') return ch < 0;
+  if (k === 'armCm' || k === 'chestCm') return ch > 0;
+  return null;
+}
+/* a small line chart: values over labels (months) */
+function lineSvg(vals, labs) {
+  const W = 300, H = 90, pl = 8, pr = 8, pt = 14, pb = 18, lo = Math.min(...vals), hi = Math.max(...vals), n = vals.length;
+  const xy = (v, i) => [n === 1 ? W / 2 : pl + i * (W - pl - pr) / (n - 1), hi === lo ? (pt + H - pb) / 2 : pt + (hi - v) * (H - pt - pb) / (hi - lo)];
+  const P = vals.map(xy), d = P.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  return `<svg class="ms-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(labs.map((l, i) => monShort(l) + ' ' + vals[i]).join(', '))}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${P.map(([x, y], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i === n - 1 ? 4.5 : 3}"/>`).join('')}
+    ${P.map(([x], i) => i === 0 || i === n - 1 || n <= 6 ? `<text x="${x.toFixed(1)}" y="${H - 3}" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'}">${monShort(labs[i])}</text>` : '').join('')}</svg>`;
+}
+function measCard() {
+  const M = (PT.meas || []).filter(m => MS.some(([k]) => m[k] != null)), due = measDue(), ro = RO();
+  const dueHtml = due ? `<div class="ms-due"><span class="sp"><b>${L(`${monName(ym())} ke measurements baaki`, `${monName(ym())} measurements are due`)}</b><span class="small mute">${L('Weight aur waist zaroori, baaki chaho to. 2 minute.', 'Weight and waist are needed, the rest if you like. 2 minutes.')}</span>${ptDraftSign('meas')}</span><button class="btn sm" data-a="go-meas" type="button">${ptDraftGet('meas') ? L('Draft kholo', 'Open draft') : L('Bharo', 'Fill in')}</button></div>` : '';
+  const head = `<div class="row" style="align-items:center;margin-bottom:8px"><p class="h sp" style="margin:0">Body measurements</p>${measThis() && !ro ? `<button class="btn alt sm" data-a="go-meas" type="button">Edit</button>` : ''}</div>`;
+  if (!M.length) return `<div class="card ms-card">${head}${dueHtml || `<p class="small mute" style="margin:0">${L('Har mahine yahan aapka naap judega, graph ke saath.', 'Your measurements get added here every month, with a graph.')}</p>`}</div>`;
+  const have = MS.filter(([k]) => M.some(m => m[k] != null)); if (!have.some(x => x[0] === MSEL)) MSEL = have[0][0];
+  const [k, , u] = MS.find(x => x[0] === MSEL), pts = M.filter(m => m[k] != null).slice(-12), f = pts[0], l = pts[pts.length - 1], ch = kg1(l[k] - f[k]), good = msGood(k, ch);
+  const prev = M.length > 1 ? M[M.length - 2] : null, last = M[M.length - 1];
+  const rows = MS.filter(([kk]) => last[kk] != null).map(([kk, t, uu]) => { const d = prev && prev[kk] != null ? kg1(last[kk] - prev[kk]) : null, g = msGood(kk, d);
+    return `<div class="mz-row"><span>${t}</span><b>${kg1(last[kk])} <small>${uu}</small></b><i class="${g === true ? 'ok' : g === false ? 'bad' : ''}">${d ? (d > 0 ? '+' : '') + d : d === 0 ? '0' : '—'}</i></div>`; }).join('');
+  return `<div class="card ms-card">${head}${dueHtml}
+    <div class="ms-chips" role="radiogroup" aria-label="${L('Kaunsa naap', 'Which measurement')}">${have.map(([kk, t]) => `<button type="button" role="radio" aria-checked="${kk === MSEL}" data-ms="${kk}">${t}</button>`).join('')}</div>
+    <div class="ms-now"><b>${kg1(l[k])}<i>${u}</i></b>${pts.length > 1 ? `<span class="${good === true ? 'ok' : good === false ? 'bad' : ''}">${ch > 0 ? '+' : ''}${ch} ${u} · ${L(`${monShort(f.id)} se`, `since ${monShort(f.id)}`)}</span>` : `<span class="mute">${monName(l.id)}</span>`}</div>
+    ${pts.length > 1 ? lineSvg(pts.map(p => p[k]), pts.map(p => p.id)) : ''}
+    <p class="ms-sub">${L(`${monName(last.id)} ka naap`, `${monName(last.id)} measurements`)}${prev ? ` <span class="mute">· ${L(`${monShort(prev.id)} se badlav`, `change since ${monShort(prev.id)}`)}</span>` : ''}</p><div class="mz-rows">${rows}</div></div>`;
+}
+
+/* F: monthly report card (this month so far, or an earlier month) */
+function monthStats(off) {
+  const d0 = new Date(); d0.setDate(1); d0.setHours(0, 0, 0, 0); d0.setMonth(d0.getMonth() + off);
+  const d1 = new Date(d0); d1.setMonth(d1.getMonth() + 1);
+  const a = d0.getTime(), b = d1.getTime(), id = ym(d0), ws = S.workouts.filter(w => w.start >= a && w.start < b), runs = S.runs.filter(r => String(r.date || '').slice(0, 7) === id);
+  const days = new Set(ws.map(w => ymd(new Date(w.start)))).size, sets = ws.reduce((x, w) => x + setsOf(w), 0), vol = ws.reduce((x, w) => x + volOf(w), 0);
+  const km = ws.reduce((x, w) => x + kmOf(w), 0) + runs.reduce((x, r) => x + (+r.km || 0), 0), prs = ws.reduce((x, w) => x + (w.prs || []).length, 0);
+  const cis = ((PT && PT.checks) || []).filter(c => String(c.id).slice(0, 7) === id);
+  const energy = cis.length ? kg1(cis.reduce((x, c) => x + (+c.energy || 0), 0) / cis.length) : null;
+  const dp = cis.filter(c => c.dietPct != null), diet = dp.length ? Math.round(dp.reduce((x, c) => x + c.dietPct, 0) / dp.length) : null;
+  const per = (PT && PT.doc && PT.doc.a && PT.doc.a.daysPerWeek) || 0, end = Math.min(b, Date.now()), weeks = Math.max(1, (end - a) / (7 * 864e5)), target = per ? Math.max(1, Math.round(per * Math.min(weeks, (b - a) / (7 * 864e5)))) : 0;
+  const ms = ((PT && PT.meas) || []).find(m => m.id === id), pm = ((PT && PT.meas) || []).filter(m => m.id < id).slice(-1)[0];
+  return { id, days, sets, vol, km, prs, cis, energy, diet, target, score: target ? Math.min(100, Math.round(days / target * 100)) : null, ms, pm, cur: off === 0, n: ws.length };
+}
+function monthCard() {
+  const first = new Date(Math.min((PT.doc && PT.doc.submittedAt) || Date.now(), ...S.workouts.map(w => w.start))), now = new Date();
+  const minOff = (first.getFullYear() - now.getFullYear()) * 12 + first.getMonth() - now.getMonth();
+  RMON = Math.max(minOff, Math.min(0, RMON));
+  const M = monthStats(RMON), P = monthStats(RMON - 1);
+  const dl = (x, y, unit = '') => y ? `<i class="${x >= y ? 'ok' : 'bad'}">${x >= y ? '▲' : '▼'} ${L('pichle mahine', 'last month')}: ${y}${unit}</i>` : '';
+  const tile = (v, lab, extra = '') => `<div class="mr-t"><b>${v}</b><span>${lab}</span>${extra}</div>`;
+  const wch = M.ms && M.pm && M.ms.weightKg != null && M.pm.weightKg != null ? kg1(M.ms.weightKg - M.pm.weightKg) : M.cis.length > 1 ? kg1(M.cis[M.cis.length - 1].weightKg - M.cis[0].weightKg) : null;
+  const wst = M.ms && M.pm && M.ms.waistCm != null && M.pm.waistCm != null ? kg1(M.ms.waistCm - M.pm.waistCm) : null;
+  const ring = M.score == null ? '' : `<div class="mr-ring" style="--p:${M.score}"><b>${M.score}<i>%</i></b><span>${L('Consistency', 'Consistency')}</span></div>`;
+  return `<div class="card mr-card"><div class="mr-h"><button class="icon-btn sm" data-a="rmPrev" type="button" aria-label="${L('Pichla mahina', 'Previous month')}" ${RMON <= minOff ? 'disabled' : ''}>‹</button>
+      <span class="sp"><span class="small mute">${L('Mahine ka report card', 'Monthly report card')}</span><b>${monName(M.id)}${M.cur ? ` <small class="mute">${L('(ab tak)', '(so far)')}</small>` : ''}</b></span>
+      <button class="icon-btn sm" data-a="rmNext" type="button" aria-label="${L('Agla mahina', 'Next month')}" ${RMON >= 0 ? 'disabled' : ''}>›</button></div>
+    <div class="mr-top">${ring}<div class="mr-big"><b>${M.days}</b><span>${L('din workout kiya', 'days worked out')}${M.target ? ` · ${L('target', 'target')} ${M.target}` : ''}</span>${dl(M.days, P.days)}</div></div>
+    <div class="mr-grid">${tile(M.sets, 'Sets')}${M.vol ? tile(Math.round(M.vol).toLocaleString('en-IN'), 'kg volume') : ''}${M.km ? tile(kg1(M.km), 'km run') : ''}${tile(M.prs, L('naye PR', 'new PRs'))}
+      ${M.energy != null ? tile(M.energy + '/5', L('avg energy', 'avg energy')) : ''}${M.diet != null ? tile(M.diet + '%', L('diet follow', 'diet followed')) : ''}
+      ${wch != null ? tile((wch > 0 ? '+' : '') + wch + ' kg', L('weight badla', 'weight change')) : ''}${wst != null ? tile((wst > 0 ? '+' : '') + wst + ' cm', L('waist badli', 'waist change')) : ''}</div>
+    ${M.n ? '' : `<p class="small mute" style="margin:8px 0 0">${L('Is mahine abhi koi workout nahi.', 'No workouts this month yet.')}</p>`}</div>`;
+}
+
+/* F: milestones (gold when earned; a toast when a new one comes) */
+function msDefs() {
+  const W = S.workouts.length, prs = S.workouts.reduce((x, w) => x + (w.prs || []).length, 0);
+  const runKm = [...S.runs.map(r => +r.km || 0), ...S.workouts.flatMap(w => w.items.flatMap(it => it.sets.filter(s => s.done && s.km).map(s => +s.km)))];
+  const longest = runKm.length ? Math.max(...runKm) : 0, cis = ((PT && PT.checks) || []).length, mss = ((PT && PT.meas) || []).length;
+  /* most weeks in a row with at least one workout */
+  const wk = [...new Set(S.workouts.map(w => sundayOf(new Date(w.start)).getTime()))].sort((a, b) => a - b);
+  let best = 0, run = 0; wk.forEach((t, i) => { run = i && Math.round((t - wk[i - 1]) / 864e5) === 7 ? run + 1 : 1; best = Math.max(best, run); });
+  const a = PT && PT.doc && PT.doc.a, lastW = (() => { const m = ((PT && PT.meas) || []).filter(x => x.weightKg != null).slice(-1)[0], c = ((PT && PT.checks) || []).slice(-1)[0];
+    return m && (!c || m.updatedAt >= c.updatedAt) ? m.weightKg : c ? c.weightKg : null; })();
+  const goal = a && a.targetKg && a.weightKg && a.targetKg !== a.weightKg && lastW != null && (a.targetKg < a.weightKg ? lastW <= a.targetKg : lastW >= a.targetKg);
+  return [['w1', '🏁', L('Pehla workout', 'First workout'), W, 1], ['w10', '💪', '10 workouts', W, 10], ['w25', '🔥', '25 workouts', W, 25], ['w50', '⚡', '50 workouts', W, 50], ['w100', '🏆', '100 workouts', W, 100],
+    ['wk4', '📅', L('4 hafte lagatar', '4 weeks in a row'), best, 4], ['wk12', '🗓️', L('12 hafte lagatar', '12 weeks in a row'), best, 12], ['pr10', '🥇', '10 PRs', prs, 10],
+    ['r5', '🏃', L('5 km ki run', '5 km run'), longest, 5], ['r10', '🏃', L('10 km ki run', '10 km run'), longest, 10], ['r21', '🎽', 'Half marathon', longest, 21.1],
+    ['ci4', '✅', '4 check-ins', cis, 4], ['ci12', '🧭', '12 check-ins', cis, 12], ['ms3', '📏', L('3 mahine ka naap', '3 months measured'), mss, 3], ['goal', '🎯', L('Target weight', 'Target weight'), goal ? 1 : 0, 1]]
+    .map(([id, ic, t, cur, max]) => ({ id, ic, t, cur, max, done: cur >= max }));
+}
+function msCard() {
+  const D = msDefs(), n = D.filter(x => x.done).length;
+  return `<div class="card ms-badges"><div class="row" style="align-items:center;margin-bottom:10px"><p class="h sp" style="margin:0">${L('Milestones', 'Milestones')}</p><span class="small mute">${n}/${D.length}</span></div>
+    <div class="mb-grid">${D.map(x => `<div class="mb${x.done ? ' on' : ''}" role="img" aria-label="${esc(x.t)}: ${x.done ? L('mil gaya', 'earned') : L(`${kg1(Math.min(x.cur, x.max))} / ${x.max}`, `${kg1(Math.min(x.cur, x.max))} of ${x.max}`)}"><span class="mb-ic" aria-hidden="true">${x.ic}</span><b>${esc(x.t)}</b><small>${x.done ? '✓' : `${kg1(Math.min(x.cur, x.max))}/${x.max}`}</small></div>`).join('')}</div></div>`;
+}
+function msCheck() {
+  if (!isPT() || !USER || !S || LOCKED()) return;
+  const k = 'arclog_ms_' + USER.uid, got = msDefs().filter(x => x.done).map(x => x.id);
+  let seen = null; try { seen = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { }
+  try { localStorage.setItem(k, JSON.stringify(got)); } catch (e) { }
+  if (!Array.isArray(seen)) return;   /* first time on this phone: keep the old ones quietly */
+  const fresh = msDefs().filter(x => x.done && !seen.includes(x.id));
+  if (fresh.length) toast(`🏅 ${L('Naya milestone', 'New milestone')}: ${fresh.map(x => x.t).join(', ')}`);
+}
+
+/* privacy note (More page, and the login screen) */
+function privHtml() {
+  const li = (h, p) => `<div class="pv-i"><b>${h}</b><p>${p}</p></div>`;
+  return `<div class="pvn">
+    ${li(L('Kya save hota hai', 'What is saved'), L('Aapka email, naam, age, gender aur mobile number. Aapke workouts, runs aur saved workouts. PT clients ka assessment form (injury, medical issues, aadatein), diet form, Sunday check-in, body measurements aur meal ticks.', 'Your email, name, age, gender and mobile number. Your workouts, runs and saved workouts. For PT clients: the assessment form (injuries, medical issues, habits), the diet form, Sunday check-ins, body measurements and meal ticks.'))}
+    ${li(L('Kaun dekh sakta hai', 'Who can see it'), L('Sirf aap aur aapke coach Abhinav Vyas (admin app se). Koi doosra user aapka data nahi dekh sakta. Data Google Firebase ke servers par save hota hai, login aur security rules ke peeche.', 'Only you and your coach Abhinav Vyas (through the admin app). No other user can see your data. It is stored on Google Firebase servers, behind your login and security rules.'))}
+    ${li(L('Share link', 'Share links'), L('Jab aap koi workout share karte ho, link wale ko sirf us workout ki exercises aur notes dikhte hain, aapka baaki data nahi.', 'When you share a workout, people with the link see only that workout\'s exercises and notes, not the rest of your data.'))}
+    ${li(L('Kya nahi hota', 'What we never do'), L('Aapka data becha nahi jata, ads ke liye use nahi hota aur kisi company ke saath share nahi hota.', 'Your data is never sold, never used for ads and never shared with any company.'))}
+    ${li(L('Phone par', 'On your phone'), L('App bina internet ke chale, isliye aapke data ki ek copy is phone par bhi rehti hai. Logout karne ke baad bhi wo copy phone par rehti hai, jab tak browser ka data clear na karo.', 'So the app works offline, a copy of your data is also kept on this phone. It stays there after logout until you clear the browser\'s data.'))}
+    ${li(L('Aapke haath me', 'In your hands'), L('More → Profile me: Backup download, "Saara data mitao" aur "Account delete karo". Account delete karne par workouts, PT form, check-ins aur saara online data hamesha ke liye mit jata hai. Sirf approval record (naam, number, plan ki tareekh) Abhinav ke paas rehta hai, taaki pata rahe ki account band hua.', 'In More → Profile: download a backup, "Delete all data" and "Delete account". Deleting the account removes your workouts, PT forms, check-ins and all online data for good. Only the approval record (name, number, plan dates) stays with Abhinav, so he knows the account was closed.'))}
+  </div>`;
+}
+function vPrivacy() {
+  view.innerHTML = `${backBtn(L('Privacy note', 'Privacy note'))}<div class="card">${privHtml()}</div>
+    <div class="card"><p class="h" style="margin-top:0">${L('Koi sawaal?', 'Any questions?')}</p><p class="small mute" style="margin:0 0 10px">${L('Apne data ke baare me kuch bhi poochna ho ya kuch hatwana ho, Abhinav ko WhatsApp karo.', 'For any question about your data, or to get something removed, message Abhinav on WhatsApp.')}</p>${waBtn('privacy') || `<p class="small mute" style="margin:0">${L('Abhinav Vyas se contact karo.', 'Contact Abhinav Vyas.')}</p>`}</div>`;
+  view.onclick = e => { if (e.target.closest('[data-a=back]')) history.back(); };
+}
+/* login screen: the same note in a sheet */
+(() => { const b = document.getElementById('aPriv'); if (b) b.onclick = () => modal(`<p class="h" style="margin:0 0 6px">${L('Privacy note', 'Privacy note')}</p>${privHtml()}<button class="btn alt wide" data-a="x" type="button" style="margin-top:12px">${L('Band karo', 'Close')}</button>`, (e, close) => { if (e.target.closest('[data-a=x]')) close(); }); })();
+
 /* PT home: the form as numbers + tags + health rows */
 function ptFormCard(a, ro) {
   const d = a.targetKg && a.weightKg ? kg1(a.targetKg - a.weightKg) : 0, none = arr => !arr || !arr.length || arr.includes('none');
@@ -1714,6 +1937,10 @@ function ptCheck() {
     const wt = num(v.water); if (!(wt >= 0.5 && wt <= 8)) E.water = L('Paani 0.5 se 8 litre ke beech likho.', 'Water: 0.5 to 8 litres.');
     const te = num(v.tea); if (!(Number.isInteger(te) && te >= 0 && te <= 15)) E.tea = L('Chai / coffee 0 se 15 cup ke beech likho.', 'Tea / coffee: 0 to 15 cups.');
     if (!v.supps.length) E.supps = L('Koi supplement nahi to "None" chuno.', 'If none, pick "None".'); else if (v.supps.includes('other') && String(v.suppNote).trim().length < 3) E.supps = L('"Other" chuna hai to note me likho kaunsa.', 'You picked "Other": write which one.');
+  } else if (PTD.kind === 'meas') {
+    for (const [k, t, u, lo, hi, req] of MS) { const s = String(v[k] ?? '').trim(), n = num(s);
+      if (s === '') { if (req) E[k] = L(`${t} likho.`, `Enter your ${t.toLowerCase()}.`); }
+      else if (!(n >= lo && n <= hi)) E[k] = L(`${t} ${lo} se ${hi} ${u} ke beech likho.`, `${t}: ${lo} to ${hi} ${u}.`); }
   } else {
     const w = num(v.weightKg); if (!(w >= 25 && w <= 250)) E.weightKg = 'Weight 25 se 250 kg ke beech likho.';
     if (!v.energy) E.energy = 'Energy chuno (1 se 5).';
@@ -1746,6 +1973,12 @@ async function ptSave(noNav) {
       const r = await window.cloudPT.saveDF(f, first);
       PT.dietForm = { f, at: first ? Date.now() : PT.dietForm.at, updatedAt: Date.now() }; ptKeep(); PTD = null; ptDraftDrop('diet');
       toast(r === 'queued' ? L('Phone me save hua, net aate hi Abhinav ko chala jayega', 'Saved on the phone; it goes to Abhinav when you are online') : first ? L('Diet form Abhinav ko chala gaya ✓', 'Diet form sent to Abhinav ✓') : L('Diet form save ho gaya ✓', 'Diet form saved ✓'));
+    } else if (PTD.kind === 'meas') {
+      const id = ym(), old = measThis(), c = { note: clip(v.note, 300) };
+      for (const [k] of MS) { const s = String(v[k] ?? '').trim(); c[k] = s === '' ? null : kg1(ptNum(s)); }
+      const r = await window.cloudPT.meas(id, c, !old);
+      PT.meas = [...(PT.meas || []).filter(x => x.id !== id), { ...c, id, at: old ? old.at : Date.now(), updatedAt: Date.now() }].sort((x, y) => x.id < y.id ? -1 : 1); ptKeep(); PTD = null; ptDraftDrop('meas');
+      toast(r === 'queued' ? L('Phone me save hua, net aate hi chala jayega', 'Saved on the phone; it goes up when you are online') : L('Measurements save ho gaye ✓', 'Measurements saved ✓'));
     } else {
       const id = ymd(sundayOf()), old = ptThisCi();
       const c = { week: old ? old.week : PT.checks.filter(x => x.id < id).length + 1, weightKg: kg1(ptNum(v.weightKg)), energy: +v.energy, pain: !!v.pain, painNote: v.pain ? clip(v.painNote, 500) : '',
@@ -2831,6 +3064,7 @@ function pickMonth(minY, cur) {
   m.querySelector('#mpY').onchange = e => setY(e.target.value);
 }
 function vHistory() {
+  if (isPT()) ptLoad();
   const now = new Date(), cur = new Date(now.getFullYear(), now.getMonth(), 1);
   if (!histMonth) { try { const k = +sessionStorage.getItem('arc_hm'); histMonth = k && isFinite(k) ? new Date(k) : cur; } catch (e) { histMonth = cur; } }
   if (!(histMonth instanceof Date) || isNaN(histMonth)) histMonth = cur;
@@ -2865,7 +3099,7 @@ function vHistory() {
   html += ws.length ? ws.map(w => { const d = new Date(w.start), names = w.items.map(it => exById(it.ex).name), prs = (w.prs || []).length;
     return `<button class="hist-card" data-id="${w.id}" type="button">
       <span class="hc-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></span>
-      <span class="hc-main"><span class="hc-top"><b class="hc-name">${esc(w.name)}</b>${prs ? `<span class="chip pr">🏆 ${prs}</span>` : ''}<span class="hc-time">${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span></span>
+      <span class="hc-main"><span class="hc-top"><b class="hc-name">${esc(w.name)}</b>${prs ? `<span class="chip pr">🏆 ${prs}</span>` : ''}${cnOf(w.id) ? `<span class="chip cn" title="${L('Coach ka note', 'Coach note')}" aria-label="${L('Coach ka note', 'Coach note')}">💬</span>` : ''}<span class="hc-time">${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span></span>
         <span class="hc-chips"><span>⏱ ${fmtDur((w.end - w.start) / 1000)}</span><span>${setsOf(w)} sets</span>${volOf(w) ? `<span>${kg(volOf(w))} kg</span>` : ''}</span>
         <span class="hc-ex">${names.map(esc).join(' · ') || 'Koi exercise nahi'}</span></span>
       <span class="hc-go" aria-hidden="true">›</span></button>`; }).join('')
@@ -2883,6 +3117,8 @@ function vHistory() {
 let SID = [];
 function vDetail() {
   const w = S.workouts.find(x => x.id === sub); if (!w) return go('history');
+  if (isPT()) ptLoad();
+  const cn = cnOf(w.id);
   const d = new Date(w.start);
   view.innerHTML = `<button class="back-link" data-a="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Wapas</button>
     <section class="det-hero">
@@ -2891,6 +3127,7 @@ function vDetail() {
       <div class="det-stats"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(w)}</b><span>💪 Sets</span></div><div><b>${bigStat(w)[0]}</b><span>${bigStat(w)[2]} ${bigStat(w)[1]}</span></div></div>
     </section>
     ${(w.prs || []).length ? `<div class="det-prs"><b>🏆 Naye record</b>${w.prs.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+    ${cn ? `<div class="card cn-card"><div class="cn-h"><span class="cc-av sm" aria-hidden="true">AV</span><span class="sp"><b>${L('Abhinav ka note', 'Note from Abhinav')}</b><span class="small mute">${cn.at ? accDate(cn.at) : ''}</span></span></div><p class="cn-tx" data-noi18n>${esc(cn.text)}</p></div>` : ''}
     <div class="det-list">${(SID = ssInfo(w.items)) && w.items.map((it, k) => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
       const key = s => setKey(T, s), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
@@ -3271,7 +3508,7 @@ addEventListener('appinstalled', () => { window.__instP = null; if (tab === 'mor
 function vMore() {
   const isProf = sub === 'profile', P = S.profile;
   view.innerHTML = isProf ? `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">Profile</p></div>
-    <section class="prof-hero"><span class="ph-av">${esc(P ? initials(P.name) : '🙂')}</span><div class="sp"><b>${esc(P ? P.name : 'Naam nahi diya')}</b>
+    <section class="prof-hero"><span class="ph-av">${esc(P ? initials(P.name) : '🙂')}</span><div class="sp"><b>${esc(P ? P.name : 'Naam nahi diya')}${isPT() ? ' <span class="pt-gold-chip">PT</span>' : ''}</b>
       <span class="small mute">${P ? [P.age ? P.age + ' years' : '', P.gender ? gLab(P.gender) : ''].filter(Boolean).join(' · ') || '' : 'Profile adhoori hai'}</span>${P && P.phone ? `<span class="small mute">📞 ${esc(fmtPhone(P.phone))}</span>` : P ? '<span class="small" style="color:var(--yel)">Mobile number nahi diya</span>' : ''}<span class="small mute ph-mail">${esc(USER ? USER.email : '')}</span></div>
       ${RO() ? '' : `<button class="btn alt sm" data-a="pfEdit" type="button">${P ? 'Edit' : 'Bharo'}</button>`}</section>
     ${planCard()}
@@ -3300,8 +3537,11 @@ function vMore() {
     ${socialCard()}
     ${RO() ? '' : `<div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
       <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
+    <div class="card"><p class="h" style="margin-top:0">${L('Privacy', 'Privacy')}</p><p class="small mute" style="margin:0 0 10px">${L('Aapka data kaun dekh sakta hai, kya save hota hai aur use kaise mitayein.', 'Who can see your data, what is saved and how to delete it.')}</p>
+      <button class="btn alt wide" data-a="privacy" type="button">🔒 ${L('Privacy note padho', 'Read the privacy note')}</button></div>
     ${installCard()}`;
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a],[data-os]'); if (!b) return;
+    if (b.dataset.a === 'privacy') return go('more', 'privacy');
     if (b.dataset.a === 'lang') { if (b.dataset.l !== LANG) window.setLang(b.dataset.l); return; }
     if (b.dataset.a === 'shareList') return go('more', 'share');
     if (b.dataset.a === 'tour') return tourStart();

@@ -591,6 +591,7 @@
     "Password bhool gaye?":"Forgot password?",
     "← Login par wapas":"← Back to login",
     "Aapka data sirf aapke account me rehta hai. Koi aur nahi dekh sakta.":"Your data stays only in your account. No one else can see it.",
+    "Aapka data sirf aap aur aapke coach Abhinav dekh sakte hain.":"Only you and your coach Abhinav can see your data.",
     "{} years · Batana nahi":"{} years · Prefer not to say",
     "{}: note likho":"{}: write a note",
     "jaan lein":"get to know you",

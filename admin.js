@@ -32,7 +32,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=97', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=98', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -343,6 +343,74 @@ function rpSheet(c, id, title, R) {
       close(); if (PAGE && PAGE.id === c.id && PAGE.sec === 'pt') secPT(c, $('cpBody')); }
     catch (x) { (ok || del).disabled = false; err.textContent = x && x.code === 'permission-denied' ? 'Permission nahi mili: naye Firestore rules publish karo.' : 'Save nahi hua. Internet check karke dobara try karo.'; } });
 }
+/* v98: coach notes on workouts (pt/{uid}/cnotes/{workoutId}), the welcome message (pt/{uid}.welcome), monthly measurements (pt/{uid}/meas/{YYYY-MM}) */
+const CNCACHE = new Map(), MSCACHE = new Map();
+async function loadCN(c) {
+  let N = CNCACHE.get(c.id); if (N) return N;
+  try { const s = await getDocs(collection(db, 'pt', c.id, 'cnotes')); N = new Map(s.docs.map(d => { const v = d.data(); return [d.id, { text: String(v.text || ''), at: tsMs(v.at) }]; })); }
+  catch (x) { N = new Map(); N.err = x && x.code === 'permission-denied' ? 'rules' : 'net'; return N; }
+  CNCACHE.set(c.id, N); return N;
+}
+async function loadMS(c) {
+  let M = MSCACHE.get(c.id); if (M) return M;
+  try { const s = await getDocs(collection(db, 'pt', c.id, 'meas')); M = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.id < b.id ? -1 : 1); }
+  catch (x) { M = []; M.err = x && x.code === 'permission-denied' ? 'rules' : 'net'; return M; }
+  MSCACHE.set(c.id, M); return M;
+}
+const MSL = [['weightKg', 'Weight', 'kg'], ['waistCm', 'Waist', 'cm'], ['chestCm', 'Chest', 'cm'], ['hipsCm', 'Hips', 'cm'], ['armCm', 'Arm', 'cm'], ['thighCm', 'Thigh', 'cm'], ['fatPct', 'Body fat', '%']];
+const monA = id => new Date(id + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+function msHtml(M) {
+  if (M.err) return `<p class="alert-s">${M.err === 'rules' ? 'Measurements ke liye naye Firestore rules publish karne hain.' : 'Measurements load nahi hue. ↻ dabao.'}</p>`;
+  if (!M.length) return '<p class="meta">Client ne abhi koi measurement nahi bhara. Har mahine client ke PT tab me ye form khulta hai.</p>';
+  const cols = MSL.filter(([k]) => M.some(m => m[k] != null)), rows = M.slice().reverse().slice(0, 12);
+  return `<div class="ms-tb" role="table"><div class="ms-tr hd" role="row"><span role="columnheader">Mahina</span>${cols.map(([, t, u]) => `<span role="columnheader">${t}<small>${u}</small></span>`).join('')}</div>
+    ${rows.map((m, i) => { const p = rows[i + 1]; return `<div class="ms-tr" role="row"><span role="cell">${monA(m.id)}</span>${cols.map(([k]) => { const d = p && m[k] != null && p[k] != null ? k1(m[k] - p[k]) : null;
+      return `<span role="cell">${m[k] != null ? k1(m[k]) : '—'}${d ? `<i class="${d < 0 ? 'dn' : 'up'}">${d > 0 ? '+' : ''}${d}</i>` : ''}</span>`; }).join('')}</div>${m.note ? `<p class="ms-nt">"${esc(m.note)}"</p>` : ''}`; }).join('')}</div>`;
+}
+const WEL_DEF = c => `Namaste ${(dispName(c) || '').split(' ')[0] || ''}! 🙏
+Personal Training me aapka swagat hai. Main Abhinav, aapka coach.
+
+PT tab me aapko sab milega: assessment form, mera banaya plan, diet aur har Sunday ka check-in. Workouts app me log karte rehna, main dekhta rahunga aur notes likhunga.
+
+Koi bhi sawaal ho to WhatsApp karo. Chalo shuru karte hain! 💪`;
+/* the welcome message the client sees once as a popup and then on the coach card */
+function welSheet(c, after) {
+  const P = ptDoc(c), W = P && P.welcome && P.welcome.text ? P.welcome : null;
+  const { m, close } = sheet(`<h2>Welcome message</h2><p class="meta">${W ? 'Badloge to client ko dobara popup me dikhega.' : 'Client ko app kholte hi ek baar popup me dikhega, phir uske PT tab me coach card par rahega.'}</p>
+    <textarea class="in rp-in" maxlength="1500" rows="10" aria-label="Welcome message">${esc(W ? W.text : WEL_DEF(c))}</textarea>
+    <p class="meta rp-n"></p><p class="err" role="alert"></p>
+    <div class="two"><button class="btn alt" type="button" data-x>${W ? 'Band karo' : 'Baad me'}</button><button class="btn" type="button" data-ok>${W ? 'Save karo' : 'Bhejo'}</button></div>
+    ${W ? '<button class="btn red wide" type="button" data-del style="margin-top:8px">Message hatao</button>' : ''}`);
+  const ta = m.querySelector('textarea'), n = m.querySelector('.rp-n'), err = m.querySelector('.err'); const cnt = () => { n.textContent = `${ta.value.length}/1500`; }; cnt(); ta.oninput = () => { cnt(); err.textContent = ''; };
+  m.addEventListener('click', async e => {
+    const ok = e.target.closest('[data-ok]'), del = e.target.closest('[data-del]'); if (!ok && !del) return;
+    const text = del ? '' : ta.value.trim(); if (!del && text.length < 5) { err.textContent = 'Message me kuch likho (kam se kam 5 akshar).'; return; }
+    (ok || del).disabled = true;
+    try { const welcome = text ? { text, at: serverTimestamp(), by: USER.email } : null;
+      await setDoc(doc(db, 'pt', c.id), { welcome }, { merge: true });
+      PTM.set(c.id, { ...(ptDoc(c) || {}), welcome: text ? { text, at: now() } : null });
+      toast(text ? 'Welcome message chala gaya ✓' : 'Welcome message hata diya'); close(); if (after) after(); else if (PAGE && PAGE.id === c.id && PAGE.sec === 'pt') secPT(c, $('cpBody')); }
+    catch (x) { (ok || del).disabled = false; err.textContent = x && x.code === 'permission-denied' ? 'Permission nahi mili: naye Firestore rules publish karo.' : 'Save nahi hua. Internet check karke dobara try karo.'; } });
+}
+/* the coach's note on one finished workout of a client */
+function cnSheetA(c, w, N) {
+  const r = N.get(String(w.id));
+  const { m, close } = sheet(`<h2>Coach note</h2><p class="meta">${esc(w.name || 'Workout')} · ${dts(w.start)}. Client ko History me is workout par aur PT tab ke coach card par dikhega.</p>
+    <textarea class="in rp-in" maxlength="1000" rows="6" placeholder="Jaise: Bench me aaj achha control tha. Agli baar 2.5 kg badhao, aur last set me 2 reps reserve rakho." aria-label="Coach note">${esc(r ? r.text : '')}</textarea>
+    <p class="meta rp-n"></p><p class="err" role="alert"></p>
+    <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Save karo</button></div>
+    ${r ? '<button class="btn red wide" type="button" data-del style="margin-top:8px">Note hatao</button>' : ''}`);
+  const ta = m.querySelector('textarea'), n = m.querySelector('.rp-n'), err = m.querySelector('.err'); const cnt = () => { n.textContent = `${ta.value.length}/1000`; }; cnt(); ta.oninput = () => { cnt(); err.textContent = ''; };
+  m.addEventListener('click', async e => {
+    const ok = e.target.closest('[data-ok]'), del = e.target.closest('[data-del]'); if (!ok && !del) return;
+    const text = del ? '' : ta.value.trim(); if (!del && text.length < 3) { err.textContent = 'Note me kuch likho (kam se kam 3 akshar).'; return; }
+    (ok || del).disabled = true;
+    try { const ref = doc(db, 'pt', c.id, 'cnotes', String(w.id));
+      if (text) { await setDoc(ref, { text, at: serverTimestamp(), by: USER.email }); N.set(String(w.id), { text, at: now() }); toast('Note save ho gaya ✓ Client ko dikhega.'); }
+      else { await deleteDoc(ref); N.delete(String(w.id)); toast('Note hata diya'); }
+      close(); if (PAGE && PAGE.id === c.id && PAGE.sec === 'wk') secWorkouts(c, $('cpBody')); }
+    catch (x) { (ok || del).disabled = false; err.textContent = x && x.code === 'permission-denied' ? 'Permission nahi mili: naye Firestore rules publish karo.' : 'Save nahi hua. Internet check karke dobara try karo.'; } });
+}
 /* training numbers between two times */
 function stats(W, from, to) {
   const ws = W.ws.filter(w => w.start >= from && w.start < to).sort((a, b) => a.start - b.start);
@@ -407,6 +475,8 @@ function weekPrompt(c, P, W, L) {
 - How last week's plan felt: ${PTL.fb[last.feedback] || last.feedback}${last.feedbackNote ? ` — "${last.feedbackNote}"` : ''}
 ${last.dietPct != null ? `- Diet plan followed: ${last.dietPct}% of planned meals ticked (${last.dietDone}/${last.dietTot})
 ` : ''}- Available next week: ${last.nextDays} day${last.nextDays === 1 ? '' : 's'}${last.nextNote ? ` — "${last.nextNote}"` : ''}` : 'SUNDAY CHECK-IN\n- No check-in filled yet.';
+  const MSx = MSCACHE.get(c.id) || [], m1 = MSx[MSx.length - 1], m0 = MSx.length > 1 ? MSx[MSx.length - 2] : null;
+  const msLine = m1 ? `\nBODY MEASUREMENTS (${monA(m1.id)}${m0 ? `, change vs ${monA(m0.id)}` : ''})\n- ${MSL.filter(([k]) => m1[k] != null).map(([k, t, u]) => `${t} ${k1(m1[k])} ${u}${m0 && m0[k] != null ? ` (${m1[k] - m0[k] >= 0 ? '+' : ''}${k1(m1[k] - m0[k])})` : ''}`).join(' | ')}${m1.note ? ` — "${m1.note}"` : ''}\n` : '';
   return `WEEKLY UPDATE — ${a.name}, Week ${wk || 1}
 Keep using the same client profile and all injury / medical constraints from earlier in this chat.
 
@@ -418,7 +488,7 @@ ${sess ? 'Sessions:\n' + sess + '\n' : ''}- New personal records: ${cur.prs.leng
 ${runs ? runs + '\n' : ''}- Compared with the 7 days before: workouts ${cur.days} (was ${prev.days}), sets ${cur.sets} (was ${prev.sets})${prev.vol ? `, volume ${pct(cur.vol, prev.vol)}` : ''}${cur.km || prev.km ? `, run km ${k1(cur.km)} (was ${k1(prev.km)})` : ''}
 
 ${ci}
-
+${msLine}
 TASK
 Give the Week ${(wk || 1) + 1} plan. Start with 2-3 short lines on what you changed from last week and why (based on the data above). Same format and Hinglish style as before.`;
 }
@@ -449,8 +519,8 @@ async function secPT(c, body) {
       ${P && P.requestAt ? `<p class="pt-req">${on ? 'Request aayi thi' : 'PT request'}: ${dtt(P.requestAt)}${P.source === 'link' ? ' (PT link se)' : ''}${P.requestNote ? `<br><span>"${esc(P.requestNote)}"</span>` : ''}</p>` : ''}</div>`;
   if (!on && !a) { body.innerHTML = head; return wirePT(c, body); }
   body.innerHTML = head + `<div class="center small-c"><div class="spin"></div></div>`;
-  let W = null, L = [], R = new Map();
-  try { [W, L, R] = await Promise.all([loadW(c), loadCI(c), loadRP(c)]); }
+  let W = null, L = [], R = new Map(), MS = [];
+  try { [W, L, R, MS] = await Promise.all([loadW(c), loadCI(c), loadRP(c), loadMS(c)]); }
   catch (x) { if (PAGE && PAGE.id === c.id && PAGE.sec === 'pt') { body.innerHTML = head + `<p class="empty">${x && x.code === 'permission-denied' ? 'PT data padhne ki permission nahi mili. Naye rules publish karo.' : 'PT data load nahi hua. Internet check karke ↻ dabao.'}</p>`; wirePT(c, body); } return; }
   if (!PAGE || PAGE.id !== c.id || PAGE.sec !== 'pt') return;
   const sunNow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; })();
@@ -467,7 +537,10 @@ async function secPT(c, body) {
       ${rpBlock(R, ci.id, 'Is hafte ki report')}</div>`; }).join('');
   const last7 = stats(W, now() - 7 * DAY, now());
   const flag = list => list && !list.includes('none') && list.length;
-  body.innerHTML = head + (a ? `
+  const WL = P && P.welcome && P.welcome.text ? P.welcome : null;
+  const wel = on ? `<div class="card wl-card ${WL ? '' : 'todo'}"><div class="rp-h"><h3 style="margin:0">Welcome message</h3><button class="pill rp-btn" type="button" data-wl>${WL ? 'Badlo' : '+ Bhejo'}</button></div>
+      ${WL ? `<p class="rp-t">${esc(WL.text)}</p><p class="meta">Client ko dikh raha hai · ${dtt(tsMs(WL.at))}</p>` : '<p class="meta amb">Abhi nahi bheja. Client ko app kholte hi ek baar popup me dikhega.</p>'}</div>` : '';
+  body.innerHTML = head + wel + (a ? `
     <div class="card"><h3>AI coach</h3>
       <div class="pt-ai"><button class="btn" type="button" data-pi>Initial AI prompt copy karo</button><span class="meta">${N.aiInitAt ? 'Pichli baar: ' + dtt(N.aiInitAt) : 'Naya AI chat shuru karte waqt ek baar.'}</span>
         <button class="btn alt" type="button" data-pw>Weekly AI update copy karo</button><span class="meta">${N.aiWeekAt ? 'Pichli baar: ' + dtt(N.aiWeekAt) : 'Har Sunday check-in ke baad.'}${dueNow ? ' <b class="amb">Is hafte ka check-in abhi nahi aaya.</b>' : ''}</span></div>
@@ -475,6 +548,7 @@ async function secPT(c, body) {
       <div class="pt-url"><input class="in" id="aiU" type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://chatgpt.com/c/…" value="${esc(N.aiChatUrl || '')}"><button class="btn alt" type="button" data-us>Save</button></div>
       <p class="err" id="aiErr" role="alert"></p>${N.aiChatUrl ? `<a class="pill pt-open" href="${esc(N.aiChatUrl)}" target="_blank" rel="noopener">AI chat kholo ↗</a>` : ''}</div>
     <p class="pt-sub">Pichle 7 din</p><div class="stats s4"><div><b class="disp">${last7.days}</b><span>Workout din</span></div><div><b class="disp">${last7.sets}</b><span>Sets</span></div><div><b class="disp">${k1(last7.km)}</b><span>Run km</span></div><div><b class="disp">${L.length}</b><span>Check-ins</span></div></div>
+    <div class="card"><h3>Body measurements</h3>${msHtml(MS)}</div>
     <div class="card"><h3>Check-ins</h3>${dueNow ? `<p class="alert-s">Sunday ${dts(sunNow.getTime())} ka check-in abhi baaki hai.</p>` : ''}${tl ? `<div class="ci-list">${tl}</div>` : `<p class="meta">Abhi koi check-in nahi. Form ${dt(P.submittedAt)} ko aaya; pehla check-in uske baad wale Sunday.</p>`}</div>
     <div class="card"><h3>Assessment form</h3><p class="meta">${dtt(P.submittedAt)} ko bhara${P.updatedAt > P.submittedAt + 6e4 ? `, ${dtt(P.updatedAt)} ko badla` : ''}.</p>
       ${R.err ? `<p class="alert-s">${R.err === 'rules' ? 'Reports ke liye naye Firestore rules publish karne hain.' : 'Reports load nahi hui. ↻ dabao.'}</p>` : rpBlock(R, 'form', `${esc(a.name || dispName(c))} ki assessment report (client ko dikhegi)`)}
@@ -492,10 +566,12 @@ function wirePT(c, body, W, L) {
   body.onclick = async e => {
     const sw = e.target.closest('[data-pt]');
     if (sw) { const on = !c.isPTClient;
-      const go = async () => { sw.disabled = true; try { await setPT(c, on); toast(on ? `${dispName(c)}: PT chalu ✓` : `${dispName(c)}: PT band`); await loadCl(); render(); }
+      const go = async () => { sw.disabled = true; try { await setPT(c, on); toast(on ? `${dispName(c)}: PT chalu ✓` : `${dispName(c)}: PT band`); await loadCl(); render();
+          const c2 = CL.find(x => x.id === c.id) || c; if (on && !(ptDoc(c2) && ptDoc(c2).welcome && ptDoc(c2).welcome.text)) setTimeout(() => welSheet(c2), 250); }
         catch (x) { sw.disabled = false; toast(x && x.code === 'permission-denied' ? 'Permission nahi mili. Naye rules publish hue?' : 'Save nahi hua. Dobara try karo.', true); } };
       return on ? go() : confirmAcc(`${dispName(c)} ka PT band karna hai?`, 'Client ke PT tab me form aur check-in band ho jayenge. Ab tak ka form aur check-ins mitenge nahi.', 'Haan, band karo', go); }
     const P = ptDoc(c);
+    if (e.target.closest('[data-wl]')) return welSheet(c);
     const rb = e.target.closest('[data-rp]'); if (rb) { const R = await loadRP(c); const id = rb.dataset.rp; return rpSheet(c, id, id === 'form' ? `${(P && P.a && P.a.name) || dispName(c)} ki assessment report` : `Week report · Sunday ${dayId(id)}`, R); }
     if (e.target.closest('[data-pi]') && P && P.a) return promptSheet(c, 'Initial AI prompt', initPrompt(c, P), 'aiInitAt');
     if (e.target.closest('[data-pw]') && P && P.a && W) return promptSheet(c, 'Weekly AI update', weekPrompt(c, P, W, L || []), 'aiWeekAt');
@@ -573,10 +649,10 @@ async function saveAdminName(c, name) {
 async function adminDelete(c) {
   const refs = [doc(db, 'users', c.id)];
   for (const col of ['workouts', 'runs']) (await getDocs(collection(db, 'users', c.id, col))).docs.forEach(d => refs.push(d.ref));
-  (await getDocs(collection(db, 'pt', c.id, 'checkins'))).docs.forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', c.id, 'reports'))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } for (const sc of ['plan', 'diet', 'dlog']) try { (await getDocs(collection(db, 'pt', c.id, sc))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', c.id));
+  (await getDocs(collection(db, 'pt', c.id, 'checkins'))).docs.forEach(d => refs.push(d.ref)); try { (await getDocs(collection(db, 'pt', c.id, 'reports'))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } for (const sc of ['plan', 'diet', 'dlog', 'cnotes', 'meas']) try { (await getDocs(collection(db, 'pt', c.id, sc))).docs.forEach(d => refs.push(d.ref)); } catch (x) { } refs.push(doc(db, 'pt', c.id));
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   await setAcc(c, { status: 'deleted', deletedAt: serverTimestamp(), deletedBy: 'admin' }, 'delete', { items: refs.length - 1 });
-  WCACHE.delete(c.id); CICACHE.delete(c.id); PTM.delete(c.id);
+  WCACHE.delete(c.id); CICACHE.delete(c.id); PTM.delete(c.id); CNCACHE.delete(c.id); MSCACHE.delete(c.id);
 }
 
 /* ---------- one client: its own page with Plan / Details / Workouts ---------- */
@@ -1252,6 +1328,7 @@ async function secWorkouts(c, body) {
       WCACHE.set(c.id, W); }
     catch (x) { if (PAGE && PAGE.id === c.id && PAGE.sec === 'wk') body.innerHTML = `<p class="empty">${x && x.code === 'permission-denied' ? 'Workouts padhne ki permission nahi mili. Naye rules publish karo.' : 'Workouts load nahi hue. Internet check karke ↻ dabao.'}</p>`; return; }
     if (!PAGE || PAGE.id !== c.id || PAGE.sec !== 'wk') return; }
+  const N = c.isPTClient ? await loadCN(c) : null; if (!PAGE || PAGE.id !== c.id || PAGE.sec !== 'wk') return;
   const ws = W.ws, month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
   const last = ws[0], ago = last ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(last.start).setHours(0, 0, 0, 0)) / DAY) : null, d30 = ws.filter(w => w.start > now() - 30 * DAY).length;
   const km = W.runs.reduce((a, r) => a + (+r.km || 0), 0);
@@ -1259,11 +1336,14 @@ async function secWorkouts(c, body) {
       <div><b class="disp">${ago == null ? '—' : ago <= 0 ? 'Aaj' : ago === 1 ? 'Kal' : ago + ' din'}</b><span>Last workout${last ? ' · ' + dts(last.start) : ''}</span></div>${W.runs.length ? `<div><b class="disp">${Math.round(km * 10) / 10}</b><span>Run km</span></div>` : ''}</div>
     ${ws.length ? `<div class="wlist">${ws.slice(0, 120).map(w => { const d = new Date(w.start), sets = w.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0),
         vol = w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.done ? (s.w || 0) * (s.r || 0) : 0), 0), 0), mins = Math.round(((w.end || w.start) - w.start) / 60000);
-      return `<details class="wk"><summary><span class="wd"><b>${d.getDate()}</b><small>${d.toLocaleDateString('en-IN', { month: 'short' })}</small></span>
-        <span class="sp"><b>${esc(w.name || 'Workout')}</b><span class="meta">${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, ${mins} min, ${sets} sets${vol ? ', ' + Math.round(vol).toLocaleString('en-IN') + ' kg' : ''}</span></span>${I.chev}</summary>
+      return `<details class="wk"${N && N.has(String(w.id)) ? ' data-note' : ''}><summary><span class="wd"><b>${d.getDate()}</b><small>${d.toLocaleDateString('en-IN', { month: 'short' })}</small></span>
+        <span class="sp"><b>${esc(w.name || 'Workout')}${N && N.has(String(w.id)) ? ' <span class="cn-dot" title="Coach note likha hai">💬</span>' : ''}</b><span class="meta">${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, ${mins} min, ${sets} sets${vol ? ', ' + Math.round(vol).toLocaleString('en-IN') + ' kg' : ''}</span></span>${I.chev}</summary>
         <div class="wx">${w.items.map(it => { const ex = exInfo(it.ex, W.custom);
-          return `<div class="wxi"><b>${esc(ex.name)}</b><span class="sets">${it.sets.map((s, i) => `<span class="${s.done ? '' : 'skip'}">${setText(ex, s)}</span>`).join('')}</span>${it.note ? `<span class="wxn">📝 ${esc(it.note)}</span>` : ''}</div>`; }).join('') || '<p class="meta">Koi exercise nahi</p>'}</div></details>`; }).join('')}</div>`
-      : `<p class="empty">${group(c) === 'pending' ? 'Approval ke baad yahan workouts dikhenge.' : 'Abhi tak koi workout save nahi hua.'}</p>`}`;
+          return `<div class="wxi"><b>${esc(ex.name)}</b><span class="sets">${it.sets.map((s, i) => `<span class="${s.done ? '' : 'skip'}">${setText(ex, s)}</span>`).join('')}</span>${it.note ? `<span class="wxn">📝 ${esc(it.note)}</span>` : ''}</div>`; }).join('') || '<p class="meta">Koi exercise nahi</p>'}
+          ${N ? (r => `<div class="cn-a ${r ? 'has' : ''}">${r ? `<p class="cn-at">💬 ${esc(r.text)}</p><p class="meta">Client ko dikh raha hai · ${dtt(r.at)}</p>` : ''}<button class="pill" type="button" data-cn="${esc(String(w.id))}">${r ? 'Note badlo' : '+ Coach note likho'}</button></div>`)(N.get(String(w.id))) : ''}</div></details>`; }).join('')}</div>`
+      : `<p class="empty">${group(c) === 'pending' ? 'Approval ke baad yahan workouts dikhenge.' : 'Abhi tak koi workout save nahi hua.'}</p>`}
+    ${N && N.err ? `<p class="alert-s">${N.err === 'rules' ? 'Coach notes ke liye naye Firestore rules publish karne hain.' : 'Coach notes load nahi hue. ↻ dabao.'}</p>` : ''}`;
+  body.onclick = e => { const b = e.target.closest('[data-cn]'); if (!b || !N) return; const w = ws.find(x => String(x.id) === b.dataset.cn); if (w) cnSheetA(c, w, N); };
 }
 /* exercise name and set format, same rules as the app (built-in, admin-added, or the client's own) */
 function exInfo(id, custom) {
@@ -1427,7 +1507,7 @@ let refreshing = false;
 async function refresh(quiet) {
   if (refreshing || !USER || !ADMINS.includes((USER.email || '').toLowerCase())) return; refreshing = true;
   const b = $('refresh'); b.disabled = true; b.classList.add('turn');
-  WCACHE.clear(); CICACHE.clear();
+  WCACHE.clear(); CICACHE.clear(); CNCACHE.clear(); MSCACHE.clear();
   try { await Promise.all([load(), loadCl()]); if (PAGE && !CL.some(c => c.id === PAGE.id)) PAGE = null; if (!document.querySelector('.modal')) render(); if (!quiet) toast('Naya data aa gaya ✓'); }
   catch (x) { if (!quiet) toast('Refresh nahi hua. Internet check karo.', true); }
   b.disabled = false; b.classList.remove('turn'); refreshing = false;
