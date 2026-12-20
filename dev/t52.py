@@ -40,13 +40,14 @@ async def main():
     # admin: old link redirects to admin/, phone shown, installable manifest
     ad=await ctx.new_page(); ad.on('pageerror', lambda e: errs.append('admin: '+str(e)))
     await ad.goto('http://app.test/arc-log/admin.html'); await ad.wait_for_timeout(600); print('4 redirect', ad.url)
+    await ad.goto('http://app.test/arc-admin/'); await ad.wait_for_timeout(400)  # v101: the redirect goes to admin.theabhinavarc.com; the test keeps using the local copy
     await ad.evaluate("localStorage.setItem('mockGoogle','adv12rocks@gmail.com'); localStorage.removeItem('mockCur:arc-admin')"); await ad.reload(); await ad.wait_for_timeout(500)
     o=await ctx.new_page(); await o.goto('http://app.test/arc-log/admin/'); await o.wait_for_timeout(500); print('4a old admin/ redirect', o.url); await o.close()
     print('4a2 sw + base', await ad.evaluate("[window.ADMIN_SW, document.baseURI]"))
     print('4b tabs hidden before login', await ad.is_hidden('#tabs'))
     await ad.click('#g'); await ad.wait_for_timeout(1200)
     man=await ad.evaluate("fetch(document.querySelector('link[rel=manifest]').href).then(r=>r.json())"); print('4c manifest', man['name'], man['start_url'], [i['src'] for i in man['icons']], await ad.evaluate("document.querySelector('link[rel=manifest]').href"))
-    print('4d icon loads', await ad.evaluate("fetch('/arc-admin/admin-icon-512.png').then(r=>r.status)"), 'imgs ok', await ad.evaluate("fetch('imgs.js').then(r=>r.status)"))
+    print('4d icon loads', await ad.evaluate("fetch(location.origin+'/arc-admin/admin-icon-512.png').then(r=>r.status)"), 'imgs ok', await ad.evaluate("fetch('imgs.js').then(r=>r.status)"))
     await L(ad); await ad.click('[data-ct=active]'); await ad.wait_for_timeout(200)
     print('5 rows', await ad.eval_on_selector_all('.crow .sub','e=>e.map(x=>x.textContent)'))
     await ad.fill('#cq','70000'); await ad.wait_for_timeout(200); print('5b search by phone', await ad.eval_on_selector_all('.crow .cmain b','e=>e.map(x=>x.textContent)'))
