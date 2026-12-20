@@ -892,6 +892,22 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .tr-row{display:flex;align-items:center;gap:10px;padding:12px}.tr-row .sp{display:flex;flex-direction:column;gap:3px;min-width:0}.tr-row b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tr-kind{align-self:flex-start;font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 8px}.tr-kind.w{background:#102a36;color:var(--cy)}.tr-kind.r{background:#1b2117;color:var(--ok)}
 .tr-acts{display:flex;gap:6px;align-items:center;flex:none}
+/* v105: simple PT home: two big buttons (Workout / Diet), three small ones (Progress / Reports / Coach) */
+.pt-sub{margin:4px 0 0;color:var(--mute);font-size:14px}.pt-sub b{color:var(--ink)}
+.ptt-big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.ptt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-height:150px;padding:16px 14px 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.ptt-wk{background:linear-gradient(160deg,rgba(142,241,74,.16),var(--card) 62%);border-color:rgba(142,241,74,.35)}
+.ptt-diet{background:linear-gradient(160deg,rgba(56,214,255,.15),var(--card) 62%);border-color:rgba(56,214,255,.33)}
+.ptt .ptt-ic{font-size:30px;line-height:1;margin-bottom:6px}.ptt b{font-size:19px;font-weight:800}
+.ptt small{color:var(--mute);font-size:13px;line-height:1.35}
+.ptt-go{margin-top:auto;padding-top:10px;font-size:13px;font-weight:800;color:var(--ok)}.ptt-diet .ptt-go{color:var(--cy)}
+.ptt-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.ptt-s{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ptt-s .ptt-ic{font-size:22px;line-height:1}
+.ptt:active,.ptt-s:active{transform:scale(.98)}
+.ptt:focus-visible,.ptt-s:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.ptt-s .pt-tdot{position:absolute;top:8px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--yel)}
+.pt-wkc .pt-week{margin-top:10px}
 /* v104: 12-hour time picker (hour : minute am/pm) */
 .tp12{display:flex;align-items:center;gap:4px;min-width:0}.tp12 select.in{flex:1 1 0;min-width:0;width:auto;padding-left:6px;padding-right:2px;text-align:center}.tp12 .tp-ap{flex:1.1 1 0}.tp12 b{opacity:.55;font-weight:800}.he-two:has(.tp12){grid-template-columns:1fr}
 .he-card .l{margin-top:10px}.he-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1026,11 +1042,11 @@ body.touring{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 </style>
 
-<script src="imgs.js?v=104"></script>
-<script src="howto.js?v=104"></script>
-<script src="howto_en.js?v=104"></script>
-<script src="i18n.js?v=104"></script>
-<script src="app.js?v=104"></script>
-<script type="module" src="cloud.js?v=104"></script>
+<script src="imgs.js?v=105"></script>
+<script src="howto.js?v=105"></script>
+<script src="howto_en.js?v=105"></script>
+<script src="i18n.js?v=105"></script>
+<script src="app.js?v=105"></script>
+<script type="module" src="cloud.js?v=105"></script>
 </body>
 </html>
