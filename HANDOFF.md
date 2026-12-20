@@ -4,10 +4,10 @@ Read this file fully before you change anything. It is everything the previous C
 
 ## 0. Start here (state on 20 Dec 2026)
 
-- **Live:** v99 (arc-log `?v=99`, sw `arclog-v99`, arc-admin loads `/arc-log/admin.js?v=99`). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
+- **Live:** v100 (arc-log `?v=100`, sw `arclog-v100`, arc-admin loads `/arc-log/admin.js?v=100`). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
 - **PT Phase 1:** all done. Running, D training plan (v95), A + B + C diet (v96), **E, F, G (v98)**. Also in v98: privacy page, fewer Firestore reads, rebuilt test mocks. Next ideas: section 9.
-- **Last changes (v99):** fixes from the v98 live test, see the v99 note at the end of section 8.
-- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=99/?v=100/g; s/arclog-v99/arclog-v100/'`). Add a `### v100` note to this file and a Playwright test in `dev/` (pattern: `dev/t86.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
+- **Last changes (v100):** PT tab split into four sub-pages (Aaj / Plan / Progress / Reports), see the v100 note at the end of section 8.
+- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=100/?v=101/g; s/arclog-v100/arclog-v101/'`). Add a `### v101` note to this file and a Playwright test in `dev/` (pattern: `dev/t87.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
 - **If you add a Firestore collection or field a client writes**, the rules must allow it and must be published in Firebase console → Firestore → Rules (the owner can paste them; never ask for his password).
 - **Replies to the owner:** short Roman Hinglish, one line per point he asked, plus screenshots of the changed screens.
 
@@ -157,6 +157,7 @@ Set `ROOT` in a script to the repository folder. Run the relevant old scripts af
 | `t50` | Client access: pending gate, live approve, 7-day strip, plan khatam (read-only), revoke; admin Clients tab |
 | `t85` | v98: welcome popup, coach card, coach notes (History + admin), measurements form / draft / graph, report card, milestones, gold look, privacy (More + login), reads on reload, admin welcome / notes / measurements |
 | `t86` | v99: welcome popup after the tour (also when the coach sends it during the tour), coach card before the form, report-card target from the PT start, signup text, admin approve + PT → welcome sheet, welcome pill on the right. Run with `?tour=1` (the route helper turns the tour off otherwise) |
+| `t87` | v100: PT sub-pages: which card is on which page, to-do list on Aaj, tab dots, choice kept after tab switch and reload, to-do opens its form and back returns, milestones folded, keyboard, English. Older PT tests open the right sub-page with `pts(pg, 'today'/'plan'/'prog'/'rep')` from `t50.py` |
 | `t52` | Mobile number (signup, Google waiting screen, profile sync to `access`), admin app at `admin/` (redirect, manifest, phone in rows/sheet, Call/WhatsApp, search by number) |
 
 Mock notes (v98): `dev/fb-app.js`, `fb-auth.js`, `fb-fs.js` were rebuilt in v98 (the repo copy had been replaced by a "404: Not Found" page). `fb-fs.js` also counts reads like billing (`__reads`, `__readsBy` by last path part). Google sign-in uses the uid `g_gg` (or `localStorage.mockGoogleUid`). Upload these three files with the rest of `dev/` and check them after upload.
@@ -506,6 +507,17 @@ The whole v98 flow was tested live with a test client: approve + PT, welcome, to
 - Escape closes the top sheet (desktop), same as back; sheets with unsaved changes still ask.
 - Admin: approve with "PT client bhi banao" opens the welcome sheet (before only the PT switch did). Default welcome uses the client's own name first (`c.name`), not the admin's label. Welcome card pill sits on the right.
 - Tests: `t86` (new); full suite t50–t86 passes.
+
+### v100: PT tab split into four sub-pages (Abhinav: "sab single page pr aata hai, bahut congested")
+After the form is sent, the PT home has a 4-button bar under "Mera PT" (`#ptTabs`, `data-pts`): **Aaj / Plan / Progress / Reports** (English: Today / Plan / Progress / Reports). Only the chosen page is drawn into `#ptSec` (`ptSecHtml`). The choice is `PTSEC`, kept in localStorage `arclog_ptsec` (not in history: switching sub-pages adds no back step; back from a form returns to the same sub-page).
+- **Aaj:** "Aapke kaam" to-do list (`.pt-todo .td-row`): diet form (until sent), this week's check-in (when due), this month's measurements (when due). One compact row each with a small button; "draft save hai" in yellow when a draft exists. No to-do → the normal check-in line ("Agla check-in…" / "✓ ho gaya"). Then "Is hafte" and the coach card.
+- **Plan:** training plan card + today's diet card. Empty state explains what comes next.
+- **Progress:** body measurements, monthly report card, milestones. Milestones now show "Mil gaye" (earned), "Agle paas wale" (3 closest) and the rest folded under "Baaki milestones (n)".
+- **Reports:** Abhinav's reports, check-in history, my assessment form, my diet form (once sent).
+- Dots on tabs: Aaj when something is due, Reports when a new report came. Gold active tab for PT clients.
+- Links that used to open the PT home now open the right sub-page with `ptGo(sec)`: "Plan dekho" (workout strip / new-plan popup) and the diet bar → Plan.
+- Before the form is sent the PT tab is unchanged (hero + coach card + form button).
+- Tests: `t87` (new); `t68 t70 t73 t82 t83 t84 t85 t86` now open the right sub-page; full suite t50–t87 passes.
 
 ## 9. Ideas for later (from the PT discussion)
 

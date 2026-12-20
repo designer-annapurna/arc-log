@@ -1321,7 +1321,7 @@ function planBarHtml() {
   return `<div class="pl-bar"><span class="pl-ic" aria-hidden="true">🎯</span><span class="sp"><b>${L('Aaj', 'Today')}: ${esc(n.day.name || L('Coach ka workout', 'Coach workout'))}</b><span>${wk} · ${n.day.items.length} exercises</span></span><button class="btn sm" data-a="plStart" data-di="${n.di}" type="button">${L('Shuru karo', 'Start')}</button></div>`;
 }
 $('view').addEventListener('click', e => { const b = e.target.closest('[data-a=plStart],[data-a=plGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation();
-  if (b.dataset.a === 'plGo') { PLDAY = null; return go('pt'); } planStart(+b.dataset.di); }, true);
+  if (b.dataset.a === 'plGo') { PLDAY = null; return ptGo('plan'); } planStart(+b.dataset.di); }, true);
 /* a new plan from the coach: say so once (the PT tab's plan card also marks it seen) */
 const planSeenKey = () => 'arclog_planseen_' + (USER && USER.uid);
 function planSeen() { try { return +(localStorage.getItem(planSeenKey()) || 0); } catch (e) { return 0; } }
@@ -1333,7 +1333,7 @@ function planNewCheck() {
   modal(`<div class="pl-new"><span class="pl-new-ic" aria-hidden="true">📋</span><p class="h" style="margin:8px 0 4px">${L('Abhinav ne naya training plan bheja hai', 'Abhinav sent you a new training plan')}</p>
     <p class="small mute" style="margin:0 0 14px">${esc(P.name || '')}${P.name ? ' · ' : ''}${L(`${P.weeks} hafte`, `${P.weeks} weeks`)}</p>
     <button class="btn wide" data-a="see" type="button">${L('Plan dekho', 'View plan')}</button><button class="btn alt wide" data-a="later" type="button" style="margin-top:8px">${L('Baad me', 'Later')}</button></div>`,
-    (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close(); if (a.dataset.a === 'see') { PLDAY = null; setTimeout(() => go('pt'), 30); } });
+    (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close(); if (a.dataset.a === 'see') { PLDAY = null; setTimeout(() => ptGo('plan'), 30); } });
 }
 /* PT tab: the plan card (week strip, the open day, start) */
 function planCardHtml() {
@@ -1436,7 +1436,7 @@ function dietBarHtml() {
   return `<div class="pl-bar dt-bar ${all ? 'done' : ''}"><span class="pl-ic" aria-hidden="true">🍽</span><span class="sp"><b>${L('Aaj ka diet', 'Today\'s diet')} · ${d.done.length}/${D.meals.length} meals${all ? ' ✓' : ''}</b><span>${dtNum(t.kcal)}${D.tg && D.tg.kcal ? ' / ' + dtNum(D.tg.kcal) : ''} kcal · ${dtNum(t.p)}${D.tg && D.tg.p ? ' / ' + dtNum(D.tg.p) : ''} g protein</span></span><button class="btn alt sm" data-a="dtGo" type="button">${L('Kholo', 'Open')}</button></div>`;
 }
 $('view').addEventListener('click', e => { const b = e.target.closest('[data-a=dtGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation();
-  go('pt'); setTimeout(() => { const c = $('dtCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); }, true);
+  ptGo('plan'); setTimeout(() => { const c = $('dtCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); }, true);
 /* PT tab: the diet form card (fill / the filled form) */
 function dietFormCardHtml(ro) {
   if (!ptSubmitted()) return '';
@@ -1549,30 +1549,52 @@ function vPTHome() {
   const hist = PT.checks.slice().reverse();
   setTimeout(msCheck, 500);
   view.innerHTML = `<section class="pt-hero on slim"><h1 class="pt-title">Mera PT<span class="pt-tick" role="img" aria-label="${L('PT chalu hai', 'PT is on')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></h1></section>
-    ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
-    ${coachCard()}
-    ${dfDone() || ro ? '' : dietFormCardHtml(ro)}
-    ${planCardHtml()}
-    ${dietCardHtml()}
-    ${ciCard}
-    ${measCard()}
-    ${ptReportCard()}
-    ${monthCard()}
-    ${msCard()}
-    <div class="card"><p class="h" style="margin-top:0">Is hafte <span class="small mute">(Sunday se)</span></p>
-      <div class="pt-week">${Array.from({ length: Math.max(tgt, done) }, (_, i) => `<span class="${i < done ? 'on' : ''}"></span>`).join('')}</div>
-      <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
-    ${ptFormCard(a, ro)}
-    ${dfDone() ? dietFormCardHtml(ro) : ''}
-    ${ptCiCard(hist, a)}`;
+    ${ptTabsHtml(due)}
+    <div id="ptSec">${ptSecHtml({ ro, a, ciCard, hist, tgt, done, runs, km, due })}</div>`;
   view.onclick = e => { const d = e.target.closest('[data-pld]'); if (d) { PLDAY = +d.dataset.pld; const y = scrollY; vPTHome(); scrollTo(0, y); return; }
     const t = e.target.closest('[data-dm],[data-ds]'); if (t) return t.dataset.dm != null ? dietTick(+t.dataset.dm) : dietSwap(+t.dataset.ds);
     const ms = e.target.closest('[data-ms]'); if (ms) { MSEL = ms.dataset.ms; return keepScroll(); }
+    const pts = e.target.closest('[data-pts]'); if (pts) { if (pts.dataset.pts === PTSEC) return; PTSEC = pts.dataset.pts; lsPut('arclog_ptsec', PTSEC); vPTHome(); const t = $('ptTabs'); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView(); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'go-form') go('pt', 'form'); if (b.dataset.a === 'go-ci') go('pt', 'ci'); if (b.dataset.a === 'go-diet') go('pt', 'diet'); if (b.dataset.a === 'go-meas') go('pt', 'meas'); if (b.dataset.a === 'plStart') planStart(+b.dataset.di);
     if (b.dataset.a === 'ccW') return go('history', b.dataset.id);
     if (b.dataset.a === 'ccAll') return cnSheet();
     if (b.dataset.a === 'ccWel') return welcomeSheet();
     if (b.dataset.a === 'rmPrev' || b.dataset.a === 'rmNext') { RMON += b.dataset.a === 'rmPrev' ? -1 : 1; return keepScroll(); } };
+}
+/* v100: the PT home is split into four small pages (Aaj / Plan / Progress / Reports) instead of one long page */
+/* open the PT tab on one of its sub-pages */
+function ptGo(sec) { PTSEC = sec; lsPut('arclog_ptsec', sec); if (tab === 'pt' && !sub) { vPTHome(); scrollTo(0, 0); } else go('pt'); }
+let PTSEC = (() => { try { return localStorage.getItem('arclog_ptsec') || 'today'; } catch (e) { return 'today'; } })();
+const PTSECS = [['today', 'Aaj', 'Today'], ['plan', 'Plan', 'Plan'], ['prog', 'Progress', 'Progress'], ['rep', 'Reports', 'Reports']];
+function ptRepNew() { const R = (PT && PT.reports) || {}, ts = Object.values(R).filter(r => r && r.text).map(r => r.at || 0); return ts.length > 0 && Math.max(...ts) > lsNum('arclog_rpseen_' + (USER && USER.uid)); }
+function ptTabsHtml(ciDueNow) {
+  if (!PTSECS.some(([k]) => k === PTSEC)) PTSEC = 'today';
+  const dot = { today: !RO() && (ciDueNow || measDue() || !dfDone()), rep: ptRepNew() };
+  return `<div class="pt-tabs" id="ptTabs" role="tablist">${PTSECS.map(([k, hi, en]) => `<button type="button" role="tab" data-pts="${k}" aria-selected="${k === PTSEC}">${L(hi, en)}${dot[k] && k !== PTSEC ? '<i class="pt-tdot" aria-label="' + L('naya', 'new') + '"></i>' : ''}</button>`).join('')}</div>`;
+}
+function ptSecHtml(o) {
+  const { ro, a, ciCard, hist, tgt, done, runs, km } = o;
+  if (PTSEC === 'plan') {
+    const pl = planCardHtml(), dt = dietCardHtml();
+    return pl + dt + (pl || dt ? '' : `<div class="card pt-empty"><span aria-hidden="true">📋</span><p class="small mute" style="margin:0">${dfDone() ? L('Abhinav aapka training aur diet plan bana rahe hain. Plan aate hi yahan dikhega.', 'Abhinav is making your training and diet plan. It shows here as soon as it is ready.') : L('Pehle "Aaj" me diet form bharo. Uske baad Abhinav aapka training aur diet plan yahan bhejenge.', 'First fill the diet form under "Today". Then Abhinav sends your training and diet plan here.')}</p></div>`);
+  }
+  if (PTSEC === 'prog') return measCard() + monthCard() + msCard();
+  if (PTSEC === 'rep') return ptReportCard() + ptCiCard(hist, a) + ptFormCard(a, ro) + (dfDone() ? dietFormCardHtml(ro) : '');
+  /* everything the client still has to do sits in one short list; each row opens its own form */
+  const sun = sundayOf(), dr = k => ptDraftGet(k) ? ` · <b class="td-dr">${L('draft save hai', 'draft saved')}</b>` : '';
+  const todo = ro ? [] : [
+    !dfDone() && ['go-diet', L('Diet form bharo', 'Fill the diet form'), L('Aap kya khate ho, 3-4 minute', 'What you eat, 3-4 minutes') + dr('diet'), ptDraftGet('diet') ? L('Poora karo', 'Finish') : L('Bharo', 'Fill in')],
+    o.due && ['go-ci', L('Is hafte ka check-in', "This week's check-in"), L(`Sunday ${ptDay(ymd(sun))} ka · 2 minute`, `For Sunday ${ptDay(ymd(sun))} · 2 minutes`) + dr('ci'), ptDraftGet('ci') ? L('Poora karo', 'Finish') : L('Bharo', 'Fill in')],
+    measDue() && ['go-meas', L(`${monShort(ym())} ke measurements`, `${monShort(ym())} measurements`), L('Weight aur waist, 2 minute', 'Weight and waist, 2 minutes') + dr('meas'), ptDraftGet('meas') ? L('Poora karo', 'Finish') : L('Bharo', 'Fill in')]].filter(Boolean);
+  const todoHtml = todo.length ? `<div class="card pt-todo"><p class="h" style="margin:0 0 4px">${L('Aapke kaam', 'Your to-do')} <span class="td-n">${todo.length}</span></p>
+      ${todo.map(([act, t, sub, btn]) => `<div class="td-row"><span class="sp"><b>${t}</b><span class="small mute">${sub}</span></span><button class="btn sm" data-a="${act}" type="button">${btn}</button></div>`).join('')}</div>` : '';
+  return `${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
+    ${todoHtml}
+    ${o.due ? '' : ciCard}
+    <div class="card"><p class="h" style="margin-top:0">Is hafte <span class="small mute">(Sunday se)</span></p>
+      <div class="pt-week">${Array.from({ length: Math.max(tgt, done) }, (_, i) => `<span class="${i < done ? 'on' : ''}"></span>`).join('')}</div>
+      <p class="small" style="margin:8px 0 0"><b>${done}</b> / ${tgt} din workout${runs.length ? ` · <b>${kg1(km)}</b> km run (${runs.length})` : ''}</p></div>
+    ${coachCard()}`;
 }
 /* PT home: reports Abhinav writes after the form and after each Sunday check-in (newest first) */
 function ptReportCard() {
@@ -1758,7 +1780,12 @@ function msDefs() {
 function msCard() {
   const D = msDefs(), n = D.filter(x => x.done).length;
   return `<div class="card ms-badges"><div class="row" style="align-items:center;margin-bottom:10px"><p class="h sp" style="margin:0">${L('Milestones', 'Milestones')}</p><span class="small mute">${n}/${D.length}</span></div>
-    <div class="mb-grid">${D.map(x => `<div class="mb${x.done ? ' on' : ''}" role="img" aria-label="${esc(x.t)}: ${x.done ? L('mil gaya', 'earned') : L(`${kg1(Math.min(x.cur, x.max))} / ${x.max}`, `${kg1(Math.min(x.cur, x.max))} of ${x.max}`)}"><span class="mb-ic" aria-hidden="true">${x.ic}</span><b>${esc(x.t)}</b><small>${x.done ? '✓' : `${kg1(Math.min(x.cur, x.max))}/${x.max}`}</small></div>`).join('')}</div></div>`;
+    ${(() => { const tile = x => `<div class="mb${x.done ? ' on' : ''}" role="img" aria-label="${esc(x.t)}: ${x.done ? L('mil gaya', 'earned') : L(`${kg1(Math.min(x.cur, x.max))} / ${x.max}`, `${kg1(Math.min(x.cur, x.max))} of ${x.max}`)}"><span class="mb-ic" aria-hidden="true">${x.ic}</span><b>${esc(x.t)}</b><small>${x.done ? '✓' : `${kg1(Math.min(x.cur, x.max))}/${x.max}`}</small></div>`;
+      /* v100: only the nearest 3 to earn show up front (earned ones go first); the rest open on a tap */
+      const got = D.filter(x => x.done), next = D.filter(x => !x.done).sort((p, q) => q.cur / q.max - p.cur / p.max), top = next.slice(0, 3), rest = next.slice(3);
+      return `${got.length ? `<p class="small mute mb-lab">${L('Mil gaye', 'Earned')}</p><div class="mb-grid">${got.map(tile).join('')}</div>` : ''}
+        ${top.length ? `<p class="small mute mb-lab">${L('Agle paas wale', 'Up next')}</p><div class="mb-grid">${top.map(tile).join('')}</div>` : ''}
+        ${rest.length ? `<details class="mb-more"><summary>${L(`Baaki milestones (${rest.length})`, `More milestones (${rest.length})`)}</summary><div class="mb-grid">${rest.map(tile).join('')}</div></details>` : ''}`; })()}</div>`;
 }
 function msCheck() {
   if (!isPT() || !USER || !S || LOCKED()) return;

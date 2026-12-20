@@ -151,6 +151,17 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-bar-acts{display:flex;flex-direction:column;align-items:center;gap:0}.pt-bar-acts .linkb{font-size:13px;padding:6px 4px}
 .pt-ci.due{border-color:var(--ok);background:linear-gradient(#16210f,var(--card) 70%)}
 .pt-week{display:flex;gap:6px}
+/* v100: PT sub-pages */
+.pt-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#0f1115;border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 14px;scroll-margin-top:70px}
+.pt-tabs button{position:relative;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:800;padding:10px 2px;border-radius:10px;cursor:pointer;min-height:40px}
+.pt-tabs button[aria-selected=true]{background:var(--ok);color:#0c0d10}
+.ptg .pt-tabs button[aria-selected=true]{background:var(--gold);color:#1a1405}
+.pt-tabs button:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.pt-tdot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--yel,#ffb648)}
+.pt-todo .h{display:flex;align-items:center;gap:8px}.td-n{font-size:12px;font-weight:800;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--yel);color:#1a1405;display:inline-grid;place-items:center}
+.td-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.td-row:first-of-type{border-top:0}.td-row .sp{display:flex;flex-direction:column;gap:2px;min-width:0}.td-row .btn{flex:none;min-width:84px}.td-dr{color:var(--yel)}
+.mb-lab{margin:10px 0 8px}.mb-lab:first-of-type{margin-top:0}.mb-more{margin-top:12px}.mb-more summary{cursor:pointer;font-weight:800;font-size:14px;color:var(--mute);padding:8px 0;list-style:none}.mb-more summary::-webkit-details-marker{display:none}.mb-more summary::before{content:"▸ "}.mb-more[open] summary::before{content:"▾ "}.mb-more .mb-grid{margin-top:8px}
+.pt-empty{text-align:center;padding:26px 18px}.pt-empty span{font-size:28px;display:block;margin-bottom:8px}
 .pt-week span{flex:1;height:10px;border-radius:5px;background:var(--card2);border:1px solid var(--line)}
 .pt-week span.on{background:var(--ok);border-color:var(--ok)}
 .pt-dl{margin:0}.pt-dl div{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -1011,11 +1022,11 @@ body.touring{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 </style>
 
-<script src="imgs.js?v=99"></script>
-<script src="howto.js?v=99"></script>
-<script src="howto_en.js?v=99"></script>
-<script src="i18n.js?v=99"></script>
-<script src="app.js?v=99"></script>
-<script type="module" src="cloud.js?v=99"></script>
+<script src="imgs.js?v=100"></script>
+<script src="howto.js?v=100"></script>
+<script src="howto_en.js?v=100"></script>
+<script src="i18n.js?v=100"></script>
+<script src="app.js?v=100"></script>
+<script type="module" src="cloud.js?v=100"></script>
 </body>
 </html>
