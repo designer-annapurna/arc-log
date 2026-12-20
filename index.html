@@ -2,6 +2,7 @@
 <html lang="hi-Latn">
 <head>
 <meta charset="utf-8">
+<script>/* v104: never run inside another site's frame (clickjacking) */if (window.top !== window.self) { try { window.top.location.replace(window.self.location.href); } catch (e) { document.documentElement.style.display = 'none'; } }</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Arc Log</title>
 <meta name="description" content="Personal workout tracker: saved workouts, set logging, rest timer, progress charts and running log. Login karke data online save hota hai. Works offline.">
@@ -891,6 +892,8 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .tr-row{display:flex;align-items:center;gap:10px;padding:12px}.tr-row .sp{display:flex;flex-direction:column;gap:3px;min-width:0}.tr-row b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tr-kind{align-self:flex-start;font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 8px}.tr-kind.w{background:#102a36;color:var(--cy)}.tr-kind.r{background:#1b2117;color:var(--ok)}
 .tr-acts{display:flex;gap:6px;align-items:center;flex:none}
+/* v104: 12-hour time picker (hour : minute am/pm) */
+.tp12{display:flex;align-items:center;gap:4px;min-width:0}.tp12 select.in{flex:1 1 0;min-width:0;width:auto;padding-left:6px;padding-right:2px;text-align:center}.tp12 .tp-ap{flex:1.1 1 0}.tp12 b{opacity:.55;font-weight:800}.he-two:has(.tp12){grid-template-columns:1fr}
 .he-card .l{margin-top:10px}.he-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .he-dur{display:flex;align-items:center;gap:6px;min-width:0}.he-dur .in{flex:1;min-width:0;text-align:center}.he-dur span{font-size:13px;color:var(--mute)}
 .he-ex .ex-h{margin-bottom:6px}.he-ex .ex-h b{flex:1}
@@ -1023,11 +1026,11 @@ body.touring{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 </style>
 
-<script src="imgs.js?v=103"></script>
-<script src="howto.js?v=103"></script>
-<script src="howto_en.js?v=103"></script>
-<script src="i18n.js?v=103"></script>
-<script src="app.js?v=103"></script>
-<script type="module" src="cloud.js?v=103"></script>
+<script src="imgs.js?v=104"></script>
+<script src="howto.js?v=104"></script>
+<script src="howto_en.js?v=104"></script>
+<script src="i18n.js?v=104"></script>
+<script src="app.js?v=104"></script>
+<script type="module" src="cloud.js?v=104"></script>
 </body>
 </html>

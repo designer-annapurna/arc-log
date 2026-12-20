@@ -3,6 +3,22 @@
 const KEY = 'arclog_v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* v104: clock times always show as 12-hour am/pm. Data keeps "HH:MM" (24 h); t12 turns it into "7:30 am".
+   tp12 draws an hour / minute / am-pm picker that writes "HH:MM" into a hidden input carrying the given attributes,
+   and fires input + change on it, so the form code that listens on the hidden input keeps working. */
+const t12 = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '').trim()); if (!m) return String(s || ''); const h = +m[1] % 24; return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`; };
+const tp12 = (attrs, val, label, step = 5) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(val || '')), H = m ? +m[1] % 24 : null, M = m ? +m[2] : null, ap = H == null ? '' : H < 12 ? 'am' : 'pm', h12 = H == null ? '' : (H % 12 || 12);
+  const mins = []; for (let i = 0; i < 60; i += step) mins.push(i); if (M != null && !mins.includes(M)) mins.push(M); mins.sort((a, b) => a - b);
+  const id = (/\bid="([^"]+)"/.exec(attrs) || [])[1], hid = id ? ` id="${id}_h"` : '';
+  return `<span class="tp12" role="group" aria-label="${esc(label)}"><select class="in tp-h"${hid} aria-label="${esc(label)}: hour"><option value="">--</option>${Array.from({ length: 12 }, (_, i) => i + 1).map(n => `<option value="${n}"${n === h12 ? ' selected' : ''}>${n}</option>`).join('')}</select><b aria-hidden="true">:</b><select class="in tp-m" aria-label="${esc(label)}: minute">${mins.map(n => `<option value="${n}"${n === M ? ' selected' : ''}>${String(n).padStart(2, '0')}</option>`).join('')}</select><select class="in tp-ap" aria-label="${esc(label)}: am or pm"><option value="am"${ap !== 'pm' ? ' selected' : ''}>am</option><option value="pm"${ap === 'pm' ? ' selected' : ''}>pm</option></select><input type="hidden" ${attrs} value="${m ? String(H).padStart(2, '0') + ':' + m[2] : ''}"></span>`;
+};
+document.addEventListener('change', e => {
+  const g = e.target.closest && e.target.closest('.tp12'); if (!g || e.target.type === 'hidden') return;
+  const h = g.querySelector('.tp-h').value, mm = g.querySelector('.tp-m').value, ap = g.querySelector('.tp-ap').value, out = g.querySelector('input[type=hidden]');
+  out.value = h === '' ? '' : `${String((+h % 12) + (ap === 'pm' ? 12 : 0)).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  out.dispatchEvent(new Event('input', { bubbles: true })); out.dispatchEvent(new Event('change', { bubbles: true }));
+}, true);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const madeOn = r => { let t = r.created || parseInt(String(r.id).slice(0, 8), 36); if (!(t > 1.5e12 && t < 4e12)) return ''; return new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
@@ -1445,7 +1461,7 @@ function dietCardHtml() {
     ${D.note ? `<p class="pl-note" data-noi18n>${esc(D.note)}</p>` : ''}
     <div class="dt-meals">${D.meals.map((m, i) => { const k = dtPick(d, i), o = (m.opts || [])[k], s = optSum(o), on = d.done.includes(i), n = (m.opts || []).length;
       return `<div class="dt-m ${on ? 'done' : ''}"><button class="dt-tick" type="button" data-dm="${i}" aria-pressed="${on}" aria-label="${esc(m.name)}: ${on ? L('khaya, hatane ke liye dabao', 'eaten, tap to undo') : L('khaya to dabao', 'tap when eaten')}"${ro ? ' disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-        <div class="sp"><div class="dt-mh"><b data-noi18n>${esc(m.name)}</b>${m.time ? `<span class="small mute">${esc(m.time)}</span>` : ''}</div>
+        <div class="sp"><div class="dt-mh"><b data-noi18n>${esc(m.name)}</b>${m.time ? `<span class="small mute">${esc(t12(m.time))}</span>` : ''}</div>
           <p class="dt-items" data-noi18n>${dtItems(o) || '—'}</p><p class="dt-mac">${dtNum(s.kcal)} kcal · ${dtNum(s.p)} g protein</p>
           ${o && o.note ? `<p class="dt-mn" data-noi18n>${esc(o.note)}</p>` : ''}${m.note ? `<p class="dt-mn" data-noi18n>${esc(m.note)}</p>` : ''}
           ${n > 1 ? `<button class="dt-sw" type="button" data-ds="${i}"${ro ? ' disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg>${L(`Option ${k + 1}/${n} · badlo`, `Option ${k + 1}/${n} · swap`)}</button>` : ''}</div></div>`; }).join('')}</div>
@@ -1486,7 +1502,7 @@ function dietFormCardHtml(ro) {
     <div class="pf-rows pf-wide"><div class="pf-row ${!f.avoid || f.avoid.includes('none') ? 'ok' : 'warn'}"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${L('Nahi khate', 'Avoid')}</span><span class="pf-v">${many('avoid', f.avoid)}${f.avoidNote ? `<small>${esc(f.avoidNote)}</small>` : ''}</span></div>
       <div class="pf-row ok"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${L('Supplements', 'Supplements')}</span><span class="pf-v">${many('supps', f.supps)}</span></div>
       <div class="pf-row ok"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${L('Bahar ka khana', 'Eating out')}</span><span class="pf-v">${lab('outside', f.outside)}</span></div>
-      <div class="pf-row ok"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${L('Routine', 'Routine')}</span><span class="pf-v">${L('Uthna', 'Wake')} ${esc(f.wake)} · ${L('sona', 'sleep')} ${esc(f.sleep)}<small>${L('Paani', 'Water')} ${f.water} L · ${L('chai / coffee', 'tea / coffee')} ${f.tea} ${L('cup', 'cups')}</small></span></div></div></div>`;
+      <div class="pf-row ok"><span class="pf-dot" aria-hidden="true"></span><span class="pf-k">${L('Routine', 'Routine')}</span><span class="pf-v">${L('Uthna', 'Wake')} ${esc(t12(f.wake))} · ${L('sona', 'sleep')} ${esc(t12(f.sleep))}<small>${L('Paani', 'Water')} ${f.water} L · ${L('chai / coffee', 'tea / coffee')} ${f.tea} ${L('cup', 'cups')}</small></span></div></div></div>`;
 }
 /* the diet form (A): its own form, after the assessment */
 function vPTDiet() {
@@ -1506,8 +1522,8 @@ function vPTDiet() {
       <p class="l">${L('Allergy ya jo cheez nahi khate', 'Allergies or foods you don\'t eat')} <span class="mute small">(${L('ek se zyada chun sakte ho', 'pick all that apply')})</span></p>${chips('avoid', PTO.avoid, v.avoid, true)}
       <textarea class="in" id="dfAv" data-f="avoidNote" rows="2" maxlength="300" placeholder="${L('Detail likho: jaise doodh se pet kharab, mushroom pasand nahi', 'Details: e.g. milk upsets my stomach, I don\'t like mushrooms')}" aria-label="${L('Jo nahi khate uski detail', 'Details')}">${esc(v.avoidNote)}</textarea>${fErr('avoid')}</fieldset>
     <fieldset class="card"><legend class="h">${L('Routine', 'Routine')}</legend>
-      <div class="he-two"><div><label class="l" for="dfWk">${L('Uthne ka time', 'Wake-up time')}</label><input class="in" id="dfWk" data-f="wake" type="time" value="${esc(v.wake)}"></div>
-        <div><label class="l" for="dfSl">${L('Sone ka time', 'Bedtime')}</label><input class="in" id="dfSl" data-f="sleep" type="time" value="${esc(v.sleep)}"></div></div>${fErr('wake')}
+      <div class="he-two"><div><label class="l" for="dfWk_h">${L('Uthne ka time', 'Wake-up time')}</label>${tp12('id="dfWk" data-f="wake"', v.wake, L('Uthne ka time', 'Wake-up time'))}</div>
+        <div><label class="l" for="dfSl_h">${L('Sone ka time', 'Bedtime')}</label>${tp12('id="dfSl" data-f="sleep"', v.sleep, L('Sone ka time', 'Bedtime'))}</div></div>${fErr('wake')}
       <p class="l">${L('Workout kab karte ho?', 'When do you work out?')}</p>${chips('trainTime', PTO.dTrain, v.trainTime)}${fErr('trainTime')}
       <p class="l">${L('Khana kaun banata hai?', 'Who cooks your food?')}</p>${chips('cook', PTO.cook, v.cook, false, 'col')}${fErr('cook')}
       <p class="l">${L('Bahar ka khana kitni baar?', 'How often do you eat out?')}</p>${chips('outside', PTO.outside, v.outside, false, 'col')}${fErr('outside')}
@@ -1683,16 +1699,30 @@ function planEndTxt() {
 /* v101: a default welcome (same words as the admin app's WEL_DEF) until the coach writes his own; dated by when PT was turned on */
 const welDefTxt = () => { const n = String((S.profile && S.profile.name) || (ACC && ACC.name) || '').trim().split(' ')[0] || '';
   return L(`Namaste ${n}! 🙏
-Personal Training me aapka swagat hai. Main Abhinav, aapka coach.
+Personal Training mein aapka swagat hai. Main Abhinav, aapka coach. Ab se aapki fitness hum saath milkar sambhalenge.
 
-PT tab me aapko sab milega: assessment form, mera banaya plan, diet aur har Sunday ka check-in. Workouts app me log karte rehna, main dekhta rahunga aur notes likhunga.
+PT mein aapko ye sab milega:
+📝 Assessment aur diet form: inse main aapki body, routine aur khana samajhta hoon
+🏋️ Aapka apna training plan: kis din kaunsi exercise, kitne sets aur reps
+🥗 Diet plan: roz ke meals, jinhe aap app mein tick karte jaoge
+📅 Har Sunday check-in: 2 minute mein hafte ka haal batao
+📏 Har mahine body measurements, graph ke saath
+💬 Aapke workouts par mere notes, aur har check-in ke baad aapki report
+📊 Mahine ka report card aur milestones, taaki progress saaf dikhe
 
-Koi bhi sawaal ho to WhatsApp karo. Chalo shuru karte hain! 💪`, `Hi ${n}! 🙏
-Welcome to Personal Training. I'm Abhinav, your coach.
+Workouts app mein log karte rehna, main sab dekhta rahunga. Koi bhi sawaal ho to WhatsApp karo. Chalo shuru karte hain! 💪`, `Hi ${n}! 🙏
+Welcome to Personal Training. I'm Abhinav, your coach. From now on we look after your fitness together.
 
-Everything is in the PT tab: the assessment form, the plan I make for you, your diet and the Sunday check-in. Keep logging your workouts in the app; I'll keep an eye on them and leave notes.
+Here is what you get in PT:
+📝 Assessment and diet forms: they tell me about your body, routine and food
+🏋️ Your own training plan: which exercise on which day, how many sets and reps
+🥗 A diet plan: daily meals you tick off in the app
+📅 A Sunday check-in: tell me about your week in 2 minutes
+📏 Body measurements every month, with a graph
+💬 My notes on your workouts, and a report after every check-in
+📊 A monthly report card and milestones, so your progress is easy to see
 
-Any questions, just WhatsApp me. Let's get started! 💪`); };
+Keep logging your workouts in the app; I'll keep an eye on everything. Any questions, just WhatsApp me. Let's get started! 💪`); };
 function welOf() { const W = PT && PT.doc && PT.doc.welcome; if (W && W.text) return W; if (!isPT() || !PT || lsNum('arclog_nodefwel')) return null; /* arclog_nodefwel: set only by the test harness */ return { text: welDefTxt(), at: (ACC && ACC.ptAt) || 1, def: true }; }
 const cnOf = id => (PT && PT.cnotes && PT.cnotes[String(id)]) || null;
 const cnList = () => Object.entries((PT && PT.cnotes) || {}).map(([id, v]) => ({ id, ...v })).filter(x => x.text).sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -3530,7 +3560,7 @@ function vHEdit() {
   view.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="cancel" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">${isNew ? 'Naya workout likho' : 'Workout edit karo'}</p></div>
     <div class="card he-card"><label class="l" for="heN">Naam</label><input class="in" id="heN" maxlength="40" value="${esc(D.name || '')}" autocomplete="off">
       <div class="he-two"><div><label class="l" for="heD">Date</label><input class="in" id="heD" type="date" min="2000-01-01" max="${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}" value="${D._d}"></div>
-      <div><label class="l" for="heT">Shuru ka time</label><input class="in" id="heT" type="time" value="${D._t}"></div></div>
+      <div><label class="l" for="heT_h">Shuru ka time</label>${tp12('id="heT"', D._t, 'Shuru ka time', 1)}</div></div>
       <label class="l">Kitni der chala</label><div class="he-two"><label class="he-dur"><input class="in" id="heH" type="number" inputmode="numeric" min="0" max="12" step="1" value="${esc(D._h)}"><span>ghante</span></label>
       <label class="he-dur"><input class="in" id="heM" type="number" inputmode="numeric" min="0" max="59" step="1" value="${esc(D._m)}"><span>minute</span></label></div>
       <p class="small" id="heErr" role="alert" style="color:var(--bad);margin:8px 2px 0;min-height:1.2em"></p></div>

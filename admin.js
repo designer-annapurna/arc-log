@@ -12,6 +12,22 @@ const app = initializeApp({ apiKey: 'AIzaSyAxuXm3UfHDP_QrekR90uvMFIRCcXHHjlw', a
 const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id), main = $('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* v104: clock times always show as 12-hour am/pm. Data keeps "HH:MM" (24 h); t12 turns it into "7:30 am".
+   tp12 draws an hour / minute / am-pm picker that writes "HH:MM" into a hidden input carrying the given attributes,
+   and fires input + change on it, so the form code that listens on the hidden input keeps working. */
+const t12 = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '').trim()); if (!m) return String(s || ''); const h = +m[1] % 24; return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`; };
+const tp12 = (attrs, val, label, step = 5) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(val || '')), H = m ? +m[1] % 24 : null, M = m ? +m[2] : null, ap = H == null ? '' : H < 12 ? 'am' : 'pm', h12 = H == null ? '' : (H % 12 || 12);
+  const mins = []; for (let i = 0; i < 60; i += step) mins.push(i); if (M != null && !mins.includes(M)) mins.push(M); mins.sort((a, b) => a - b);
+  const id = (/\bid="([^"]+)"/.exec(attrs) || [])[1], hid = id ? ` id="${id}_h"` : '';
+  return `<span class="tp12" role="group" aria-label="${esc(label)}"><select class="in tp-h"${hid} aria-label="${esc(label)}: hour"><option value="">--</option>${Array.from({ length: 12 }, (_, i) => i + 1).map(n => `<option value="${n}"${n === h12 ? ' selected' : ''}>${n}</option>`).join('')}</select><b aria-hidden="true">:</b><select class="in tp-m" aria-label="${esc(label)}: minute">${mins.map(n => `<option value="${n}"${n === M ? ' selected' : ''}>${String(n).padStart(2, '0')}</option>`).join('')}</select><select class="in tp-ap" aria-label="${esc(label)}: am or pm"><option value="am"${ap !== 'pm' ? ' selected' : ''}>am</option><option value="pm"${ap === 'pm' ? ' selected' : ''}>pm</option></select><input type="hidden" ${attrs} value="${m ? String(H).padStart(2, '0') + ':' + m[2] : ''}"></span>`;
+};
+document.addEventListener('change', e => {
+  const g = e.target.closest && e.target.closest('.tp12'); if (!g || e.target.type === 'hidden') return;
+  const h = g.querySelector('.tp-h').value, mm = g.querySelector('.tp-m').value, ap = g.querySelector('.tp-ap').value, out = g.querySelector('input[type=hidden]');
+  out.value = h === '' ? '' : `${String((+h % 12) + (ap === 'pm' ? 12 : 0)).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  out.dispatchEvent(new Event('input', { bubbles: true })); out.dispatchEvent(new Event('change', { bubbles: true }));
+}, true);
 const slug = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function toast(t, bad) { document.querySelectorAll('.toast').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'toast ' + (bad ? 'bad' : 'ok'); d.setAttribute('role', bad ? 'alert' : 'status'); d.textContent = t; if (document.querySelector('.modal')) d.classList.add('up'); document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
 /* phone back button closes an open sheet instead of leaving the admin page */
@@ -32,7 +48,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=103', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=104', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -368,11 +384,18 @@ function msHtml(M) {
       return `<span role="cell">${m[k] != null ? k1(m[k]) : '—'}${d ? `<i class="${d < 0 ? 'dn' : 'up'}">${d > 0 ? '+' : ''}${d}</i>` : ''}</span>`; }).join('')}</div>${m.note ? `<p class="ms-nt">"${esc(m.note)}"</p>` : ''}`; }).join('')}</div>`;
 }
 const WEL_DEF = c => `Namaste ${(c.name || dispName(c) || '').trim().split(' ')[0] || ''}! 🙏
-Personal Training me aapka swagat hai. Main Abhinav, aapka coach.
+Personal Training mein aapka swagat hai. Main Abhinav, aapka coach. Ab se aapki fitness hum saath milkar sambhalenge.
 
-PT tab me aapko sab milega: assessment form, mera banaya plan, diet aur har Sunday ka check-in. Workouts app me log karte rehna, main dekhta rahunga aur notes likhunga.
+PT mein aapko ye sab milega:
+📝 Assessment aur diet form: inse main aapki body, routine aur khana samajhta hoon
+🏋️ Aapka apna training plan: kis din kaunsi exercise, kitne sets aur reps
+🥗 Diet plan: roz ke meals, jinhe aap app mein tick karte jaoge
+📅 Har Sunday check-in: 2 minute mein hafte ka haal batao
+📏 Har mahine body measurements, graph ke saath
+💬 Aapke workouts par mere notes, aur har check-in ke baad aapki report
+📊 Mahine ka report card aur milestones, taaki progress saaf dikhe
 
-Koi bhi sawaal ho to WhatsApp karo. Chalo shuru karte hain! 💪`;
+Workouts app mein log karte rehna, main sab dekhta rahunga. Koi bhi sawaal ho to WhatsApp karo. Chalo shuru karte hain! 💪`;
 /* the welcome message the client sees once as a popup and then on the coach card */
 function welSheet(c, after) {
   const P = ptDoc(c), W = P && P.welcome && P.welcome.text ? P.welcome : null;
@@ -1111,7 +1134,7 @@ function dfHtml(X) {
   return `<div class="card"><details class="dp-form"><summary><h3>Diet form</h3><span class="meta">${dtt(X.form.updatedAt || X.form.at)} · ${esc(dfl('diet', f.diet))} · ${f.meals} meals · ${esc(dfl('budget', f.budget))} budget</span></summary>
     ${f.avoid && !f.avoid.includes('none') ? `<div class="med"><b>Ye nahi khata</b><p>${esc(dfl('avoid', f.avoid))}${f.avoidNote ? ` — "${esc(f.avoidNote)}"` : ''}</p></div>` : ''}
     <dl class="dl"><div><dt>Ek din ka khana</dt><dd class="pre">"${esc(f.dayFood)}"</dd></div>${f.likes ? `<div><dt>Pasand</dt><dd>"${esc(f.likes)}"</dd></div>` : ''}
-      <div><dt>Uthna / sona</dt><dd>${esc(f.wake)} / ${esc(f.sleep)}</dd></div><div><dt>Workout time</dt><dd>${esc(dfl('trainTime', f.trainTime))}</dd></div>
+      <div><dt>Uthna / sona</dt><dd>${esc(t12(f.wake))} / ${esc(t12(f.sleep))}</dd></div><div><dt>Workout time</dt><dd>${esc(dfl('trainTime', f.trainTime))}</dd></div>
       <div><dt>Khana kaun banata</dt><dd>${esc(dfl('cook', f.cook))}</dd></div><div><dt>Bahar ka khana</dt><dd>${esc(dfl('outside', f.outside))}</dd></div>
       <div><dt>Paani / chai</dt><dd>${f.water} L / ${f.tea} cup</dd></div><div><dt>Supplements</dt><dd>${esc(dfl('supps', f.supps))}${f.suppNote ? ` — "${esc(f.suppNote)}"` : ''}</dd></div>
       ${f.note ? `<div><dt>Note</dt><dd>"${esc(f.note)}"</dd></div>` : ''}</dl></details></div>`;
@@ -1140,7 +1163,7 @@ function dpRender(c, body) {
       ${sug ? `<button class="btn alt wide" type="button" data-dpa="calc">Form se calculate karo (${sug.kcal} kcal · ${sug.p} g protein)</button><p class="meta">${esc(sug.why)}</p>` : '<p class="meta">Assessment form aane ke baad yahan se targets calculate kar sakte ho.</p>'}
       <div class="dp-tot"><b>Plan ka total</b> <span class="meta">(har meal ka option 1)</span><div class="dp-tg2"><span>${Math.round(tot.kcal)} kcal ${diff(tot.kcal, tg.kcal, '')}</span><span>P ${Math.round(tot.p)} g ${diff(tot.p, tg.p, '')}</span><span>C ${Math.round(tot.c)} g ${diff(tot.c, tg.c, '')}</span><span>F ${Math.round(tot.f)} g ${diff(tot.f, tg.f, '')}</span></div></div></div>
     <div class="dp-meals">${v.meals.map((m, i) => { const k = Math.min(D.opt[i] || 0, m.opts.length - 1), o = m.opts[k], s = dpSum(o.items);
-      return `<div class="card dp-meal" data-mi="${i}"><div class="dp-mh"><input class="in dp-mn" maxlength="40" data-mf="name" data-mi="${i}" placeholder="Meal ka naam" value="${esc(m.name)}" aria-label="Meal ka naam"><input class="in dp-mt" type="time" data-mf="time" data-mi="${i}" value="${esc(m.time)}" aria-label="Time">
+      return `<div class="card dp-meal" data-mi="${i}"><div class="dp-mh"><input class="in dp-mn" maxlength="40" data-mf="name" data-mi="${i}" placeholder="Meal ka naam" value="${esc(m.name)}" aria-label="Meal ka naam">${tp12(`data-mf="time" data-mi="${i}"`, m.time, 'Meal ka time')}
           <span class="tp-mv"><button class="iconb" type="button" data-dpa="mup" data-mi="${i}" aria-label="Upar" ${i ? '' : 'disabled'}>↑</button><button class="iconb" type="button" data-dpa="mdn" data-mi="${i}" aria-label="Neeche" ${i < v.meals.length - 1 ? '' : 'disabled'}>↓</button><button class="iconb tp-x" type="button" data-dpa="mrm" data-mi="${i}" aria-label="Meal hatao">✕</button></span></div>
         <div class="dp-ot" role="tablist">${m.opts.map((oo, kk) => `<button type="button" role="tab" data-dpa="opt" data-mi="${i}" data-k="${kk}" aria-selected="${kk === k}">Option ${kk + 1}<small>${Math.round(dpSum(oo.items).kcal)} kcal</small></button>`).join('')}${m.opts.length < 3 ? `<button type="button" class="dp-oadd" data-dpa="oadd" data-mi="${i}">+ Option</button>` : ''}</div>
         <div class="dp-items">${o.items.map((x, j) => { const s2 = itCalc(x); return `<div class="dp-it"><span class="sp"><b>${esc(x.n)}</b><span class="meta">${dpMac(s2)}</span></span>
@@ -1268,7 +1291,7 @@ async function dpHistSheet(c, body) {
   try { const s = await getDocs(collection(db, 'pt', c.id, 'diet')); H = s.docs.filter(d => /^v\d+$/.test(d.id)).map(d => ({ ...d.data(), sentAt: tsMs(d.data().sentAt) })).sort((a, b) => (b.ver || 0) - (a.ver || 0)); }
   catch (x) { $('dhL').innerHTML = '<p class="err">Load nahi hua. Dobara try karo.</p>'; return; }
   $('dhL').innerHTML = H.map((h, i) => `<details class="dp-h"${i ? '' : ' open'}><summary><b>v${h.ver} · ${esc(h.name || 'Diet plan')}</b><span class="meta">${dtt(h.sentAt)} · ${h.tg ? h.tg.kcal + ' kcal · P ' + h.tg.p + ' g' : ''} · ${(h.meals || []).length} meals</span></summary>
-    ${(h.meals || []).map(mm => `<p class="dp-hm"><b>${esc(mm.name)}</b>${mm.time ? ' · ' + esc(mm.time) : ''}<br>${(mm.opts || []).map((o, k) => `<span class="meta">Option ${k + 1}: ${(o.items || []).map(x => `${esc(x.n)} ${x.q} ${esc(x.u)}`).join(', ')}</span>`).join('<br>')}</p>`).join('')}
+    ${(h.meals || []).map(mm => `<p class="dp-hm"><b>${esc(mm.name)}</b>${mm.time ? ' · ' + esc(t12(mm.time)) : ''}<br>${(mm.opts || []).map((o, k) => `<span class="meta">Option ${k + 1}: ${(o.items || []).map(x => `${esc(x.n)} ${x.q} ${esc(x.u)}`).join(', ')}</span>`).join('<br>')}</p>`).join('')}
     <button class="btn alt sm" type="button" data-hv="${h.ver}">Isse draft banao</button></details>`).join('') || '<p class="meta">Abhi koi version nahi.</p>';
   m.addEventListener('click', e => { const b = e.target.closest('[data-hv]'); if (!b) return; const h = H.find(x => String(x.ver) === b.dataset.hv); if (!h) return;
     const go = () => { close(); DPD = { cid: c.id, v: dpClone(h), base: ((DPC.get(c.id) || {}).cur || {}).ver || 0, opt: {} }; dpKeep(c); dpRender(c, body); toast(`v${h.ver} se draft bana ✓. Check karke bhejo.`); };
@@ -1524,7 +1547,7 @@ function vEx() {
 }
 function vRec() {
   const all = rows(), added = all.filter(r => r.status === 'added');
-  const when = t => t && t.toDate ? t.toDate().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'abhi';
+  const when = t => t && t.toDate ? t.toDate().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'abhi';
   const word = { add: 'Nayi exercise jodi', edit: 'Badli', delete: 'Hatayi', restore: 'Wapas layi' };
   main.innerHTML = `<button class="backl" type="button" data-go="more">${I.back}More</button><div class="pg-head"><h1 class="disp">Record</h1><span class="pg-count">exercise library ke badlav</span></div><div class="sum"><div><b>${added.length}</b><span>Naye</span></div><div><b>${all.filter(r => r.status === 'edited').length}</b><span>Badle</span></div><div><b>${all.filter(r => r.status === 'deleted').length}</b><span>Hataye</span></div><div><b>${added.filter(r => !hasPhoto(r)).length}</b><span>Image baaki</span></div></div>
     ${added.length ? `<p class="count" style="margin-top:14px">Admin se jodi gayi exercises</p><div class="list">${added.map(r => `<div class="row">${thumb(r)}<span class="sp"><b>${esc(r.name)}</b><span class="meta">${esc(r.muscle)} · ${esc(r.equip)} · ${TLAB[r.k]}${hasPhoto(r) ? '' : '<span class="badge b-img">IMAGE BAAKI</span>'}</span></span></div>`).join('')}</div>` : ''}

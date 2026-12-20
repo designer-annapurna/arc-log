@@ -4,12 +4,13 @@ Read this file fully before you change anything. It is everything the previous C
 
 ## 0. Start here (state on 20 Dec 2026)
 
-- **Live:** v103 (arc-log `?v=103`, sw `arclog-v103`, arc-admin loads `admin.js?v=103` from app.theabhinavarc.com).
+- **Live:** v104 (arc-log `?v=104`, sw `arclog-v104`, arc-admin loads `admin.js?v=104` from app.theabhinavarc.com).
+- **Security state (v104, 20 Dec 2026):** see the v104 note at the end of section 8 (XSS test `t90`, rules review, DNSSEC on, old github.io removed from Firebase authorized domains; GitHub and Cloudflare accounts still without two-factor login, the owner has to switch that on).
 - **Addresses (since v103, 20 Dec 2026):** user app **https://app.theabhinavarc.com/** (repo arc-log), admin **https://admin.theabhinavarc.com/** (repo arc-admin). Domain theabhinavarc.com is registered at Cloudflare (Abhinav's Cloudflare account); DNS: CNAME `app` and `admin` → `designer-annapurna.github.io`, **DNS only (grey cloud, not proxied)**, plus TXT `_github-pages-challenge-designer-annapurna` (domain verified in GitHub account settings → Pages). Each repo has a `CNAME` file and Enforce HTTPS on. Old `designer-annapurna.github.io/arc-log/…` and `/arc-admin/` links redirect automatically. Firebase Auth authorized domains include app. and admin.theabhinavarc.com.
 - **Two AI sessions worked on this repo on 20 Dec.** Before you upload, always start from the files that are on GitHub now (download or clone them), never from an older local copy: a web upload replaces the whole file and silently undoes the other session's work (this happened once and was repaired in v103). Firestore rules = `firestore.rules` in this repo (unchanged since v98: `cnotes`, `meas`; published in the Firebase console on 20 Dec 2026).
 - **PT Phase 1:** all done. Running, D training plan (v95), A + B + C diet (v96), **E, F, G (v98)**. Also in v98: privacy page, fewer Firestore reads, rebuilt test mocks. Next ideas: section 9.
 - **Last changes (v102):** client PT tab: Aaj / Workout / Diet / Progress / Reports, PT tour, welcome only in PT, profile-back fix, diet ticks kept, draft signs. v101: admin client page sorted, default welcome, weekly training plans, sabzi rule. See the v101 / v102 notes at the end of section 8.
-- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=103/?v=104/g; s/arclog-v103/arclog-v104/'`). Add a `### v104` note to this file and a Playwright test in `dev/` (pattern: `dev/t89.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
+- **Before each change:** read section 4 (back button) and the per-page checks in section 1. Bump the version in `index.html`, `sw.js`, `admin.js` and `../arc-admin/index.html` together (`sed -i 's/?v=104/?v=105/g; s/arclog-v104/arclog-v105/'`). Add a `### v105` note to this file and a Playwright test in `dev/` (pattern: `dev/t89.py`; mock Firebase in `dev/fb-*.js`, route helper in `dev/t50.py`).
 - **If you add a Firestore collection or field a client writes**, the rules must allow it and must be published in Firebase console → Firestore → Rules (the owner can paste them; never ask for his password).
 - **Replies to the owner:** short Roman Hinglish, one line per point he asked, plus screenshots of the changed screens.
 
@@ -551,6 +552,20 @@ After the form is sent, the PT home has a 4-button bar under "Mera PT" (`#ptTabs
 - Old redirects `arc-log/admin.html` and `arc-log/admin/` → https://admin.theabhinavarc.com/.
 - Browser storage is per address: after the move every client logs in once more on the new address (data is in Firestore, nothing lost) and reinstalls the app.
 - Tests: `t50.py` route maps app. / admin.theabhinavarc.com to the local copies (with the CORS header); `t52` opens the admin page locally after checking the redirect.
+
+### v104: am/pm everywhere, new default welcome, old links gone, security pass (owner, 20 Dec)
+- **12-hour time:** every clock time shows as "7:30 am". Data still stores "HH:MM" (24 h). `t12(s)` formats it (app + admin: diet meal times, wake / sleep in the diet form card and the admin diet form). The three native `<input type="time">` (diet form wake / sleep, History edit start time, admin diet-plan meal time) are replaced by `tp12(attrs, value, label, step)`: hour / minute / am-pm selects plus a hidden input carrying the old id / data attributes; a document-level change handler writes "HH:MM" into it and fires `input` + `change`, so the old form code works unchanged. Labels point at `<id>_h`. CSS `.tp12`; in the user app a `.he-two` holding a picker is one column; admin `.dp-mh` wraps (meal name on its own row). Admin "when" dates use `hour: 'numeric'` (no leading zero). Tests set a picker with `tset(pg, id, 'HH:MM')` from `t50.py` (`t45`, `t83`).
+- **Default welcome** (`welDefTxt` in app.js and `WEL_DEF` in admin.js, same Hinglish words; English in `welDefTxt`): a short welcome first, then a list of PT features (forms, training plan, diet plan with ticks, Sunday check-in, monthly measurements, coach notes + reports, report card + milestones), then WhatsApp line.
+- **Old links:** no `github.io` address left in code; `ai-guide.txt` uses https://app.theabhinavarc.com/. `designer-annapurna.github.io` removed from Firebase Auth authorized domains (only localhost, app., admin.theabhinavarc.com). The old URLs still redirect to the new ones (GitHub does that).
+- **Clickjacking:** both `index.html` files start with a small script that refuses to run inside another site's frame (GitHub Pages cannot send `X-Frame-Options` / CSP headers).
+- **Security review (20 Dec):**
+  - XSS: `dev/t90.py` fills every free-text field (names, notes, forms, check-ins, measurements, a share doc) with markup that would run if unescaped, then opens every admin list / client section / PT sub-page / sheet button and every client tab, PT sub-page, History detail, a `#r/` share link and a `#w=` link. Result: nothing ran, 35 places checked. `toast`, `ask`, `confirmAcc`, `confirmBox`, `sheet` titles all escape; keep using `esc()` for anything a user typed.
+  - Firestore rules: every collection has explicit rules, nothing open by default; clients write only their own docs with field / size checks; admin = verified Google email. Small leftovers (not fixed, low risk): `users/{uid}/**` has no size limit (only the user's own space), any signed-in user can add +1 to a share's `adds` counter.
+  - Firebase Auth: email enumeration protection on; password policy is Firebase's default (6+ chars), clients are approved by hand anyway.
+  - Cloudflare: DNSSEC switched on (Cloudflare adds the DS record itself). DNS records stay "DNS only".
+  - Still to do by the owner: turn on two-factor login on GitHub (Settings → Password and authentication) and on Cloudflare (My Profile → Authentication). Whoever gets into GitHub can change the app's code.
+  - The repo is public: `HANDOFF.md`, `cloud.js` and `firestore.rules` show the admin email (needed by the rules / code); that is not a key, but keep it in mind.
+- Tests: `t90` (new); `t45`, `t83` use `tset`; full suite passes.
 
 ## 9. Ideas for later (from the PT discussion)
 
