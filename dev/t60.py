@@ -30,7 +30,9 @@ async def main():
     await pg.fill('#ptHc','168'); await pg.click('[data-k=goals] [data-v=fatloss]'); await pg.click('[data-k=goals] [data-v=stamina]')
     # v93: leaving keeps a draft (no sheet, nothing sent); the form opens again with it
     await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(300); print('6 leave (tab) → sheet', await pg.locator('.modal').count(), 'drafts', await pg.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('arclog_ptd_')).length"), 'tab', await pg.evaluate("JSON.stringify(history.state)"))
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(300); await pg.click('[data-a=go-form]'); await pg.wait_for_timeout(300)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(400)
+    print('6a PT tab reopens the form (v106)', await pg.evaluate('(history.state||{}).s'))
+    if not await pg.locator('#ptHc').count(): await pg.click('[data-a=go-form]'); await pg.wait_for_timeout(300)
     print('6b draft back', await pg.locator('.pt-draft').count(), await pg.input_value('#ptHc'))
     # feet toggle
     await pg.click('[data-k=hUnit] [data-v=ft]'); await pg.wait_for_timeout(200); print('7 ft', await pg.input_value('#ptHf'), await pg.input_value('#ptHi'))

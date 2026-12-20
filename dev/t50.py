@@ -34,8 +34,8 @@ async def tset(pg, iid, hhmm):
 async def pts(pg, k):
     """open one PT page (v105: 'today' = the PT home; wk / diet / prog / rep / coach = a page opened from its button there)"""
     k = 'wk' if k == 'plan' else k
-    if await pg.locator('#ptSec').count():   # on a PT page: back to the home first
-        await pg.go_back(); await pg.wait_for_timeout(350)
+    if await pg.locator('#ptSec').count():   # on a PT page: tapping the PT tab again opens the PT home (v106: the tab remembers pages, so no history back)
+        await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(350)
     if k != 'today' and await pg.locator(f'[data-pgo={k}]').count():
         await pg.click(f'[data-pgo={k}]'); await pg.wait_for_timeout(350)
 async def L(ad):

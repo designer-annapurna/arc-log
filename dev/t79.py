@@ -45,7 +45,8 @@ async def main():
     print('1e incomplete submit refused', await pg.evaluate("!!(__DB['pt/u0']&&__DB['pt/u0'].a)"))
     await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(400)
     print('1f tab switch → no popup', await pg.locator('.modal').count(), await pg.evaluate("!!(__DB['pt/u0']&&__DB['pt/u0'].a)"))
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(400); await pg.click('[data-a=go-form]'); await pg.wait_for_timeout(400)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(400)
+    if (await pg.evaluate('(history.state||{}).s')) != 'form': await pg.click('[data-a=go-form]'); await pg.wait_for_timeout(400)  # v106: the PT tab reopens the form you left
     await pg.fill('#ptT','74'); await pg.fill('#ptSl','7')
     for k,v in [('level','intermediate'),('daysPerWeek','5'),('sessionMin','60'),('setup','gym'),('injuries','none'),('conditions','none'),('diet','nonveg'),('job','desk'),('smoke','none'),('alcohol','none')]:
       await pg.click(f'[data-k={k}] [data-v="{v}"]')
