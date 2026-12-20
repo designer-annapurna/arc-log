@@ -34,9 +34,12 @@ async def main():
     await pg.evaluate("(()=>{const U='%s'; __DB['pt/'+U]={welcome:{text:'Namaste Test! PT me swagat hai.',at:Date.now()}}; localStorage.setItem('mockDB', JSON.stringify(__DB));})()" % U)
     if await pg.locator('#tour').count():
       await pg.click('#tour [data-t=skip]'); await pg.wait_for_timeout(1500)
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(1200)  # v102: the popup shows only in the PT tab
     print('T2 welcome after tour', await pg.locator('.modal .wel').count())
     await pg.screenshot(path=OUT+'/v99-1-welcome-after-tour.png')
-    await pg.go_back(); await pg.wait_for_timeout(400)
+    await pg.go_back(); await pg.wait_for_timeout(1800)
+    print('T3 v102 PT tour after the welcome', await pg.locator('#tour').count())
+    if await pg.locator('#tour').count(): await pg.click('#tour [data-t=skip]'); await pg.wait_for_timeout(600)
     await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900)
     print('C1 pre-form coach card', await pg.locator('.coach-card').count(), '| form button', await pg.locator('[data-a=go-form]').count(), '| popup again', await pg.locator('.modal .wel').count())
     await pg.screenshot(path=OUT+'/v99-2-preform.png')

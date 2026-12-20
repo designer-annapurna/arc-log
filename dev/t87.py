@@ -34,7 +34,7 @@ async def main():
     print('2b to-do rows', [t.replace('\n',' / ') for t in await pg.locator('.td-row').all_inner_texts()])
     print('2c no long-page cards here', await pg.locator('#ptSec .ms-badges, #ptSec .mr-card, #ptSec .pf-card, #ptSec .rp-card').count())
     await pg.screenshot(path=OUT+'/v100-1-today.png', full_page=True)
-    await pts(pg,'plan'); print('3 plan', (await pg.inner_text('#ptSec')).replace('\n',' / ')[:160])
+    await pts(pg,'wk'); print('3 workout', (await pg.inner_text('#ptSec')).replace('\n',' / ')[:160])
     await pts(pg,'prog'); print('4 progress', await pg.evaluate("[...document.querySelectorAll('#ptSec > .card')].map(c=>c.className.replace('card','').trim())"))
     print('4b milestones earned', await pg.locator('.ms-badges > .mb-grid').first.locator('.mb.on').count(), '| up next', await pg.locator('.ms-badges > .mb-grid').nth(1).locator('.mb').count(), '| folded', await pg.locator('.mb-more summary').inner_text())
     await pg.click('.mb-more summary'); await pg.wait_for_timeout(200); print('4c opened', await pg.locator('.mb-more .mb').count())
@@ -55,7 +55,7 @@ async def main():
     if await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)
     print('8b back on', await pg.inner_text('#ptTabs [aria-selected=true]'), '| draft mark', await pg.locator('.td-row .td-dr').count())
     # tabs with the keyboard
-    await pg.focus('#ptTabs [data-pts=plan]'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300); print('9 keyboard', await pg.inner_text('#ptTabs [aria-selected=true]'))
+    await pg.focus('#ptTabs [data-pts=wk]'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300); print('9 keyboard', await pg.inner_text('#ptTabs [aria-selected=true]'))
     # English
     await pg.evaluate("localStorage.setItem('arclog_lang','en')"); await pg.reload(); await pg.wait_for_timeout(2500)
     if await pg.locator('.modal').count(): await pg.go_back(); await pg.wait_for_timeout(300)

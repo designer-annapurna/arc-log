@@ -35,10 +35,11 @@ async def main():
       __DB['pt/'+U+'/checkins/2000-01-02']={weightKg:84,energy:4,feedback:'right',pain:false,nextDays:4,week:1,at:n};
       localStorage.removeItem('arclog_pt_'+U); localStorage.setItem('mockDB', JSON.stringify(__DB)); __fire('access/'+U);})()""" % (U, json.dumps(A), mon(-1)))
     await pg.wait_for_timeout(600); await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(900)
-    await pg.wait_for_timeout(1200)
+    await pg.wait_for_timeout(1200); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(1200)  # v102: the popup shows only in the PT tab
     print('E1 welcome popup', await pg.locator('.modal .wel').count(), (await pg.inner_text('.modal .wel-tx')) if await pg.locator('.modal .wel').count() else '')
     await pg.screenshot(path=OUT+'/v98-1-welcome.png')
     await pg.go_back(); await pg.wait_for_timeout(400); print('E1b back closes popup', await pg.locator('.modal').count(), '| still in app', await pg.is_visible('#tabs'))
+    await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(600)
     print('G1 gold class', await pg.evaluate("document.body.classList.contains('ptg')"))
     print('F0 workout strip (meas due)', [t for t in await pg.locator('.pt-bar b').all_inner_texts()])
     await pg.reload(); await pg.wait_for_timeout(2500); print('E1c popup not again', await pg.locator('.modal .wel').count())

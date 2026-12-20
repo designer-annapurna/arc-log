@@ -71,6 +71,7 @@ async def main():
     await pg.click('#tSignup'); await pg.fill('#aEmail','v101@x.com'); await pg.fill('#aPw','secret1'); await pg.fill('#aName','Neha Singh'); await pg.fill('#aAge','27'); await pg.click('[data-gfor=aGender] [data-gv="Female"]'); await pg.fill('#aPhone','9876500101'); await pg.click('#aGo'); await pg.wait_for_timeout(3000)
     U=await pg.evaluate("Object.keys(__DB).find(k=>k.startsWith('access/')&&__DB[k].email==='v101@x.com').split('/')[1]")
     await pg.evaluate(f"(()=>{{Object.assign(__DB['access/{U}'],{{isPTClient:true,ptAt:Date.now()}}); localStorage.setItem('mockDB', JSON.stringify(__DB)); __fire('access/{U}')}})()"); await pg.wait_for_timeout(2500)
+    print('C0 v102: no popup on the Workout tab', await pg.locator('.modal .wel').count()); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(1200)
     print('C1 default popup', (await pg.inner_text('.modal .wel')).replace('\n',' / ')[:110] if await pg.locator('.modal .wel').count() else None)
     await pg.screenshot(path=OUT+'/v101-c1-welcome.png')
     if await pg.locator('.modal [data-a=ok]').count(): await pg.click('.modal [data-a=ok]'); await pg.wait_for_timeout(300)

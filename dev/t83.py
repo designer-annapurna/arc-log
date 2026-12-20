@@ -94,7 +94,7 @@ async def main():
     # diet plan arrives
     await pg.evaluate("""(()=>{const U='%s'; __DB['pt/'+U+'/diet/current']=%s; localStorage.removeItem('arclog_pt_'+U);})()""" % (U, json.dumps(D)))
     await pg.evaluate("App.ptReload()"); await pg.wait_for_timeout(900)
-    await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(400); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(600); await pts(pg,'plan')
+    await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(400); await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(600); await pts(pg,'diet')
     print('C7 diet card', (await pg.inner_text('#dtCard')).replace('\n',' / ')[:260]); await pg.screenshot(path=OUT+'/v96-c3-diet.png', full_page=True)
     await pg.locator('[data-dm="0"]').click(); await pg.wait_for_timeout(300); await pg.locator('[data-dm="1"]').click(); await pg.wait_for_timeout(300)
     await pg.locator('[data-ds="0"]').click(); await pg.wait_for_timeout(300); await pg.screenshot(path=OUT+'/v96-c4-swap.png'); await pg.locator('.modal [data-op="1"]').click(); await pg.wait_for_timeout(400)

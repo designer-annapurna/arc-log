@@ -72,7 +72,7 @@ async def main():
     await pg.click('.modal [data-a=later]'); await pg.wait_for_timeout(400)
     print('C2 workout card', (await pg.inner_text('.pl-bar')).replace('\n',' / ')); await pg.screenshot(path=OUT+'/v95-c2-workout.png')
     await pg.click('#tabs [data-tab=history]'); await pg.wait_for_timeout(200); await pg.click('#tabs [data-tab=workout]'); await pg.wait_for_timeout(900); print('C2b popup again?', await pg.locator('.modal').count())
-    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900); await pts(pg,'plan')
+    await pg.click('#tabs [data-tab=pt]'); await pg.wait_for_timeout(900); await pts(pg,'wk')
     print('C3 plan card', (await pg.inner_text('.pl-card')).replace('\n',' / ')[:300]); await pg.screenshot(path=OUT+'/v95-c3-pt.png', full_page=True)
     # a rest day in the strip
     rest=[i for i,d in enumerate(P['days']) if d['rest']][0]; await pg.click(f'[data-pld="{rest}"]'); await pg.wait_for_timeout(300); print('C4 rest day', (await pg.inner_text('.pl-rest')).replace('\n',' / '))
