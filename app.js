@@ -1672,7 +1672,7 @@ function vPTOpt() {
       <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
       <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
       <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true"><path d="M9 18v-2a9 9 0 0 1 18 0v2" fill="none" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round"/><rect x="6" y="16" width="4.5" height="8" rx="2.2" fill="#334155"/><rect x="25.5" y="16" width="4.5" height="8" rx="2.2" fill="#334155"/><circle cx="18" cy="18.5" r="8.2" fill="#f7c8a0"/><path d="M10.2 15.8c0-5 3.6-8.4 7.8-8.4s7.8 3.4 7.8 8.4c-2.2-1.9-5-2.6-7.8-2.6s-5.6.7-7.8 2.6z" fill="#2c1d13"/><circle cx="15" cy="18.6" r="1.15" fill="#1e293b"/><circle cx="21" cy="18.6" r="1.15" fill="#1e293b"/><path d="M15.2 22.1c1.6 1.5 4 1.5 5.6 0" fill="none" stroke="#8a4b2a" stroke-width="1.5" stroke-linecap="round"/><path d="M27.5 23.2c0 2.5-2.6 3.8-6.4 3.8" fill="none" stroke="#334155" stroke-width="1.9" stroke-linecap="round"/><circle cx="20.6" cy="27" r="1.6" fill="#0f172a"/><path d="M10 33.5c.8-4 4-6.2 8-6.2s7.2 2.2 8 6.2z" fill="#16a34a"/></svg></span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">🎧</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
@@ -1909,7 +1909,7 @@ function coachCard(big) {
   return `<div class="card coach-card${big ? ' cc-big' : ''}">${big ? `<div class="cc-hero">${coachAv('xl')}<b>Abhinav Vyas</b><span class="small">${L('Aapke coach', 'Your coach')} · <span class="pt-gold-chip">PT</span></span></div>`
       : `<div class="cc-h">${coachAv()}<span class="sp"><b>Abhinav Vyas</b><span class="small">${L('Aapke coach', 'Your coach')}</span></span><span class="pt-gold-chip">PT</span></div>`}
     ${end ? `<p class="cc-end">📅 ${L('Aapka plan', 'Your plan')}: <b>${esc(end)}</b></p>` : ''}
-    ${msg}${ccSoc()}${waBtn('coach', 'alt cc-wa')}</div>`;
+    ${msg}${waBtn('coach', 'alt cc-wa')}${ccSoc()}</div>`;
 }
 function cnSheet() {
   const N = cnList();
