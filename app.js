@@ -983,6 +983,7 @@ addEventListener('popstate', e => {
     /* every sheet has its own history entry (state.m = how many are open), so back closes them one by one */
     const want = (e.state && e.state.m) || 0; let rest = histModals(); while (rest.length > want) { rest.pop().remove(); rest = histModals(); }
     return; }
+  if (!USER && window.authBack && window.authBack()) { guard(); return; }   /* v143: login page: email form → the two buttons */
   if (tab === 'history' && String(sub).startsWith('e:') && (e.state || ROOT).s !== sub && hDirty()) {
     ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); try { history.go(1); } catch (x) { }
     askLeaveH(() => history.back(), true); return; }
@@ -998,7 +999,9 @@ addEventListener('popstate', e => {
   if (tab === 'workout' && sub === 'routine' && !stayEd && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
   if (sub === 'routine' && !stayEd) { editSnap = null; keepSnap(); }
   const fromRun = tab === 'workout' && !sub && S && S.active && !LOCKED();
-  keepPos(); const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; if (!sub) TABSUB[tab] = null; render(); restorePos(); guard();
+  /* v143: go() can leave another tab's entry under this one (Profile → History tab). Back from a tab goes to the Workout home, never to that other tab */
+  let st = e.state || ROOT; if (st.t && st.t !== 'workout' && st.t !== tab && st.d > 0) { histBack(st.d + (st.m || 0)); st = ROOT; }
+  keepPos(); tab = st.t || 'workout'; sub = st.s || null; if (!sub) TABSUB[tab] = null; render(); restorePos(); guard();
   /* back on a running workout never leaves it: a sheet says how to end it */
   if (fromRun && tab === 'workout' && !sub && S.active) setTimeout(exitAsk, 0);
 });
@@ -3761,7 +3764,7 @@ let editing = null;
 /* remember which saved workout is open, so a page refresh lands on the same page */
 function keepSel() { try { sessionStorage.setItem('arc_sel', JSON.stringify({ viewing, editing })); } catch (e) { } }
 try { const k = JSON.parse(sessionStorage.getItem('arc_sel') || 'null'); if (k) { viewing = k.viewing || null; editing = k.editing || null; } } catch (e) { }
-const dupExIcon = (it, i) => `<button class="note-ic" data-a="dupEx" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: duplicate karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button>`;
+const dupExIcon = (it, i) => `<button class="note-ic" data-a="dupEx" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ${L('copy banao', 'make a copy')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button>`;
 function vRoutineEdit() {
   const r = S.routines.find(x => x.id === editing); if (!r) return go('workout');
   normGroups(r.items); const SI = ssInfo(r.items);
@@ -4380,12 +4383,12 @@ function setTagSheet(A, i, j, onDone, isRoutine) {
   const it = A.items[i]; if (!it) return;
   const cur = isRoutine ? ((it.tags && it.tags[j]) || '') : ((it.sets[j] && it.sets[j].tag) || '');
   const opts = [
-    ['', String(j + 1), L('Normal set', 'Normal set'), L('PR, Est. 1RM aur working sets me gina jayega.', 'Counts toward PR, Est. 1RM and working sets.')],
+    ['', String(j + 1), L('Normal set', 'Normal set'), L('Aam working set, bina kisi tag ke.', 'A regular working set, no tag.')],
     ['w', 'W', L('Warmup-set', 'Warmup-set'), L('Halka set — body garam karne ke liye.', 'Light prep set to warm up.')],
     ['d', 'D', L('Drop-set', 'Drop-set'), L('Weight kam karke bina rest agla set.', 'Lower the weight and continue immediately.')],
     ['f', 'F', L('Failure-set', 'Failure-set'), L('Aakhiri rep tak poori jaan lagayi.', 'Pushed to technical/muscular failure.')]
   ];
-  modal(`<p class="h" style="margin:0">${L(`Set ${j + 1} ka type`, `Set ${j + 1} type`)}</p><p class="small mute" style="margin:2px 0 12px">${esc(exById(it.ex).name)}</p>
+  modal(`<p class="h" style="margin:0">${L(`Set ${j + 1} ka type`, `Set ${j + 1} type`)}</p><p class="small mute" style="margin:2px 0 12px">${esc(exById(it.ex).name)}. ${L('Har type ka set PR, Est. 1RM, volume aur sets me gina jata hai.', 'Every type of set counts toward PR, Est. 1RM, volume and sets.')}</p>
     <div class="stag-list">${opts.map(([k, badge, t, d]) => `<button type="button" class="stag-opt${cur === k ? ' on' : ''}${k ? ' st-' + k : ''}" data-st="${k}"><span class="stag-b${k ? ' tag-' + k : ''}">${badge}</span><span class="sp"><b>${t}</b><small>${d}</small></span>${cur === k ? '<span class="stag-ck">✓</span>' : ''}</button>`).join('')}</div>`,
     (e, close) => { const b = e.target.closest('[data-st]'); if (!b) return;
       const v = b.dataset.st;

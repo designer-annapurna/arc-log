@@ -304,8 +304,9 @@ function watchAccess(user) {
 onAuthStateChanged(auth, user => {
   if (accUnsub) { accUnsub(); accUnsub = null; }
   readOk = false;
-  if (user) { App.setUser({ uid: user.uid, email: user.email }); accessCheck(user).then(() => watchAccess(user)); }
-  else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut(); if (mode !== 'login') setMode('login');
+  if (user) { hadUser = true; const pv = user.providerData || []; if (pv.length === 1 && !lastM()) markM(pv[0].providerId === 'google.com' ? 'google' : 'email');
+    App.setUser({ uid: user.uid, email: user.email }); accessCheck(user).then(() => watchAccess(user)); }
+  else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut(); if (hadUser) { hadUser = false; setMode('login'); setStage('home'); }
     let k = false; try { k = !!sessionStorage.getItem('arc_kicked'); sessionStorage.removeItem('arc_kicked'); } catch (e) { }
     if (k) { setMode('login'); $('aErr').style.color = 'var(--yel)'; $('aErr').textContent = 'Aapka account doosre phone par login hua, isliye yahan se logout ho gaya. Ek account ek samay par ek hi phone par chalta hai.'; } }
 });
@@ -390,30 +391,45 @@ let mode = 'login';
 const google = new GoogleAuthProvider();
 google.setCustomParameters({ prompt: 'select_account' });
 const TXT = {
-  login: ['Wapas aao 👋', 'Apne account me login karo.', 'Login'],
-  signup: ['Account banao 💪', 'Account banao, Abhinav approve karenge. Data online save rahega, kisi bhi phone se dekh sakte ho.', 'Account banao'],
+  login: ['Login', '', 'Login'],
+  signup: ['Account banao', 'Abhinav approve karenge, phir app khul jayega.', 'Account banao'],
   reset: ['Password reset', 'Email daalo, naya password banane ka link bhej denge.', 'Link bhejo']
 };
 function setMode(m) {
   mode = m;
   const [t, sub, go] = TXT[m];
   $('aTitle').textContent = t; $('aSub').textContent = sub; $('aGo').textContent = go;
-  const seg = document.querySelector('.seg');
-  seg.hidden = m === 'reset'; seg.classList.toggle('signup', m === 'signup');
-  $('tLogin').setAttribute('aria-selected', m === 'login'); $('tSignup').setAttribute('aria-selected', m === 'signup');
-  $('aGoogle').hidden = $('aOr').hidden = m === 'reset';
-  $('aGoogle').querySelector('span').textContent = m === 'signup' ? 'Google se sign up karo' : 'Google se continue karo';
+  $('aSwUp').hidden = m !== 'login'; $('aSwIn').hidden = m !== 'signup'; $('aFine').hidden = m !== 'signup';
   $('aPwWrap').hidden = m === 'reset';
   $('aProfile').hidden = m !== 'signup';
   $('aPw').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
   $('aPw').placeholder = m === 'signup' ? 'Password (6+ akshar)' : 'Password';
-  $('aForgot').hidden = m !== 'login'; $('aBack').hidden = m !== 'reset';
+  $('aForgot').hidden = m !== 'login';
   $('aErr').textContent = ''; $('aErr').style.color = '';
 }
+/* v143: the login page has two steps: 'home' (Google / Email buttons) and 'form' (login, sign up, password reset).
+   One error line, moved to the step that is on the screen. The last way used to log in gets a small badge. */
+let hadUser = false, stage = 'home';
+const lastM = () => { try { return localStorage.getItem('arclog_lastm'); } catch (e) { return null; } };
+const markM = m => { try { localStorage.setItem('arclog_lastm', m); } catch (e) { } };
+function setStage(s) {
+  stage = s; $('auth').dataset.stage = s;
+  $('aHome').hidden = s !== 'home'; $('authForm').hidden = s === 'home';
+  $(s === 'home' ? 'aErrHome' : 'aErrForm').append($('aErr'));
+  const l = lastM(); $('aGoogle').querySelector('.a-last').hidden = l !== 'google'; $('aMail').querySelector('.a-last').hidden = l !== 'email';
+  if (s !== 'home') window.scrollTo(0, 0);
+}
+/* the arrow on the form and the phone's back button: reset → login → the two buttons. false = nothing to close */
+window.authBack = () => {
+  if (stage === 'home') return false;
+  if (mode === 'reset') setMode('login'); else { setMode('login'); setStage('home'); }
+  return true;
+};
+$('aMail').onclick = () => { setMode('login'); setStage('form'); $('aEmail').focus({ preventScroll: true }); };
 $('tLogin').onclick = () => setMode('login');
 $('tSignup').onclick = () => setMode('signup');
 $('aForgot').onclick = () => setMode('reset');
-$('aBack').onclick = () => setMode('login');
+$('aBack').onclick = () => window.authBack();
 $('aShow').onclick = () => {
   const p = $('aPw'), show = p.type === 'password';
   p.type = show ? 'text' : 'password';
@@ -422,14 +438,14 @@ $('aShow').onclick = () => {
 };
 $('aGoogle').onclick = async () => {
   const b = $('aGoogle'), err = $('aErr'); err.textContent = ''; b.disabled = true;
-  try { await signInWithPopup(auth, google); }
+  try { await signInWithPopup(auth, google); markM('google'); }
   catch (x) {
     if (x.code === 'auth/popup-blocked' || x.code === 'auth/operation-not-supported-in-this-environment') { try { await signInWithRedirect(auth, google); return; } catch (y) { x = y; } }
     if (x.code !== 'auth/popup-closed-by-user' && x.code !== 'auth/cancelled-popup-request') err.textContent = msg(x);
   }
   b.disabled = false;
 };
-getRedirectResult(auth).catch(x => { $('aErr').textContent = msg(x); });
+getRedirectResult(auth).then(r => { if (r && r.user) markM('google'); }).catch(x => { $('aErr').textContent = msg(x); });
 $('authForm').onsubmit = async e => {
   e.preventDefault();
   const email = $('aEmail').value.trim(), pw = $('aPw').value, err = $('aErr'), btn = $('aGo');
@@ -447,12 +463,12 @@ $('authForm').onsubmit = async e => {
     if (mode === 'login') await signInWithEmailAndPassword(auth, email, pw);
     else if (mode === 'signup') await createUserWithEmailAndPassword(auth, email, pw);
     else { await sendPasswordResetEmail(auth, email); err.style.color = 'var(--ok)'; err.textContent = 'Link bhej diya. Email (spam folder bhi) check karo.'; }
-    if (mode !== 'reset') $('aPw').value = '';
+    if (mode !== 'reset') { markM('email'); $('aPw').value = ''; }
   } catch (x) { err.textContent = msg(x); }
   btn.disabled = false; btn.textContent = label;
 };
-setMode('login');
-$('aLoading').hidden = true; $('authForm').hidden = false;
+setMode('login'); setStage('home');
+$('aLoading').hidden = true; $('aBtns').hidden = false;
 
 /* ---------- sharing routines ----------
    shares/{id} = a frozen copy of one routine (exercise names travel with it, so custom exercises work too).

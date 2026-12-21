@@ -1,7 +1,7 @@
 // Offline support: keep the app shell and the Firebase SDK cached, use the network first so updates arrive.
 // Firebase API calls (googleapis.com) are never cached here.
-const CACHE = 'arclog-v142';
-const SHELL = ['./', 'index.html', 'imgs.js?v=142', 'howto.js?v=142', 'howto_en.js?v=142', 'i18n.js?v=142', 'pdf.js?v=142', 'app.js?v=142', 'cloud.js?v=142', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'arclog-v143';
+const SHELL = ['./', 'index.html', 'imgs.js?v=143', 'howto.js?v=143', 'howto_en.js?v=143', 'i18n.js?v=143', 'pdf.js?v=143', 'app.js?v=143', 'cloud.js?v=143', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('message', e => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
