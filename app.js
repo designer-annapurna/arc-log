@@ -2574,7 +2574,7 @@ async function storyImage(r) {
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
-/* v128: Pro client-side Story Overlay Studio (6 paid-app-grade overlays, multi-touch pinch/rotate/drag on both photo & overlay, transparent sticker PNG export) */
+/* v130: Aesthetic Story Overlay Studio — 9 curated overlays, fixed 9:16 portrait normalization, CLR/LINE/CARD surface modes, photo zoom-out with blurred expanded backdrop */
 async function storyOverlayStudio(r) {
   try { await document.fonts.load('80px Anton'); await document.fonts.load('800 40px "Fira Sans"'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
   const lg = r.log;
@@ -2590,28 +2590,42 @@ async function storyOverlayStudio(r) {
     const T = exType(e), bs = dn.reduce((a, s) => !a || setKey(T, s) > setKey(T, a) ? s : a, null);
     return { name: e.name, sets: +it.sets || 0, best: bs ? fmtSet(e, bs) : '' };
   });
-  let mode = 'overlay', style = 'kinetic', accent = 'neon', pFilter = 'normal', dim = 0.20;
-  let ox = 0.5, oy = 0.62, oScale = 1, oRot = 0;
-  let px = 0, py = 0, pScale = 1;
-  let photo = null, classicImg = null, snapX = false, snapY = false;
   const musMap = {};
   r.items.forEach(it => { const e = exById(it.ex), mk = (e.muscle || 'Other').toUpperCase(); musMap[mk] = (musMap[mk] || 0) + (+it.sets || 0); });
   const musRows = Object.entries(musMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const musMax = musRows[0] ? musRows[0][1] : 1;
   const topLift = exRows.find(x => x.best) || exRows[0] || null;
+  let mode = 'overlay', style = 'strava', accent = 'neon', surface = 'clear', pFilter = 'normal', dim = 0.20;
+  let ox = 0.5, oy = 0.62, oScale = 1, oRot = 0;
+  let px = 0, py = 0, pScale = 1;
+  let photo = null, blurBg = null, classicImg = null, snapX = false, snapY = false;
   const PAL = {
-    neon: { fg: '#ffffff', sub: 'rgba(255,255,255,.78)', acc: '#8ef14a', accInk: '#081004', glass: 'rgba(10,12,18,.58)', bd: 'rgba(255,255,255,.22)', sh: 'rgba(0,0,0,.72)', dot: '#8ef14a' },
-    gold: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#f5c542', accInk: '#141005', glass: 'rgba(12,11,10,.62)', bd: 'rgba(245,197,66,.38)', sh: 'rgba(0,0,0,.75)', dot: '#f5c542' },
-    cyan: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#38d6ff', accInk: '#06141a', glass: 'rgba(8,14,22,.60)', bd: 'rgba(56,214,255,.35)', sh: 'rgba(0,0,0,.72)', dot: '#38d6ff' },
-    dark: { fg: '#0f172a', sub: 'rgba(15,23,42,.68)', acc: '#15803d', accInk: '#ffffff', glass: 'rgba(255,255,255,.80)', bd: 'rgba(15,23,42,.15)', sh: 'rgba(255,255,255,.45)', dot: '#1e293b' }
+    neon: { fg: '#ffffff', sub: 'rgba(255,255,255,.78)', acc: '#8ef14a', accInk: '#081004', glass: 'rgba(10,12,18,.62)', bd: 'rgba(255,255,255,.28)', sh: 'rgba(0,0,0,.72)', dot: '#8ef14a' },
+    gold: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#f5c542', accInk: '#141005', glass: 'rgba(12,11,10,.64)', bd: 'rgba(245,197,66,.46)', sh: 'rgba(0,0,0,.75)', dot: '#f5c542' },
+    cyan: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#38d6ff', accInk: '#06141a', glass: 'rgba(8,14,22,.62)', bd: 'rgba(56,214,255,.42)', sh: 'rgba(0,0,0,.72)', dot: '#38d6ff' },
+    dark: { fg: '#0f172a', sub: 'rgba(15,23,42,.68)', acc: '#15803d', accInk: '#ffffff', glass: 'rgba(255,255,255,.84)', bd: 'rgba(15,23,42,.22)', sh: 'rgba(255,255,255,.45)', dot: '#1e293b' }
   };
   const rr = (g, x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
-  const boxOf = () => style === 'kinetic' ? [920, 420] : style === 'muscles' ? [880, 220 + musRows.length * 64 + 80] : style === 'film' ? [920, 560] : style === 'tags' ? [880, 400] : style === 'editorial' ? [880, 340] : style === 'hud' ? [920, 220] : style === 'ticker' ? [940, 176] : [840, 260 + exRows.length * 66 + 96];
+  const drawBox = (g, x, y, w, h, rad, P) => {
+    if (surface === 'clear') return false;
+    g.save(); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
+    rr(g, x, y, w, h, rad);
+    if (surface === 'solid') { g.fillStyle = P.glass; g.fill(); g.strokeStyle = P.bd; g.lineWidth = 2.5; g.stroke(); }
+    else if (surface === 'border') { g.strokeStyle = accent === 'dark' ? 'rgba(15,23,42,.55)' : 'rgba(255,255,255,.60)'; g.lineWidth = 3.5; g.stroke(); }
+    g.restore(); return true;
+  };
+  const boxOf = () => style === 'strava' ? [580, 560] : style === 'side' ? [680, 440] : style === 'cinema' ? [920, 210] : style === 'widget' ? [760, 420] : style === 'pulse' ? [660, 420] : style === 'checklist' ? [820, 200 + exRows.length * 60 + 80] : style === 'muscles' ? [840, 200 + musRows.length * 60 + 80] : style === 'film' ? [900, 520] : [920, 380];
   const drawChecker = (g, W, H) => {
     const s = Math.max(16, Math.round(W / 24));
     g.fillStyle = '#1d222b'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#29303c';
     for (let y = 0; y < H; y += s) for (let x = (Math.floor(y / s) % 2) * s; x < W; x += s * 2) g.fillRect(x, y, s, s);
+  };
+  const coverDraw = (g, img, W, H, scMul = 1, offX = 0, offY = 0) => {
+    const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
+    const sc = Math.max(W / iw, H / ih) * scMul, dw = iw * sc, dh = ih * sc;
+    g.drawImage(img, (W - dw) / 2 + offX * W, (H - dh) / 2 + offY * H, dw, dh);
+    return { x: (W - dw) / 2 + offX * W, y: (H - dh) / 2 + offY * H, w: dw, h: dh };
   };
   const drawScene = (g, W, H, isExport) => {
     const P = PAL[accent], k = (W / 1080) * oScale;
@@ -2619,20 +2633,37 @@ async function storyOverlayStudio(r) {
     if (pFilter === 'sticker') {
       if (!isExport) drawChecker(g, W, H);
     } else if (photo) {
+      /* Blurred expanded copy of the same photo fills empty space when zoomed out or panned */
       g.save();
-      if (pFilter === 'bw') g.filter = 'grayscale(1) contrast(1.18)';
+      if (isExport) {
+        g.filter = (pFilter === 'bw' ? 'grayscale(1) ' : '') + 'blur(42px) brightness(0.72)';
+        coverDraw(g, photo, W, H, 1.12, 0, 0);
+      } else if (blurBg) {
+        g.drawImage(blurBg, 0, 0, W, H);
+      } else {
+        g.fillStyle = '#090b0f'; g.fillRect(0, 0, W, H);
+      }
+      g.restore();
+      /* Foreground sharp photo */
+      g.save();
+      if (pFilter === 'bw') g.filter = 'grayscale(1) contrast(1.16)';
       else if (pFilter === 'moody') g.filter = 'contrast(1.10) saturate(0.86) brightness(0.92)';
       const iw = photo.width || photo.naturalWidth, ih = photo.height || photo.naturalHeight;
       const baseSc = Math.max(W / iw, H / ih), sc = baseSc * pScale, dw = iw * sc, dh = ih * sc;
-      g.drawImage(photo, (W - dw) / 2 + px * W, (H - dh) / 2 + py * H, dw, dh);
-      g.restore();
-      if (dim > 0) {
-        g.fillStyle = `rgba(0,0,0,${dim.toFixed(2)})`;
-        g.fillRect(0, 0, W, H);
+      const fx = (W - dw) / 2 + px * W, fy = (H - dh) / 2 + py * H;
+      const floating = pScale < 0.99 || Math.abs(px) > 0.005 || Math.abs(py) > 0.005;
+      if (floating) {
+        const rad = 28 * (W / 1080);
+        g.save(); g.shadowColor = 'rgba(0,0,0,.48)'; g.shadowBlur = 32 * (W / 1080); g.shadowOffsetY = 8 * (W / 1080);
+        rr(g, fx, fy, dw, dh, rad); g.fillStyle = '#000'; g.fill(); g.restore();
+        rr(g, fx, fy, dw, dh, rad); g.clip();
       }
+      g.drawImage(photo, fx, fy, dw, dh);
+      g.restore();
+      if (dim > 0) { g.fillStyle = `rgba(0,0,0,${dim.toFixed(2)})`; g.fillRect(0, 0, W, H); }
       if (pFilter === 'moody') {
         const vig = g.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, H * 0.72);
-        vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.42)');
+        vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.40)');
         g.fillStyle = vig; g.fillRect(0, 0, W, H);
       }
     } else {
@@ -2645,17 +2676,19 @@ async function storyOverlayStudio(r) {
       if (!isExport) {
         g.fillStyle = 'rgba(255,255,255,.42)'; g.font = `700 ${Math.round(28 * (W / 1080))}px "Fira Sans", sans-serif`;
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(L('📷 Neeche se Cam ya Photo chuno', '📷 Tap Cam or Photo below'), W / 2, H * 0.34);
+        g.fillText(L('📷 Right side se Cam ya Photo chuno', '📷 Tap Cam or Photo on right'), W / 2, H * 0.28);
       }
     }
     if (!isExport && (snapX || snapY)) {
-      g.save(); g.strokeStyle = 'rgba(142,241,74,.75)'; g.lineWidth = 2; g.setLineDash([8, 6]);
+      g.save(); g.strokeStyle = 'rgba(142,241,74,.78)'; g.lineWidth = 2; g.setLineDash([8, 6]);
       if (snapX) { g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); }
       if (snapY) { g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke(); }
       g.restore();
     }
     const cx = ox * W, cy = oy * H;
     g.save(); g.translate(cx, cy); g.rotate(oRot); g.scale(k, k); g.textBaseline = 'alphabetic';
+    const hasSh = surface === 'clear';
+    const setSh = (blur = 20) => { if (hasSh) { g.shadowColor = P.sh; g.shadowBlur = blur; g.shadowOffsetY = 4; } else { g.shadowColor = 'transparent'; g.shadowBlur = 0; } };
     const brand = (x, y, sz, align = 'left') => {
       g.font = `${sz}px Anton, Impact, sans-serif`;
       const w1 = g.measureText('ARC ').width, w2 = g.measureText('LOG').width;
@@ -2663,59 +2696,152 @@ async function storyOverlayStudio(r) {
       g.textAlign = 'left'; g.fillStyle = P.fg; g.fillText('ARC ', sx, y); g.fillStyle = P.acc; g.fillText('LOG', sx + w1, y);
     };
     const stats = [
+      ...(vol ? [['VOLUME', vol + ' kg']] : []),
       ...(dur ? [['TIME', dur]] : []),
       ['SETS', String(sets)],
-      ...(vol ? [['VOLUME', vol + ' kg']] : [['EXERCISES', String(r.items.length)]])
-    ];
-    if (style === 'kinetic') {
-      /* Out-of-the-box Nike/Gymshark kinetic poster: giant hollow ghost title behind sharp solid type + crosshairs */
-      g.save();
-      g.textAlign = 'center';
-      let gfs = 178; g.font = `${gfs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > 940 && gfs > 84) { gfs -= 6; g.font = `${gfs}px Anton, Impact, sans-serif`; }
-      g.strokeStyle = accent === 'dark' ? 'rgba(15,23,42,.20)' : 'rgba(255,255,255,.22)'; g.lineWidth = 4;
-      g.strokeText(wName, 0, -40);
-      g.shadowColor = P.sh; g.shadowBlur = 22; g.shadowOffsetY = 5;
-      g.fillStyle = P.acc; g.font = '800 22px "Fira Sans", sans-serif';
-      g.fillText('+   ' + (wDate || 'SESSION') + '   +', 0, -148);
-      let fs = 104; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > 860 && fs > 48) { fs -= 4; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, 0, -6);
-      const inline = stats.map(x => `${x[1]} ${x[0]}`).join('  //  ');
-      let ifs = 34; g.font = `${ifs}px Anton, Impact, sans-serif`;
-      while (g.measureText(inline).width > 880 && ifs > 20) { ifs -= 2; g.font = `${ifs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.acc; g.fillText(inline, 0, 58);
-      brand(0, 122, 34, 'center');
-      g.restore();
-    } else if (style === 'muscles') {
-      /* Out-of-the-box Whoop/Apple lab muscle-group heat bars */
-      const cw = 860, headH = 152, rowH = 62, footH = 88, ch = headH + musRows.length * rowH + footH;
-      rr(g, -cw / 2, -ch / 2, cw, ch, 38); g.fillStyle = P.glass; g.fill();
-      g.strokeStyle = P.bd; g.lineWidth = 2.5; g.stroke();
-      brand(-cw / 2 + 42, -ch / 2 + 58, 32, 'left');
-      g.textAlign = 'right'; g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText('MUSCLE SCAN', cw / 2 - 42, -ch / 2 + 54);
-      g.textAlign = 'left';
+      ...(!vol || !dur ? [['EXERCISES', String(r.items.length)]] : [])
+    ].slice(0, 3);
+    if (style === 'strava') {
+      const cw = 560, ch = 540;
+      drawBox(g, -cw / 2, -ch / 2, cw, ch, 40, P);
+      setSh(20); g.textAlign = 'center';
       let fs = 54; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > cw - 84 && fs > 34) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 42, -ch / 2 + 124);
+      while (g.measureText(wName).width > cw - 72 && fs > 34) { fs -= 2; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, 0, -210);
+      g.font = '700 20px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate || 'SESSION', 0, -176);
+      const y0 = -104, gap = 122;
+      stats.forEach(([lb, vl], idx) => {
+        const y = y0 + idx * gap;
+        g.font = '700 20px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, 0, y);
+        g.font = '76px Anton, Impact, sans-serif'; g.fillStyle = idx === 0 ? P.acc : P.fg; g.fillText(vl, 0, y + 66);
+      });
+      brand(0, 232, 32, 'center');
+    } else if (style === 'side') {
+      const cw = 640, ch = 410;
+      drawBox(g, -cw / 2, -ch / 2, cw, ch, 34, P);
+      setSh(18);
+      g.fillStyle = P.acc; rr(g, -cw / 2 + 34, -ch / 2 + 38, 7, ch - 76, 4); g.fill();
+      const lx = -cw / 2 + 64;
+      g.textAlign = 'left'; g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.acc;
+      g.fillText([wDate, muscles].filter(Boolean).join('  ·  '), lx, -ch / 2 + 62);
+      let fs = 64; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > cw - 110 && fs > 36) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, lx, -ch / 2 + 128);
+      const row = stats.map(x => x[1]).join('   ·   ');
+      let rfs = 42; g.font = `${rfs}px Anton, Impact, sans-serif`;
+      while (g.measureText(row).width > cw - 110 && rfs > 24) { rfs -= 2; g.font = `${rfs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(row, lx, -ch / 2 + 206);
+      if (topLift) {
+        g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub;
+        const tl = ('TOP LIFT  ·  ' + topLift.name + (topLift.best ? '  ' + topLift.best : '')).toUpperCase().slice(0, 34);
+        g.fillText(tl, lx, -ch / 2 + 266);
+      }
+      brand(lx, ch / 2 - 42, 30, 'left');
+    } else if (style === 'cinema') {
+      const cw = 900, ch = 196;
+      drawBox(g, -cw / 2, -ch / 2, cw, ch, 24, P);
+      setSh(18);
+      const lx = -cw / 2 + 34, rx = cw / 2 - 34;
+      g.strokeStyle = P.fg; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(lx, -ch / 2 + 30); g.lineTo(rx, -ch / 2 + 30); g.moveTo(lx, ch / 2 - 54); g.lineTo(rx, ch / 2 - 54); g.stroke();
+      g.textAlign = 'left';
+      let nm = wName; g.font = '50px Anton, Impact, sans-serif';
+      while (g.measureText(nm).width > 340 && nm.length > 4) nm = nm.slice(0, -2) + '…';
+      g.fillStyle = P.fg; g.fillText(nm, lx, 8);
+      g.font = '700 17px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate || 'SESSION', lx, 34);
+      const rs = stats.slice(0, 3), startX = lx + 370, colW = (rx - startX) / rs.length;
+      rs.forEach(([lb, vl], idx) => {
+        const sx = startX + idx * colW;
+        g.font = '800 15px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, -24);
+        let vfs = 40; g.font = `${vfs}px Anton, Impact, sans-serif`;
+        while (g.measureText(vl).width > colW - 18 && vfs > 22) { vfs -= 2; g.font = `${vfs}px Anton, Impact, sans-serif`; }
+        g.fillStyle = idx === 0 ? P.acc : P.fg; g.fillText(vl, sx, 22);
+      });
+      brand(lx, ch / 2 - 18, 22, 'left');
+      g.textAlign = 'right'; g.font = '700 16px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText('APP.THEABHINAVARC.COM', rx, ch / 2 - 20);
+      g.textAlign = 'left';
+    } else if (style === 'widget') {
+      const cw = 720, ch = 390;
+      drawBox(g, -cw / 2, -ch / 2, cw, ch, 46, P);
+      setSh(16);
+      brand(-cw / 2 + 40, -ch / 2 + 54, 26, 'left');
+      g.textAlign = 'right'; g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(wName.slice(0, 20), cw / 2 - 40, -ch / 2 + 50);
+      g.strokeStyle = P.bd; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(0, -ch / 2 + 78); g.lineTo(0, ch / 2 - 34); g.moveTo(-cw / 2 + 36, 20); g.lineTo(cw / 2 - 36, 20); g.stroke();
+      const cells = [[stats[0] ? stats[0][0] : 'SETS', stats[0] ? stats[0][1] : String(sets)], [stats[1] ? stats[1][0] : 'TIME', stats[1] ? stats[1][1] : dur || '—'], [stats[2] ? stats[2][0] : 'SETS', stats[2] ? stats[2][1] : String(sets)], ['EXERCISES', String(r.items.length)]];
+      [[0, -cw / 2 + 40, -ch / 2 + 122], [1, 30, -ch / 2 + 122], [2, -cw / 2 + 40, 62], [3, 30, 62]].forEach(([idx, x, y]) => {
+        const [lb, vl] = cells[idx];
+        g.textAlign = 'left'; g.font = '800 17px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, x, y);
+        let vfs = 54; g.font = `${vfs}px Anton, Impact, sans-serif`;
+        while (g.measureText(vl).width > 290 && vfs > 30) { vfs -= 2; g.font = `${vfs}px Anton, Impact, sans-serif`; }
+        g.fillStyle = idx === 0 ? P.acc : P.fg; g.fillText(vl, x, y + 60);
+      });
+    } else if (style === 'pulse') {
+      const cw = 640, ch = 400;
+      drawBox(g, -cw / 2, -ch / 2, cw, ch, 44, P);
+      setSh(20);
+      const rad = 185, cy0 = 40;
+      g.strokeStyle = accent === 'dark' ? 'rgba(15,23,42,.20)' : 'rgba(255,255,255,.24)'; g.lineWidth = 14; g.lineCap = 'round';
+      g.beginPath(); g.arc(0, cy0, rad, Math.PI, 0); g.stroke();
+      const frac = Math.min(1, Math.max(0.18, sets / 22));
+      g.strokeStyle = P.acc; g.beginPath(); g.arc(0, cy0, rad, Math.PI, Math.PI + frac * Math.PI); g.stroke();
+      g.textAlign = 'center';
+      const heroVal = vol ? vol + ' KG' : dur || (sets + ' SETS');
+      let hfs = 88; g.font = `${hfs}px Anton, Impact, sans-serif`;
+      while (g.measureText(heroVal).width > 340 && hfs > 46) { hfs -= 4; g.font = `${hfs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(heroVal, 0, cy0 - 10);
+      g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(vol ? 'TOTAL VOLUME' : 'SESSION', 0, cy0 + 28);
+      g.font = '40px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(wName.slice(0, 22), 0, cy0 + 82);
+      g.font = '700 18px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText([dur, sets + ' SETS', wDate].filter(Boolean).join('  ·  '), 0, cy0 + 114);
+      brand(0, cy0 + 150, 26, 'center');
+    } else if (style === 'checklist') {
+      const cw = 800, headH = 140, rowH = 58, footH = 78, ch = headH + exRows.length * rowH + footH;
+      drawBox(g, -cw / 2, -ch / 2, cw, ch, 36, P);
+      setSh(18);
+      brand(-cw / 2 + 40, -ch / 2 + 54, 30, 'left');
+      g.textAlign = 'right'; g.font = '800 17px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, cw / 2 - 40, -ch / 2 + 50);
+      g.textAlign = 'left';
+      let fs = 50; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > cw - 80 && fs > 32) { fs -= 2; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 40, -ch / 2 + 116);
+      exRows.forEach((er, idx) => {
+        const y = -ch / 2 + headH + idx * rowH;
+        g.fillStyle = P.acc; g.font = '800 24px "Fira Sans", sans-serif'; g.fillText('✓', -cw / 2 + 40, y + 36);
+        let tn = er.name; g.font = '600 26px "Fira Sans", sans-serif';
+        while (g.measureText(tn).width > 440 && tn.length > 4) tn = tn.slice(0, -2) + '…';
+        g.fillStyle = P.fg; g.fillText(tn, -cw / 2 + 76, y + 36);
+        g.textAlign = 'right'; g.font = '800 23px "Fira Sans", sans-serif'; g.fillStyle = P.acc;
+        g.fillText(er.best || er.sets + ' sets', cw / 2 - 40, y + 36); g.textAlign = 'left';
+      });
+      g.font = '28px Anton, Impact, sans-serif'; g.fillStyle = P.sub;
+      g.fillText(stats.map(x => `${x[1]} ${x[0]}`).join('   ·   '), -cw / 2 + 40, ch / 2 - 28);
+    } else if (style === 'muscles') {
+      const cw = 820, headH = 144, rowH = 58, footH = 80, ch = headH + musRows.length * rowH + footH;
+      drawBox(g, -cw / 2, -ch / 2, cw, ch, 36, P);
+      setSh(18);
+      brand(-cw / 2 + 40, -ch / 2 + 54, 30, 'left');
+      g.textAlign = 'right'; g.font = '800 17px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText('MUSCLE SCAN', cw / 2 - 40, -ch / 2 + 50);
+      g.textAlign = 'left';
+      let fs = 50; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > cw - 80 && fs > 32) { fs -= 2; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 40, -ch / 2 + 118);
       musRows.forEach(([mk, ct], idx) => {
         const y = -ch / 2 + headH + idx * rowH;
-        g.font = '800 20px "Fira Sans", sans-serif'; g.fillStyle = P.fg; g.fillText(mk.slice(0, 14), -cw / 2 + 42, y + 26);
-        g.textAlign = 'right'; g.fillStyle = P.acc; g.fillText(ct + ' sets', cw / 2 - 42, y + 26); g.textAlign = 'left';
-        const bx = -cw / 2 + 42, bw = cw - 84, by = y + 36, bh = 12;
-        rr(g, bx, by, bw, bh, 6); g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
-        rr(g, bx, by, Math.max(24, bw * (ct / musMax)), bh, 6); g.fillStyle = P.acc; g.fill();
+        g.font = '800 19px "Fira Sans", sans-serif'; g.fillStyle = P.fg; g.fillText(mk.slice(0, 14), -cw / 2 + 40, y + 24);
+        g.textAlign = 'right'; g.fillStyle = P.acc; g.fillText(ct + ' sets', cw / 2 - 40, y + 24); g.textAlign = 'left';
+        const bx = -cw / 2 + 40, bw = cw - 80, by = y + 34, bh = 11;
+        rr(g, bx, by, bw, bh, 6); g.fillStyle = accent === 'dark' ? 'rgba(15,23,42,.12)' : 'rgba(255,255,255,.16)'; g.fill();
+        rr(g, bx, by, Math.max(22, bw * (ct / musMax)), bh, 6); g.fillStyle = P.acc; g.fill();
       });
-      const fy = ch / 2 - 34;
-      g.font = '32px Anton, Impact, sans-serif'; g.fillStyle = P.sub;
-      g.fillText(stats.map(x => `${x[1]} ${x[0]}`).join('   ·   '), -cw / 2 + 42, fy);
+      g.font = '28px Anton, Impact, sans-serif'; g.fillStyle = P.sub;
+      g.fillText(stats.map(x => `${x[1]} ${x[0]}`).join('   ·   '), -cw / 2 + 40, ch / 2 - 30);
     } else if (style === 'film') {
-      /* Out-of-the-box 35mm cinema / Leica viewfinder frame */
       const fw = 900, fh = 520, L = 58;
+      if (surface === 'solid') drawBox(g, -fw / 2, -fh / 2, fw, fh, 28, P);
       g.strokeStyle = P.fg; g.lineWidth = 6; g.lineCap = 'square';
       const br = (x, y, sx, sy) => { g.beginPath(); g.moveTo(x, y + sy * L); g.lineTo(x, y); g.lineTo(x + sx * L, y); g.stroke(); };
       br(-fw / 2, -fh / 2, 1, 1); br(fw / 2, -fh / 2, -1, 1); br(-fw / 2, fh / 2, 1, -1); br(fw / 2, fh / 2, -1, -1);
-      g.shadowColor = P.sh; g.shadowBlur = 16;
+      setSh(16);
       g.fillStyle = '#ff3b4e'; g.beginPath(); g.arc(-fw / 2 + 48, -fh / 2 + 46, 11, 0, Math.PI * 2); g.fill();
       g.textAlign = 'left'; g.fillStyle = P.fg; g.font = '800 24px "Fira Sans", sans-serif';
       g.fillText('REC  ' + (dur || '00:00'), -fw / 2 + 72, -fh / 2 + 54);
@@ -2727,152 +2853,29 @@ async function storyOverlayStudio(r) {
       const meta = [vol ? vol + ' KG' : '', sets + ' SETS', r.items.length + ' EX', wDate].filter(Boolean).join('   |   ');
       g.font = '800 22px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(meta, 0, fh / 2 - 38);
       g.textAlign = 'left';
-    } else if (style === 'tags') {
-      /* Out-of-the-box asymmetric sticker tag collage */
-      const pill = (txt, x, y, ang, bg, fg, sz = 36, padX = 28, h = 68) => {
-        g.save(); g.translate(x, y); g.rotate(ang);
-        g.font = `${sz}px Anton, Impact, sans-serif`;
-        const w = g.measureText(txt).width + padX * 2;
-        g.shadowColor = 'rgba(0,0,0,.40)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
-        rr(g, -w / 2, -h / 2, w, h, h / 2); g.fillStyle = bg; g.fill();
-        g.shadowBlur = 0; g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, 2);
-        g.restore();
-      };
-      pill(wName.slice(0, 22), 0, -108, -0.045, P.acc, P.accInk, 48, 36, 86);
-      pill(vol ? vol + ' KG' : sets + ' SETS', -155, -8, 0.035, P.fg, accent === 'dark' ? '#ffffff' : '#0b0e14', 44, 30, 76);
-      pill(dur || (r.items.length + ' EX'), 165, 2, -0.03, P.glass, P.fg, 40, 30, 74);
-      if (topLift) pill('★ ' + topLift.name.slice(0, 18).toUpperCase() + (topLift.best ? ' ' + topLift.best : ''), 0, 90, 0.02, P.glass, P.acc, 28, 28, 60);
-      pill('ARC LOG  ·  ' + wDate, 0, 166, -0.015, 'rgba(0,0,0,.55)', '#ffffff', 22, 24, 48);
-    } else if (style === 'editorial') {
-      g.shadowColor = P.sh; g.shadowBlur = 22; g.shadowOffsetY = 5;
-      brand(0, -138, 36, 'center');
+    } else if (style === 'kinetic') {
+      const cw = 920, ch = 360;
+      drawBox(g, -cw / 2, -ch / 2, cw, ch, 36, P);
       g.textAlign = 'center';
-      let fs = 96; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > 860 && fs > 48) { fs -= 4; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, 0, -40);
-      g.font = '700 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText([wDate, muscles].filter(Boolean).join('  ·  '), 0, -2);
-      g.shadowBlur = 0; g.fillStyle = P.acc; rr(g, -64, 18, 128, 6, 3); g.fill();
-      g.shadowBlur = 20;
-      const step = 285, sx0 = -((stats.length - 1) * step) / 2;
-      stats.forEach(([lb, vl], idx) => {
-        const sx = sx0 + idx * step;
-        g.font = '700 20px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, 68);
-        g.font = '68px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(vl, sx, 138);
-      });
-    } else if (style === 'hud') {
-      const cw = 920, ch = 220;
-      rr(g, -cw / 2, -ch / 2, cw, ch, 44); g.fillStyle = P.glass; g.fill();
-      g.strokeStyle = P.bd; g.lineWidth = 3; g.stroke();
-      const rx = -cw / 2 + 104, ry = 0, rad = 64;
-      g.strokeStyle = P.bd; g.lineWidth = 12; g.beginPath(); g.arc(rx, ry, rad, 0, Math.PI * 2); g.stroke();
-      const frac = Math.min(1, sets / 20);
-      g.strokeStyle = P.acc; g.lineCap = 'round'; g.beginPath(); g.arc(rx, ry, rad, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.stroke();
-      g.textAlign = 'center'; g.fillStyle = P.fg; g.font = '48px Anton, Impact, sans-serif'; g.fillText(String(sets), rx, 10);
-      g.fillStyle = P.sub; g.font = '800 16px "Fira Sans", sans-serif'; g.fillText('SETS', rx, 34);
-      g.textAlign = 'left';
-      let nm = wName; g.font = '46px Anton, Impact, sans-serif';
-      while (g.measureText(nm).width > 470 && nm.length > 4) nm = nm.slice(0, -2) + '…';
-      g.fillStyle = P.fg; g.fillText(nm, -cw / 2 + 200, -26);
-      g.font = '700 20px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, -cw / 2 + 200, 6);
-      brand(cw / 2 - 42, -32, 28, 'right');
-      const cols = stats.slice(0, 3), step = 215;
-      cols.forEach(([lb, vl], idx) => {
-        const sx = -cw / 2 + 200 + idx * step;
-        g.font = '800 16px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(lb, sx, 46);
-        g.font = '38px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(vl, sx, 84);
-      });
-    } else if (style === 'hevy') {
-      const cw = 900, ch = 440;
-      rr(g, -cw / 2, -ch / 2, cw, ch, 42); g.fillStyle = P.glass; g.fill();
-      g.strokeStyle = P.bd; g.lineWidth = 3; g.stroke();
-      const spec = g.createLinearGradient(0, -ch / 2, 0, -ch / 2 + 90);
-      spec.addColorStop(0, 'rgba(255,255,255,.16)'); spec.addColorStop(1, 'rgba(255,255,255,0)');
-      rr(g, -cw / 2 + 2, -ch / 2 + 2, cw - 4, 90, 40); g.fillStyle = spec; g.fill();
-      brand(-cw / 2 + 42, -ch / 2 + 64, 34, 'left');
-      rr(g, cw / 2 - 230, -ch / 2 + 30, 188, 42, 21); g.fillStyle = P.acc; g.fill();
-      g.textAlign = 'center'; g.fillStyle = P.accInk; g.font = '800 20px "Fira Sans", sans-serif'; g.fillText(wDate || 'WORKOUT', cw / 2 - 136, -ch / 2 + 58);
-      g.textAlign = 'left';
-      let fs = 66; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > cw - 84 && fs > 38) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 42, -ch / 2 + 150);
-      const sw = (cw - 84 - 24) / stats.length;
-      stats.forEach(([lb, vl], idx) => {
-        const sx = -cw / 2 + 42 + idx * (sw + 12), sy = -ch / 2 + 184;
-        rr(g, sx, sy, sw, 118, 22); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); g.strokeStyle = P.bd; g.lineWidth = 1.5; g.stroke();
-        g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx + 22, sy + 40);
-        g.font = '48px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(vl, sx + 22, sy + 94);
-      });
-      const top3 = exRows.slice(0, 3);
-      top3.forEach((er, idx) => {
-        const y = -ch / 2 + 332 + idx * 32;
-        g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.fg;
-        let tn = er.name; while (g.measureText(tn).width > 540 && tn.length > 4) tn = tn.slice(0, -2) + '…';
-        g.fillText('•  ' + tn, -cw / 2 + 44, y + 18);
-        g.textAlign = 'right'; g.fillStyle = P.sub; g.fillText(er.best || er.sets + ' sets', cw / 2 - 44, y + 18); g.textAlign = 'left';
-      });
-    } else if (style === 'ticker') {
-      const cw = 940, ch = 176;
-      rr(g, -cw / 2, -ch / 2, cw, ch, 26); g.fillStyle = P.glass; g.fill();
-      g.strokeStyle = P.bd; g.lineWidth = 2.5; g.stroke();
-      rr(g, -cw / 2, -ch / 2, 16, ch, 8); g.fillStyle = P.acc; g.fill();
-      g.textAlign = 'left';
-      const leftMaxW = 360;
-      let nm = wName; g.font = '46px Anton, Impact, sans-serif';
-      while (g.measureText(nm).width > leftMaxW && nm.length > 4) nm = nm.slice(0, -2) + '…';
-      g.fillStyle = P.fg; g.fillText(nm, -cw / 2 + 40, -10);
-      brand(-cw / 2 + 40, 44, 24, 'left');
-      let meta = muscles || wDate; g.font = '700 16px "Fira Sans", sans-serif'; g.fillStyle = P.sub;
-      while (g.measureText('· ' + meta).width > leftMaxW - 96 && meta.length > 4) meta = meta.slice(0, -2) + '…';
-      g.fillText('· ' + meta, -cw / 2 + 128, 42);
-      const rs = stats.slice(0, 3), rightStart = -cw / 2 + 424, rightW = (cw / 2 - 28) - rightStart, colW = rightW / rs.length;
-      rs.forEach(([lb, vl], idx) => {
-        const sx = rightStart + idx * colW;
-        g.strokeStyle = P.bd; g.lineWidth = 2; g.beginPath(); g.moveTo(sx - 12, -46); g.lineTo(sx - 12, 46); g.stroke();
-        g.font = '800 15px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, -18);
-        let vfs = 36; g.font = `${vfs}px Anton, Impact, sans-serif`;
-        while (g.measureText(vl).width > colW - 22 && vfs > 20) { vfs -= 2; g.font = `${vfs}px Anton, Impact, sans-serif`; }
-        g.fillStyle = P.acc; g.fillText(vl, sx, 28);
-      });
-    } else if (style === 'receipt') {
-      const cw = 840, rowH = 66, headH = 174, footH = 122, ch = headH + exRows.length * rowH + footH;
-      rr(g, -cw / 2, -ch / 2, cw, ch, 36); g.fillStyle = P.glass; g.fill();
-      g.strokeStyle = P.bd; g.lineWidth = 3; g.stroke();
-      brand(-cw / 2 + 44, -ch / 2 + 64, 36, 'left');
-      g.textAlign = 'right'; g.font = '800 19px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText('SESSION // ' + wDate, cw / 2 - 44, -ch / 2 + 58);
-      g.textAlign = 'left';
-      let fs = 58; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > cw - 88 && fs > 34) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 44, -ch / 2 + 138);
-      exRows.forEach((er, idx) => {
-        const y = -ch / 2 + headH + idx * rowH;
-        g.strokeStyle = P.bd; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-cw / 2 + 44, y); g.lineTo(cw / 2 - 44, y); g.stroke();
-        let tn = er.name; g.font = '600 28px "Fira Sans", sans-serif';
-        while (g.measureText(tn).width > 470 && tn.length > 4) tn = tn.slice(0, -2) + '…';
-        g.fillStyle = P.fg; g.fillText(tn, -cw / 2 + 44, y + 43);
-        g.textAlign = 'right'; g.font = '800 26px "Fira Sans", sans-serif'; g.fillStyle = P.acc;
-        g.fillText(er.best || er.sets + ' sets', cw / 2 - 44, y + 43); g.textAlign = 'left';
-      });
-      const fy = ch / 2 - 64;
-      g.strokeStyle = P.acc; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-cw / 2 + 44, fy - 34); g.lineTo(cw / 2 - 44, fy - 34); g.stroke();
-      g.font = '34px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(stats.map(x => x[1]).join('  ·  '), -cw / 2 + 44, fy + 10);
-      g.fillStyle = P.sub;
-      for (let bx = 0; bx < 18; bx++) { const bw = bx % 3 === 0 ? 5 : 2; g.fillRect(cw / 2 - 150 + bx * 6.2, fy - 18, bw, 34); }
-    } else if (style === 'hero') {
-      g.shadowColor = P.sh; g.shadowBlur = 24; g.shadowOffsetY = 6;
-      const heroVal = vol ? vol + ' KG' : dur || (sets + ' SETS');
-      const heroLbl = vol ? 'TOTAL VOLUME LIFTED' : dur ? 'SESSION DURATION' : 'SETS COMPLETED';
-      g.textAlign = 'center';
-      rr(g, -172, -182, 344, 48, 24); g.fillStyle = P.acc; g.fill();
-      g.shadowBlur = 0; g.fillStyle = P.accInk; g.font = '800 21px "Fira Sans", sans-serif'; g.fillText('WORKOUT COMPLETED', 0, -151);
-      g.shadowBlur = 26;
-      g.font = '144px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(heroVal, 0, 2);
-      g.font = '800 24px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(heroLbl, 0, 50);
-      g.font = '600 24px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wName + (dur && vol ? '  ·  ' + dur : ''), 0, 92);
-      brand(0, 148, 36, 'center');
+      let gfs = 172; g.font = `${gfs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > 920 && gfs > 80) { gfs -= 6; g.font = `${gfs}px Anton, Impact, sans-serif`; }
+      g.strokeStyle = accent === 'dark' ? 'rgba(15,23,42,.20)' : 'rgba(255,255,255,.22)'; g.lineWidth = 4;
+      g.strokeText(wName, 0, -28);
+      setSh(22);
+      g.fillStyle = P.acc; g.font = '800 21px "Fira Sans", sans-serif'; g.fillText('+   ' + (wDate || 'SESSION') + '   +', 0, -130);
+      let fs = 100; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > 840 && fs > 48) { fs -= 4; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, 0, 4);
+      const inline = stats.map(x => `${x[1]} ${x[0]}`).join('  //  ');
+      let ifs = 32; g.font = `${ifs}px Anton, Impact, sans-serif`;
+      while (g.measureText(inline).width > 860 && ifs > 20) { ifs -= 2; g.font = `${ifs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.acc; g.fillText(inline, 0, 64);
+      brand(0, 126, 32, 'center');
     }
     g.restore();
   };
   const ACCS = ['neon', 'gold', 'cyan', 'dark'];
+  const SURFS = [['clear', 'CLR'], ['border', 'LINE'], ['solid', 'CARD']];
   const FILTERS = [['normal', 'RAW'], ['moody', 'MOODY'], ['bw', 'B&W'], ['sticker', 'PNG']];
   const DIMS = [0, 0.2, 0.4];
   const { m, close } = modal(`<div class="ov-wrap">
@@ -2883,17 +2886,18 @@ async function storyOverlayStudio(r) {
       <button class="ov-gbtn" data-a="save" type="button" aria-label="Save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button>
       <button class="ov-share" data-a="share" type="button">${L('Share', 'Share')}</button>
     </div>
-    <div class="ov-hint" id="ovHint">${L('Drag · Pinch · Rotate', 'Drag · Pinch · Rotate')}</div>
+    <div class="ov-hint" id="ovHint">${L('Drag · Pinch Zoom Out / In · Rotate', 'Drag · Pinch Zoom Out / In · Rotate')}</div>
     <div class="ov-rail" id="ovRail">
       <button class="ov-rbtn" data-a="cam" type="button" aria-label="Camera">📷</button>
       <button class="ov-rbtn" data-a="gal" type="button" aria-label="Gallery">🖼️</button>
+      <button class="ov-rbtn" data-a="cycSurf" type="button" aria-label="Background"><small id="ovSurfL">CLR</small></button>
       <button class="ov-rbtn" data-a="cycAcc" type="button" aria-label="Color"><span class="ov-sw" id="ovSw" style="--dc:${PAL[accent].dot}"></span></button>
       <button class="ov-rbtn" data-a="cycFlt" type="button" aria-label="Filter"><small id="ovFltL">RAW</small></button>
       <button class="ov-rbtn" data-a="cycDim" type="button" aria-label="Dim"><small id="ovDimL">20%</small></button>
       <button class="ov-rbtn" data-a="rst" type="button" aria-label="Reset">↺</button>
     </div>
     <div class="ov-dock" id="ovDock">
-      ${[['kinetic', 'Kinetic'], ['muscles', 'Muscle Map'], ['film', 'Film HUD'], ['tags', 'Tag Stack'], ['editorial', 'Editorial'], ['hud', 'HUD Ring'], ['ticker', 'Ticker'], ['receipt', 'Session Log']].map(([k, lb]) => `<button type="button" class="ov-chip${style === k ? ' on' : ''}" data-st="${k}">${lb}</button>`).join('')}
+      ${[['strava', 'Strava'], ['side', 'Minimal'], ['cinema', 'Cinema'], ['widget', 'iOS Widget'], ['pulse', 'Arc Gauge'], ['checklist', 'Routine'], ['muscles', 'Muscle Map'], ['film', '35mm Film'], ['kinetic', 'Poster']].map(([k, lb]) => `<button type="button" class="ov-chip${style === k ? ' on' : ''}" data-st="${k}">${lb}</button>`).join('')}
     </div>
     <input type="file" id="ovCamIn" accept="image/*" capture="environment" hidden>
     <input type="file" id="ovGalIn" accept="image/*" hidden>
@@ -2909,19 +2913,33 @@ async function storyOverlayStudio(r) {
   paint();
   setTimeout(() => { if (hint) hint.style.opacity = '0'; }, 2800);
   const syncMeta = () => {
-    const sw = m.querySelector('#ovSw'), fl = m.querySelector('#ovFltL'), dm = m.querySelector('#ovDimL');
+    const sw = m.querySelector('#ovSw'), fl = m.querySelector('#ovFltL'), dm = m.querySelector('#ovDimL'), sf = m.querySelector('#ovSurfL');
     if (sw) sw.style.setProperty('--dc', PAL[accent].dot);
     if (fl) fl.textContent = (FILTERS.find(x => x[0] === pFilter) || FILTERS[0])[1];
     if (dm) dm.textContent = Math.round(dim * 100) + '%';
+    if (sf) sf.textContent = (SURFS.find(x => x[0] === surface) || SURFS[0])[1];
+  };
+  const makeBlurBg = src => {
+    const bc = document.createElement('canvas'); bc.width = 270; bc.height = 480;
+    const bg = bc.getContext('2d');
+    bg.filter = (pFilter === 'bw' ? 'grayscale(1) ' : '') + 'blur(18px) brightness(0.72)';
+    coverDraw(bg, src, 270, 480, 1.16, 0, 0);
+    blurBg = bc;
   };
   const loadFile = async f => {
     if (!f) return;
     try {
-      if (window.createImageBitmap) photo = await createImageBitmap(f, { imageOrientation: 'from-image' });
+      let raw;
+      if (window.createImageBitmap) raw = await createImageBitmap(f, { imageOrientation: 'from-image' });
       else {
         const u = URL.createObjectURL(f);
-        photo = await new Promise((res, rej) => { const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; });
+        raw = await new Promise((res, rej) => { const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; });
       }
+      const iw = raw.width || raw.naturalWidth, ih = raw.height || raw.naturalHeight, mx = 2160;
+      const sc = Math.min(1, mx / Math.max(iw, ih));
+      const nc = document.createElement('canvas'); nc.width = Math.max(1, Math.round(iw * sc)); nc.height = Math.max(1, Math.round(ih * sc));
+      nc.getContext('2d').drawImage(raw, 0, 0, nc.width, nc.height);
+      photo = nc; makeBlurBg(photo);
       px = 0; py = 0; pScale = 1;
       if (pFilter === 'sticker') pFilter = 'normal';
       mode = 'overlay'; syncMode(); syncMeta(); paint();
@@ -2942,7 +2960,6 @@ async function storyOverlayStudio(r) {
   const dlBlob = b => { const u = URL.createObjectURL(b), aa = document.createElement('a'); aa.href = u; aa.download = fileName(); aa.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast(pFilter === 'sticker' ? L('Transparent PNG save ho gaya ✓', 'Transparent PNG saved ✓') : L('Story HD image save ho gayi ✓', 'HD Story image saved ✓'), 'ok'); };
   m.querySelector('#ovCamIn').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
   m.querySelector('#ovGalIn').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
-  /* multi-touch gesture engine: touch on overlay moves/scales/rotates overlay; touch on photo pans/zooms photo */
   const pts = new Map();
   let gest = null;
   const hitOverlay = (clientX, clientY) => {
@@ -3007,7 +3024,7 @@ async function storyOverlayStudio(r) {
         snapY = Math.abs(ny - 0.5) < 0.025; if (snapY) ny = 0.5;
         ox = Math.max(0.08, Math.min(0.92, nx)); oy = Math.max(0.08, Math.min(0.92, ny));
       } else {
-        pScale = Math.max(1, Math.min(3.2, gest.pScale * (dist / gest.dist)));
+        pScale = Math.max(0.45, Math.min(3.2, gest.pScale * (dist / gest.dist)));
         px = Math.max(-0.6, Math.min(0.6, gest.px + (mx - gest.mx) / W));
         py = Math.max(-0.6, Math.min(0.6, gest.py + (my - gest.my) / H));
       }
@@ -3033,10 +3050,11 @@ async function storyOverlayStudio(r) {
       return paint();
     }
     if (b.dataset.st) { style = b.dataset.st; m.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
+    if (b.dataset.a === 'cycSurf') { const i = SURFS.findIndex(x => x[0] === surface); surface = SURFS[(i + 1) % SURFS.length][0]; syncMeta(); return paint(); }
     if (b.dataset.a === 'cycAcc') { accent = ACCS[(ACCS.indexOf(accent) + 1) % ACCS.length]; syncMeta(); return paint(); }
-    if (b.dataset.a === 'cycFlt') { const i = FILTERS.findIndex(x => x[0] === pFilter); pFilter = FILTERS[(i + 1) % FILTERS.length][0]; syncMeta(); return paint(); }
+    if (b.dataset.a === 'cycFlt') { const i = FILTERS.findIndex(x => x[0] === pFilter); pFilter = FILTERS[(i + 1) % FILTERS.length][0]; if (photo) makeBlurBg(photo); syncMeta(); return paint(); }
     if (b.dataset.a === 'cycDim') { const i = DIMS.indexOf(dim); dim = DIMS[(i + 1) % DIMS.length]; syncMeta(); return paint(); }
-    if (b.dataset.a === 'rst') { ox = 0.5; oy = 0.62; oScale = 1; oRot = 0; px = 0; py = 0; pScale = 1; dim = 0.20; syncMeta(); return paint(); }
+    if (b.dataset.a === 'rst') { ox = 0.5; oy = 0.62; oScale = 1; oRot = 0; px = 0; py = 0; pScale = 1; dim = 0.20; surface = 'clear'; syncMeta(); return paint(); }
     if (b.dataset.a === 'cam') return m.querySelector('#ovCamIn').click();
     if (b.dataset.a === 'gal') return m.querySelector('#ovGalIn').click();
     if (b.dataset.a === 'save' || b.dataset.a === 'share') {
