@@ -1132,6 +1132,8 @@ setTimeout(guard, 0);
 const histModals = () => [...document.querySelectorAll('.modal:not(.nohist)')];
 function modal(html, onClick, noHist) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  /* close the on-screen keyboard when opening confirmations or any modal without a text input */
+  if (!m.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),textarea,[contenteditable]') && document.activeElement && document.activeElement.blur) document.activeElement.blur();
   /* the tap that opened a sheet can send its click after the sheet is up (a finger-lift action like swipe Delete): that click must not close it */
   const born = Date.now();
   m.addEventListener('click', e => { if (e.target === m) { if (Date.now() - born > 450) close(); } else onClick && onClick(e, close, m); });
