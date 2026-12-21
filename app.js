@@ -2282,7 +2282,7 @@ function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it 
         ${ex.length ? (open ? `<ol class="rc-full">${r.items.map((it, k) => { const f = SI[k];
             return `<li class="${f ? `ss-li${f.first ? '' : ' ss-nt'}${f.last ? '' : ' ss-nb'}` : ''}"${f ? ` style="--ss:${f.col}"` : ''}><span>${esc(exById(it.ex).name)}${f && f.first ? ` <span class="ss-chip on ss-mini">⛓ ${f.label.replace('Superset ', '')}</span>` : ''}${routineTagChips(it, 'rc-ftags')}${it.note ? `<small class="rc-note">${NOTE_IC}${esc(it.note)}</small>` : ''}</span><b>${it.sets}×</b></li>`; }).join('')}</ol>`
           : `<p class="rc-list">${r.items.map((it, k) => { const f = SI[k], n = esc(exById(it.ex).name);
-            return (k ? (f && !f.first ? '<span class="ss-plus" style="color:' + f.col + '"> + </span>' : ' · ') : '') + (f ? `<span class="rc-ss" style="color:${f.col}">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
+            return (k ? (f && !f.first ? '<span class="ss-plus"> + </span>' : ' · ') : '') + (f ? `<span class="rc-ss">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
         <div class="rc-foot">${ex.length ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
         ${o.start ? `<button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button>` : ''}</div></div>`; }
 /* weekly goal: own choice, else whichever PT target (assessment or latest weekly check-in) was updated last, else 4 */
@@ -2662,6 +2662,7 @@ let editing = null;
 /* remember which saved workout is open, so a page refresh lands on the same page */
 function keepSel() { try { sessionStorage.setItem('arc_sel', JSON.stringify({ viewing, editing })); } catch (e) { } }
 try { const k = JSON.parse(sessionStorage.getItem('arc_sel') || 'null'); if (k) { viewing = k.viewing || null; editing = k.editing || null; } } catch (e) { }
+const dupExIcon = (it, i) => `<button class="note-ic" data-a="dupEx" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: duplicate karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button>`;
 function vRoutineEdit() {
   const r = S.routines.find(x => x.id === editing); if (!r) return go('workout');
   normGroups(r.items); const SI = ssInfo(r.items);
@@ -2677,7 +2678,7 @@ function vRoutineEdit() {
     <div id="exList">${r.items.map((it, i) => { syncTags(it); const nSets = Math.max(1, Math.min(12, Math.round(+it.sets) || 3)); const tagRow = `<div class="ri-tags">${Array.from({ length: nSets }, (_, j) => { const tg = (it.tags && it.tags[j]) || ''; return `<button class="set-tag ri-tbtn${tg ? ' tag-' + tg : ''}" type="button" data-a="rtag" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} type">${tg ? tg.toUpperCase() : j + 1}</button>`; }).join('')}</div>`;
       return `<div class="swipe srow ri-wrap${SI[i] && !SI[i].last ? ' ss-join' : ''}" data-i="${i}"><button class="swipe-del" data-a="swDel" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="card ri swipe-card${ssCls(SI[i])}">
       <button class="grip" type="button" aria-label="${esc(exById(it.ex).name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
-      ${thumb(exById(it.ex), 'sm')}<span class="sp ri-name"><b class="exn" data-exn="${it.ex}">${esc(exById(it.ex).name)}</b><span class="ri-meta">${esc(MH[exById(it.ex).muscle] || exById(it.ex).muscle || '')} · ${esc(exById(it.ex).equip || '')}</span></span>${noteIcon(it, i)}
+      ${thumb(exById(it.ex), 'sm')}<span class="sp ri-name"><b class="exn" data-exn="${it.ex}">${esc(exById(it.ex).name)}</b><span class="ri-meta">${esc(MH[exById(it.ex).muscle] || exById(it.ex).muscle || '')} · ${esc(exById(it.ex).equip || '')}</span></span><span class="ri-acts">${dupExIcon(it, i)}${noteIcon(it, i)}</span>
       
       <div class="ss-line ri-bot">${r.items.length > 1 || it.g ? ssChip(SI[i], i) : '<span></span>'}<div class="setsL small mute"><span>Sets</span><button class="stp" data-a="setsDn" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set kam karo" ${+it.sets <= 1 ? 'disabled' : ''}>−</button><input class="setsIn" type="number" inputmode="numeric" min="1" max="12" step="1" value="${it.sets}" data-sets="${i}" aria-label="${esc(exById(it.ex).name)} ke sets"><button class="stp" data-a="setsUp" data-i="${i}" type="button" aria-label="${esc(exById(it.ex).name)}: ek set badhao" ${+it.sets >= 12 ? 'disabled' : ''}>+</button></div></div>
       ${tagRow}
@@ -2695,6 +2696,7 @@ function vRoutineEdit() {
     if (v == null || v < 1 || v > 12 || !Number.isInteger(v)) toast('Sets 1 se 12 ke beech rakho'); it.sets = Math.max(1, Math.min(12, Math.round(v || it.sets || 3))); syncTags(it); if (it.g) r.items.forEach(x => { if (x.g === it.g) { x.sets = it.sets; syncTags(x); } }); save(); return render(); };
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
     if (a === 'add') pickExercises({ kind: 'routine', id: r.id });
+    if (a === 'dupEx') { const it = r.items[i]; if (!it) return; const copy = { ex: it.ex, sets: it.sets, ...(Array.isArray(it.tags) ? { tags: [...it.tags] } : {}), ...(it.note ? { note: it.note } : {}) }; r.items.splice(i + 1, 0, copy); normGroups(r.items); save(); updBtn(); render(); toast(L('Exercise duplicate ho gayi ✓', 'Exercise duplicated ✓'), 'ok'); return; }
     if (a === 'note') return r.items[i] && noteSheet(r.items[i], () => { save(); render(); });
     if (a === 'rtag') { const it = r.items[i], j = +b.dataset.s; if (!it) return; return setTagSheet({ items: r.items }, i, j, () => { save(); updBtn(); render(); }, true); }
     if (a === 'setsUp' || a === 'setsDn') { const it = r.items[i]; if (!it) return; const v = Math.max(1, Math.min(12, (Math.round(+it.sets) || 3) + (a === 'setsUp' ? 1 : -1)));
@@ -2839,13 +2841,37 @@ function pickResume() {
 }
 function pickExercises(ctx, restore) {
   const cb = typeof ctx === 'function' ? ctx : ids => { if (!addPicked(ctx, ids)) toast('Workout nahi mila, dobara try karo'); };
-  let q = restore && restore.q || '', mus = restore && restore.mus || 'All', done = false; const sel = new Set((restore && restore.sel || []).filter(id => exById(id).name !== 'Unknown exercise')); let pinned = new Set(sel);   /* chosen ones go on top when the list is re-filtered */
+  let q = restore && restore.q || '', mus = restore && restore.mus || 'All', done = false;
+  const sel = (restore && restore.sel || []).filter(id => exById(id).name !== 'Unknown exercise');
+  let pinned = new Set(sel);   /* chosen ones go on top when browsing without search */
   const keep = () => { if (typeof ctx !== 'function' && !done) pickSave({ ctx, sel: [...sel], q, mus }); };
-  const order = [...sel]; Object.defineProperty(order, 'sync', { value: () => { order.length = 0; order.push(...sel); } });   /* the order exercises were picked in = the order they are added */
-  const listHtml = () => allEx().filter(e => !e.hidden && (mus === 'All' || e.muscle === mus)).map(e => [e, exScore(e, q)]).filter(([, sc]) => sc > 0)
-    .sort((a, b) => { const pa = pinned.has(a[0].id), pb = pinned.has(b[0].id); if (pa && pb) return order.indexOf(a[0].id) - order.indexOf(b[0].id); return (pb - pa) || (b[1] - a[1]) || a[0].name.localeCompare(b[0].name); }).map(([e]) => e)
-    .map(e => `<div class="pick ${sel.has(e.id) ? 'sel' : ''}" data-id="${e.id}" role="checkbox" tabindex="0" aria-checked="${sel.has(e.id)}"><span class="pk-th">${thumb(e)}${sel.has(e.id) ? `<span class="pk-tick pk-num" aria-label="${L('Number', 'Number')} ${order.indexOf(e.id) + 1}">${order.indexOf(e.id) + 1}</span>` : ''}</span><span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span class="pk-info" data-info="${e.id}" role="button" tabindex="0" aria-label="${esc(e.name)} kaise karein"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></span></div>`).join('')
-    || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
+  const rowHtml = (e, si) => `<div class="pick ${si >= 0 ? 'sel' : ''}" data-id="${e.id}"${si >= 0 ? ` data-si="${si}"` : ''} role="checkbox" tabindex="0" aria-checked="${si >= 0}"><span class="pk-th">${thumb(e)}${si >= 0 ? `<span class="pk-tick pk-num" aria-label="${L('Number', 'Number')} ${si + 1}">${si + 1}</span>` : ''}</span><span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span class="pk-info" data-info="${e.id}" role="button" tabindex="0" aria-label="${esc(e.name)} kaise karein"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></span></div>`;
+  const listHtml = () => {
+    const matched = allEx().filter(e => !e.hidden && (mus === 'All' || e.muscle === mus)).map(e => [e, exScore(e, q)]).filter(([, sc]) => sc > 0);
+    const out = [];
+    if (String(q || '').trim()) {
+      matched.sort((a, b) => (b[1] - a[1]) || a[0].name.localeCompare(b[0].name));
+      for (const [e] of matched) {
+        out.push(rowHtml(e, -1));
+        for (let idx = 0; idx < sel.length; idx++) if (sel[idx] === e.id) out.push(rowHtml(e, idx));
+      }
+    } else {
+      const mSet = new Set(matched.map(([e]) => e.id));
+      for (let idx = 0; idx < sel.length; idx++) {
+        const id = sel[idx];
+        if (pinned.has(id) && mSet.has(id)) out.push(rowHtml(exById(id), idx));
+      }
+      matched.sort((a, b) => a[0].name.localeCompare(b[0].name));
+      for (const [e] of matched) {
+        if (pinned.has(e.id)) continue;
+        const idxs = [];
+        for (let idx = 0; idx < sel.length; idx++) if (sel[idx] === e.id) idxs.push(idx);
+        if (idxs.length) idxs.forEach(idx => out.push(rowHtml(e, idx)));
+        else out.push(rowHtml(e, -1));
+      }
+    }
+    return out.join('') || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
+  };
   const { m, close } = modal(`<div class="pk-head"><div class="row"><p class="h sp" style="margin:0">Exercise chuno</p></div>
     <input class="in" id="pkQ" placeholder="Search…" style="margin-top:10px" type="search" autocomplete="off">
     <div class="filters" id="pkF">${['All', 'Running', ...MUSCLES.filter(m => m !== 'Running')].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div></div>
@@ -2853,14 +2879,14 @@ function pickExercises(ctx, restore) {
     <div class="pk-add" id="pkAdd" hidden><button class="btn wide" data-a="ok" type="button" id="pkOk">Jodo</button></div>`,
     (e, close) => { const inf = e.target.closest('[data-info]'), p = !inf && e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
       if (inf) { exInfo(exById(inf.dataset.info)); return; }
-      if (p) { sel.has(p.dataset.id) ? sel.delete(p.dataset.id) : sel.add(p.dataset.id); order.sync(); m.querySelector('#pkL').innerHTML = listHtml(); upd(); keep(); }
+      if (p) { if (p.dataset.si != null) sel.splice(+p.dataset.si, 1); else sel.push(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); upd(); keep(); }
       if (f) { pinned = new Set(sel); mus = f.dataset.m; setTimeout(keep, 0); for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
       if (a && a.dataset.a === 'ok') { if (done) return; done = true; pickSave(null); const ids = [...sel]; close(); try { cb(ids); } catch (x) { console.error(x); toast('Exercise jodne me dikkat aayi, dobara try karo'); } }
       if (a && a.dataset.a === 'new') { done = true; pickSave(null); close(); newExercise(q, id => cb([id])); } });
   /* closing with picks that were not added (back, tap outside, drag down): ask first */
-  m._ask = () => !done && sel.size > 0;
-  m._guard = proceed => { if (done || !sel.size || document.querySelector('.modal.pk-ask')) return !!document.querySelector('.modal.pk-ask');
-    const n = sel.size, { m: am } = modal(`<p class="h">${L(n === 1 ? '1 exercise chuni hai, jodi nahi' : n + ' exercises chuni hain, jodi nahi', n === 1 ? '1 exercise picked but not added' : n + ' exercises picked but not added')}</p>
+  m._ask = () => !done && sel.length > 0;
+  m._guard = proceed => { if (done || !sel.length || document.querySelector('.modal.pk-ask')) return !!document.querySelector('.modal.pk-ask');
+    const n = sel.length, { m: am } = modal(`<p class="h">${L(n === 1 ? '1 exercise chuni hai, jodi nahi' : n + ' exercises chuni hain, jodi nahi', n === 1 ? '1 exercise picked but not added' : n + ' exercises picked but not added')}</p>
       <p class="small mute" style="margin-top:-4px">${L('Inhe workout me jodna hai?', 'Add them to the workout?')}</p>
       <button class="btn wide" data-a="add" type="button" style="margin-top:10px">${L(n === 1 ? 'Haan, jodo' : `Haan, ${n} jodo`, n === 1 ? 'Yes, add it' : `Yes, add ${n}`)}</button>
       <button class="btn red wide" data-a="drop" type="button" style="margin-top:8px">${L('Nahi, chhod do', 'No, discard')}</button>
@@ -2868,7 +2894,7 @@ function pickExercises(ctx, restore) {
         if (b.dataset.a === 'add') setTimeout(() => { const ok = m.querySelector('#pkOk'); if (ok) ok.click(); }, 60);
         if (b.dataset.a === 'drop') setTimeout(() => { done = true; pickSave(null); proceed(); }, 60); }, true);
     am.classList.add('pk-ask', 'nohist'); return true; };
-  const upd = () => { const n = sel.size; m.querySelector('#pkAdd').hidden = !n; m.querySelector('#pkOk').textContent = n === 1 ? L('1 exercise jodo', 'Add 1 exercise') : L(n + ' exercises jodo', 'Add ' + n + ' exercises'); m.querySelector('#pkScroll').classList.toggle('has-add', !!n); };
+  const upd = () => { const n = sel.length; m.querySelector('#pkAdd').hidden = !n; m.querySelector('#pkOk').textContent = n === 1 ? L('1 exercise jodo', 'Add 1 exercise') : L(n + ' exercises jodo', 'Add ' + n + ' exercises'); m.querySelector('#pkScroll').classList.toggle('has-add', !!n); };
   m.querySelector('#pkL').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pick, [data-info]')) { e.preventDefault(); e.target.click(); } });
   m.querySelector('.sheet').classList.add('pk-sheet');
   /* picker closed without adding (back, tap outside, drag down): forget it */
