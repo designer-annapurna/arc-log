@@ -915,6 +915,11 @@ function go(t, s = null, back = false) {
   if (t === 'workout' && !s) { if (d + m > 0) histBack(d + m); else history.replaceState(st.g ? { ...ROOT, g: 1 } : ROOT, ''); return; }
   if (!s && st.t === t && st.s && d > 0) { histBack(Math.max(1, d - 1) + m); return; }
   if (m) { history.replaceState({ ...want, d: Math.max(d, 1) }, ''); return; }
+  if (t !== 'workout' && s && st.t !== t) {
+    if (st.g || d >= 1) { history.replaceState({ t, s: null, d: Math.max(1, d) }, ''); history.pushState({ ...want, d: Math.max(1, d) + 1 }, ''); }
+    else history.pushState({ ...want, d: 1 }, '');
+    return;
+  }
   if (s && st.t === t && st.s !== s) { history.pushState({ ...want, d: d + 1 }, ''); return; }
   if (d === 0) history.pushState({ ...want, d: 1 }, ''); else history.replaceState({ ...want, d }, '');
 }
@@ -948,7 +953,7 @@ addEventListener('popstate', e => {
   if (tab === 'workout' && sub === 'routine' && !stayEd && !nameOk()) { history.pushState({ t: 'workout', s: 'routine', d: 1 }, ''); return; }
   if (sub === 'routine' && !stayEd) { editSnap = null; keepSnap(); }
   const fromRun = tab === 'workout' && !sub && S && S.active && !LOCKED();
-  keepPos(); const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; render(); restorePos(); guard();
+  keepPos(); const st = e.state || ROOT; tab = st.t || 'workout'; sub = st.s || null; if (!sub) TABSUB[tab] = null; render(); restorePos(); guard();
   /* back on a running workout never leaves it: a sheet says how to end it */
   if (fromRun && tab === 'workout' && !sub && S.active) setTimeout(exitAsk, 0);
 });
@@ -1425,7 +1430,7 @@ function planCardHtml() {
       ${n.over || RO() ? '' : planDone(ymd(dateOf(di))) && isToday ? `<p class="small" style="margin:10px 0 0;color:var(--ok)">✓ ${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</p>` : `<button class="btn wide" data-a="plStart" data-di="${di}" type="button" style="margin-top:12px">${isToday ? L('Aaj ka workout shuru karo', 'Start today\'s workout') : L(`${DOW()[di]} wala workout abhi karo`, `Do ${DOW()[di]}'s workout now`)}</button>`}`;
   const pct = Math.round(Math.max(0, Math.min(n.weeks * 7, n.n + 1)) / (n.weeks * 7) * 100);
   return `<div class="card pl-card"><div class="pl-h"><span class="sp"><span class="small mute">${L('Training plan', 'Training plan')}</span><b class="pl-name">${esc(n.P.name || L('Coach ka plan', 'Coach plan'))}</b></span>
-      <button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="train" type="button" aria-label="${L('Training plan PDF save karo', 'Save training plan as PDF')}">📄 PDF</button>
+      <button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="train" type="button" aria-label="${L('Training plan PDF download karo', 'Download training plan PDF')}">${PDF_DL_IC}<span>PDF</span></button>
       <span class="pl-wk">${n.before ? `<small>${L('Shuru', 'Starts')}</small><b>${fmtDate(n.start)}</b>` : n.over ? `<small>${L('Plan', 'Plan')}</small><b>${L('Khatam', 'Ended')}</b>` : `<small>${L('Week', 'Week')}</small><b>${n.week}<i>/${n.weeks}</i></b>`}</span></div>
     <div class="pl-prog" aria-hidden="true"><span style="width:${n.before ? 0 : pct}%"></span></div>
     <p class="small mute" style="margin:6px 0 0">${fmtDate(n.start)} – ${fmtDate(n.end)}${n.over ? ' · ' + L('Abhinav naya plan bhejenge', 'Abhinav will send a new plan') : ''}</p>
@@ -1476,7 +1481,7 @@ function dietCardHtml() {
   const D = PT && PT.diet; if (!D || !D.meals.length) return '';
   let seen = 0; try { seen = +(localStorage.getItem(dtSeenKey()) || 0); localStorage.setItem(dtSeenKey(), String(D.sentAt || D.ver)); } catch (e) { }
   const d = dtDay(), { t, plan } = dtEaten(d), tg = D.tg || {}, wk = dietWeekNow(), ro = RO(), K = tg.kcal || dtNum(plan.kcal), P = tg.p || dtNum(plan.p);
-  return `<div class="card dt-card" id="dtCard"><div class="row" style="align-items:center"><p class="h sp" style="margin:0">${L('Aaj ka diet', 'Today\'s diet')}</p><button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="diet" type="button" aria-label="${L('Diet plan PDF save karo', 'Save diet plan as PDF')}">📄 PDF</button>${(D.sentAt || D.ver) > seen ? `<span class="rp-new">${L('Naya plan', 'New plan')}</span>` : ''}</div>
+  return `<div class="card dt-card" id="dtCard"><div class="row" style="align-items:center"><p class="h sp" style="margin:0">${L('Aaj ka diet', 'Today\'s diet')}</p><button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="diet" type="button" aria-label="${L('Diet plan PDF download karo', 'Download diet plan PDF')}">${PDF_DL_IC}<span>PDF</span></button>${(D.sentAt || D.ver) > seen ? `<span class="rp-new">${L('Naya plan', 'New plan')}</span>` : ''}</div>
     <p class="small mute" style="margin:2px 0 12px">${esc(D.name || L('Diet plan', 'Diet plan'))} · ${d.done.length}/${D.meals.length} ${L('meals ho gaye', 'meals done')}</p>
     <div class="dt-tot"><div><small>${L('Calories', 'Calories')}</small><p><b>${dtNum(t.kcal)}</b><span>/ ${dtNum(K)} kcal</span></p><span class="dt-track">${dtBar(t.kcal, K)}</span></div>
       <div><small>Protein</small><p><b>${dtNum(t.p)}</b><span>/ ${dtNum(P)} g</span></p><span class="dt-track p">${dtBar(t.p, P)}</span></div></div>
@@ -1660,8 +1665,16 @@ function ptHomeHtml(o) {
   const todoHtml = todo.length ? `<div class="card pt-todo"><p class="h" style="margin:0 0 4px">${L('Aapke kaam', 'Your to-do')} <span class="td-n">${todo.length}</span></p>
       ${todo.map(([act, t, sub, btn, kind]) => { const h = ptDraftHint(kind), line = h ? sub.replace(h, '') : sub; return `<div class="td-row${h ? ' has-dr' : ''}"><span class="sp"><b>${t}</b><span class="small mute">${line}</span>${h}</span><button class="btn sm${h ? ' dr' : ''}" data-a="${act}" type="button">${btn}</button></div>`; }).join('')}</div>` : '';
   const N = cnList(), cnNew = !!N[0] && N[0].at > lsNum('arclog_cnseen_' + USER.uid);
+  const R = (PT && PT.reports) || {}, repCount = Object.values(R).filter(r => r && r.text).length;
+  const lastMs = (PT && PT.meas || []).slice().sort((a, b) => a.id < b.id ? 1 : -1)[0];
+  const sSub = {
+    prog: lastMs && lastMs.weightKg ? `${kg(lastMs.weightKg)} kg` : L('Stats & body', 'Stats & body'),
+    rep: ptRepNew() ? L('Nayi report!', 'New report!') : (repCount ? L(`${repCount} reports`, `${repCount} reports`) : L('Check-ins', 'Check-ins')),
+    coach: cnNew ? L('Naya note!', 'New note!') : 'Abhinav'
+  };
   const big = k => { const [ic, hi, en] = PT_PAGES[k]; return `<button class="ptt ptt-${k}" data-pgo="${k}" type="button"><span class="ptt-ic" aria-hidden="true">${ic}</span><b>${L(hi, en)}</b><small>${k === 'wk' ? ptWkLine() : ptDietLine()}</small><span class="ptt-go">${L('Kholo', 'Open')} ›</span></button>`; };
-  const small = (k, dot) => { const [ic, hi, en] = PT_PAGES[k]; return `<button class="ptt-s" data-pgo="${k}" type="button"><span class="ptt-ic" aria-hidden="true">${ic}</span><span>${L(hi, en)}</span>${dot ? `<i class="pt-tdot" aria-label="${L('naya', 'new')}"></i>` : ''}</button>`; };
+  const small = (k, dot) => { const [ic, hi, en] = PT_PAGES[k]; const av = k === 'coach' && COACH_PIC ? coachAv('xs') : `<span class="ptt-sib" aria-hidden="true">${ic}</span>`;
+    return `<button class="ptt-s s-${k}${dot ? ' has-new' : ''}" data-pgo="${k}" type="button">${av}<b>${L(hi, en)}</b><small>${sSub[k]}</small>${dot ? `<i class="pt-tdot" aria-label="${L('naya', 'new')}"></i>` : ''}</button>`; };
   return `<section class="pt-hero on slim"><h1 class="pt-title">Mera PT<span class="pt-tick" role="img" aria-label="${L('PT chalu hai', 'PT is on')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></h1>
       <p class="pt-sub">${L('Coach', 'Coach')}: <b>Abhinav</b>${end ? ` · ${esc(end)}` : ''}</p></section>
     ${ro ? `<div class="card"><p class="small mute" style="margin:0 0 10px">Plan khatam ho gaya hai. Purani details dekh sakte ho, naya check-in plan renew hone par.</p>${waBtn('renew')}</div>` : ''}
@@ -2977,7 +2990,8 @@ function wkBind(A, extraClick) {
       ask(`⚠ Ye ${lab} hai. Set ${j + 1} saari superset exercises se hatega: ${names.join(', ')}. Pakka hatana hai?`, () => {
         mates.forEach(x => { if (x.sets.length > 1 && x.sets[j]) x.sets.splice(j, 1); }); save(); render(); toast(`${lab}: set ${j + 1} sab exercises se hata diya ✓`); }, true);
       shut(); return; }
-    w.classList.add('gone'); setTimeout(() => { it.sets.splice(j, 1); save(); render(); toast(`Set ${j + 1} hata diya ✓`); }, 180); }));
+    ask(L(`Set ${j + 1} hatana hai?`, `Remove set ${j + 1}?`), () => {
+      w.classList.add('gone'); setTimeout(() => { it.sets.splice(j, 1); save(); render(); toast(`Set ${j + 1} hata diya ✓`); }, 180); }, true, shut); }));
   sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); normGroups(A.items); save(); render(); }, '.ex-wrap');
   noteSwipes(A.items, () => { save(); render(); });
 }
@@ -3140,6 +3154,7 @@ const defaultBarKg = ex => {
 const isBarEx = ex => !!ex && (ex.equip === 'Barbell' || ex.equip === 'Smith Machine' || /\b(barbell|smith|ez bar)\b/i.test(ex.name || ''));
 const plateInitKg = it => { const ex = exById(it.ex), b = (S.settings.exBar && S.settings.exBar[it.ex]) || defaultBarKg(ex), s = (it.sets.find(x => !x.done && x.w > 0) || [...it.sets].reverse().find(x => x.w > 0)); return s && s.w > 0 ? +s.w : b + 40; };
 const PLATE_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8"/></svg>';
+const PDF_DL_IC = '<svg class="pdf-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
 /* set tag sheet: Normal / W Warm-up / D Drop-set / F Failure (shared by active workout, history edit, and routine editor) */
 function setTagSheet(A, i, j, onDone, isRoutine) {
   const it = A.items[i]; if (!it) return;
@@ -3198,7 +3213,7 @@ function plateSvg(side) {
   </svg>`;
 }
 function plateSheet(initKg, ex) {
-  let mode = 'fwd';
+  let mode = 'rev';
   const defBar = defaultBarKg(ex);
   let bar = (ex && S.settings.exBar && isFinite(S.settings.exBar[ex.id])) ? +S.settings.exBar[ex.id] : (ex ? defBar : (isFinite(S.settings.barKg) ? +S.settings.barKg : 20));
   let target = isFinite(initKg) && initKg > 0 ? +initKg : bar + 40;
@@ -3213,11 +3228,11 @@ function plateSheet(initKg, ex) {
   };
   const { m } = modal(`<p class="h" style="margin:0">🏋️ ${L('Plate calculator', 'Plate calculator')}</p>
     <p class="small mute" style="margin:2px 0 10px">${ex ? esc(ex.name) + ' · ' : ''}${L('Default bar', 'Default bar')}: <b>${kg(defBar)} kg</b></p>
-    <div class="seg pc-seg" role="tablist"><button type="button" role="tab" data-pm="fwd" aria-selected="true">${L('Weight → Plates', 'Weight → Plates')}</button><button type="button" role="tab" data-pm="rev" aria-selected="false">${L('Plates → Weight', 'Plates → Weight')}</button></div>
-    <div id="pcFwd"><div class="pc-top"><button class="btn alt sm" type="button" data-step="-5">−5</button><button class="btn alt sm" type="button" data-step="-2.5">−2.5</button>
+    <div class="seg pc-seg" role="tablist"><button type="button" role="tab" data-pm="rev" aria-selected="true">${L('Plates → Weight', 'Plates → Weight')}</button><button type="button" role="tab" data-pm="fwd" aria-selected="false">${L('Weight → Plates', 'Weight → Plates')}</button></div>
+    <div id="pcFwd" hidden><div class="pc-top"><button class="btn alt sm" type="button" data-step="-5">−5</button><button class="btn alt sm" type="button" data-step="-2.5">−2.5</button>
       <label class="pc-wt"><input class="in" id="pcKg" type="number" inputmode="decimal" step="0.5" min="0" max="500" value="${target}"><span>kg</span></label>
       <button class="btn alt sm" type="button" data-step="2.5">+2.5</button><button class="btn alt sm" type="button" data-step="5">+5</button></div></div>
-    <div id="pcRev" hidden><p class="small mute" style="margin:0 0 6px;font-weight:700">${L('Har side plate jodo (tap to add)', 'Tap plates to add (per side)')}</p>
+    <div id="pcRev"><p class="small mute" style="margin:0 0 6px;font-weight:700">${L('Har side plate jodo (tap to add)', 'Tap plates to add (per side)')}</p>
       <div class="pc-chips pc-rev-chips">${PLATE_LIST.map(p => `<button type="button" class="chip-b" data-addp="${p}">+ ${p}</button>`).join('')}<button type="button" class="chip-b pc-clr" data-clrp="1">${L('Clear', 'Clear')}</button></div>
       <div class="pc-stack" id="pcStack"></div></div>
     <div class="pc-vis" id="pcVis"></div>
@@ -3225,7 +3240,7 @@ function plateSheet(initKg, ex) {
     <p class="small mute" style="margin:12px 0 6px;font-weight:700">${L('Bar ka weight', 'Bar weight')}</p>
     <div class="pc-chips" id="pcBar">${BAR_LIST.map(b => `<button type="button" class="chip-b${bar === b ? ' on' : ''}" data-bar="${b}">${b} kg</button>`).join('')}</div>
     <div class="pc-bar-row"><label class="small mute" for="pcBarC">${L('Custom bar weight (kg)', 'Custom bar weight (kg)')}</label><input class="in pc-bcustom" id="pcBarC" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="${bar}" placeholder="kg"></div>
-    <div id="pcAvailBox"><p class="small mute" style="margin:12px 0 6px;font-weight:700">${L('Available plates (ek side)', 'Available plates (per side)')}</p>
+    <div id="pcAvailBox" hidden><p class="small mute" style="margin:12px 0 6px;font-weight:700">${L('Available plates (ek side)', 'Available plates (per side)')}</p>
     <div class="pc-chips" id="pcPl">${PLATE_LIST.map(p => `<button type="button" class="chip-b${avail.includes(p) ? ' on' : ''}" data-pl="${p}">${p}</button>`).join('')}</div></div>`,
     (e) => {
       const pm = e.target.closest('[data-pm]');

@@ -48,7 +48,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=109', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=110', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -845,7 +845,7 @@ function tpRender(c, body) {
     ${aiBtns}
     ${errs.length ? `<div class="alert-s tp-err" role="alert"><b>Bhejne se pehle theek karo:</b><br>${errs.map(esc).join('<br>')}</div>` : ''}
     <div class="tp-send"><button class="btn wide" type="button" data-tpa="send">${cur ? 'Badlav client ko bhejo' : 'Client ko bhejo'}</button>
-      <div class="tp-links"><button class="linkb" type="button" data-tpa="pdf">📄 PDF save / print karo</button>${dirty && cur ? '<button class="linkb" type="button" data-tpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb red-t" type="button" data-tpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-tpa="end">Plan band karo</button>' : ''}</div></div>`;
+      <div class="tp-links"><button class="linkb" type="button" data-tpa="pdf">⬇ PDF download karo</button>${dirty && cur ? '<button class="linkb" type="button" data-tpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb red-t" type="button" data-tpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-tpa="end">Plan band karo</button>' : ''}</div></div>`;
   tpWire(c, body);
 }
 function tpWire(c, body) {
@@ -1183,7 +1183,7 @@ function dpRender(c, body) {
     ${tplBtns}${aiBtns}
     ${errs.length ? `<div class="alert-s tp-err" role="alert"><b>Bhejne se pehle theek karo:</b><br>${errs.map(esc).join('<br>')}</div>` : ''}
     <div class="tp-send"><button class="btn wide" type="button" data-dpa="send">${cur ? 'Badlav client ko bhejo' : 'Client ko bhejo'}</button>
-      <div class="tp-links"><button class="linkb" type="button" data-dpa="pdf">📄 PDF save / print karo</button>${dirty && cur ? '<button class="linkb" type="button" data-dpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb red-t" type="button" data-dpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-dpa="end">Diet plan band karo</button>' : ''}</div></div>`;
+      <div class="tp-links"><button class="linkb" type="button" data-dpa="pdf">⬇ PDF download karo</button>${dirty && cur ? '<button class="linkb" type="button" data-dpa="undo">Badlav chhodo (bheja hua plan wapas)</button>' : !cur ? '<button class="linkb red-t" type="button" data-dpa="drop">Draft hatao</button>' : ''}${cur ? '<button class="linkb red-t" type="button" data-dpa="end">Diet plan band karo</button>' : ''}</div></div>`;
   dpWire(c, body);
 }
 function dpWire(c, body) {

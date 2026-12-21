@@ -1068,19 +1068,19 @@ body.touring{overflow:hidden}
 
 /* v108: Set Tags (W Warm-up / D Drop-set / F Failure) */
 .set-tag{border:1px solid var(--line);background:var(--card2);color:var(--mute);border-radius:8px;min-width:30px;height:32px;font-weight:800;font-size:13px;display:grid;place-items:center;padding:0;cursor:pointer}
-.set-tag.tag-w{color:#f59e0b;border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.14)}
-.set-tag.tag-d{color:var(--cy);border-color:rgba(56,214,255,.5);background:rgba(56,214,255,.14)}
+.set-tag.tag-w{color:var(--cy);border-color:rgba(56,214,255,.5);background:rgba(56,214,255,.14)}
+.set-tag.tag-d{color:#f59e0b;border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.14)}
 .set-tag.tag-f{color:var(--bad);border-color:rgba(255,90,100,.5);background:rgba(255,90,100,.14)}
-.ds-n.tag-w{color:#f59e0b;background:rgba(245,158,11,.15);border-radius:6px;padding:1px 6px;font-weight:800}
-.ds-n.tag-d{color:var(--cy);background:rgba(56,214,255,.15);border-radius:6px;padding:1px 6px;font-weight:800}
+.ds-n.tag-w{color:var(--cy);background:rgba(56,214,255,.15);border-radius:6px;padding:1px 6px;font-weight:800}
+.ds-n.tag-d{color:#f59e0b;background:rgba(245,158,11,.15);border-radius:6px;padding:1px 6px;font-weight:800}
 .ds-n.tag-f{color:var(--bad);background:rgba(255,90,100,.15);border-radius:6px;padding:1px 6px;font-weight:800}
 .stag-list{display:flex;flex-direction:column;gap:8px}
 .stag-opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;color:var(--ink)}
 .stag-opt.on{border-color:var(--ok)}
 .stag-opt small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
 .stag-b{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;background:var(--card);border:1px solid var(--line);color:var(--ink);flex:0 0 34px}
-.stag-b.tag-w{color:#f59e0b;border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.14)}
-.stag-b.tag-d{color:var(--cy);border-color:rgba(56,214,255,.5);background:rgba(56,214,255,.14)}
+.stag-b.tag-w{color:var(--cy);border-color:rgba(56,214,255,.5);background:rgba(56,214,255,.14)}
+.stag-b.tag-d{color:#f59e0b;border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.14)}
 .stag-b.tag-f{color:var(--bad);border-color:rgba(255,90,100,.5);background:rgba(255,90,100,.14)}
 .stag-ck{color:var(--ok);font-weight:900;font-size:18px}
 
@@ -1180,8 +1180,8 @@ html[data-theme="light"] .dt-m.done{background:#ecfdf5;border-color:#86efac}
 html[data-theme="light"] .dt-opt{background:#f8fafc;border-color:#cbd5e1;color:#0f172a}
 html[data-theme="light"] .set-row.is-done{background:#ecfdf5}
 html[data-theme="light"] .chip.pr{color:#92400e;border-color:#fcd34d;background:#fef3c7}
-html[data-theme="light"] .set-tag.tag-w,html[data-theme="light"] .ds-n.tag-w,html[data-theme="light"] .stag-b.tag-w{color:#92400e;background:#fef3c7;border-color:#f59e0b}
-html[data-theme="light"] .set-tag.tag-d,html[data-theme="light"] .ds-n.tag-d,html[data-theme="light"] .stag-b.tag-d{color:#075985;background:#e0f2fe;border-color:#38bdf8}
+html[data-theme="light"] .set-tag.tag-w,html[data-theme="light"] .ds-n.tag-w,html[data-theme="light"] .stag-b.tag-w{color:#075985;background:#e0f2fe;border-color:#38bdf8}
+html[data-theme="light"] .set-tag.tag-d,html[data-theme="light"] .ds-n.tag-d,html[data-theme="light"] .stag-b.tag-d{color:#92400e;background:#fef3c7;border-color:#f59e0b}
 html[data-theme="light"] .set-tag.tag-f,html[data-theme="light"] .ds-n.tag-f,html[data-theme="light"] .stag-b.tag-f{color:#991b1b;background:#fee2e2;border-color:#f87171}
 html[data-theme="light"] .pc-chips .chip-b{background:#ffffff;border-color:#cbd5e1;color:#334155}
 html[data-theme="light"] .pc-chips .chip-b.on{background:#ecfdf5;border-color:#258f17;color:#166534}
@@ -1231,7 +1231,28 @@ html[data-theme="light"] .tips,html[data-theme="light"] .wk-hint{background:#eff
 html[data-theme="light"] .tips b,html[data-theme="light"] .wk-hint b{color:#0f172a!important}
 
 /* v108: Branded PDF Export (@media print) */
-.pdf-btn{flex:0 0 auto;min-height:34px!important;padding:5px 10px!important;font-size:12.5px!important;border-radius:10px!important}
+.pdf-btn{flex:0 0 auto;min-height:34px!important;padding:5px 11px!important;font-size:12.5px!important;border-radius:10px!important;display:inline-flex!important;align-items:center;gap:5px}
+.pdf-dl{width:15px;height:15px;flex:none}
+/* v110: Upgraded PT Progress / Reports / Coach cards */
+.ptt-s{gap:3px;padding:12px 6px 10px!important;border-radius:16px!important}
+.ptt-s b{font-size:13.5px;font-weight:800;line-height:1.2}
+.ptt-s small{font-size:11px;color:var(--mute);line-height:1.2}
+.ptt-s.has-new small{color:var(--yel);font-weight:700}
+.ptt-sib,.cc-av.xs{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px;margin-bottom:3px;flex:none}
+.ptt-s.s-prog{background:linear-gradient(160deg,rgba(142,241,74,.14),var(--card) 70%);border-color:rgba(142,241,74,.32)}
+.ptt-s.s-prog .ptt-sib{background:rgba(142,241,74,.18)}
+.ptt-s.s-rep{background:linear-gradient(160deg,rgba(56,214,255,.14),var(--card) 70%);border-color:rgba(56,214,255,.32)}
+.ptt-s.s-rep .ptt-sib{background:rgba(56,214,255,.18)}
+.ptt-s.s-coach{background:linear-gradient(160deg,rgba(255,210,77,.16),var(--card) 70%);border-color:rgba(255,210,77,.35)}
+.ptt-s.s-coach .ptt-sib{background:rgba(255,210,77,.2)}
+html[data-theme="light"] .ptt-s.s-prog{background:linear-gradient(160deg,#ecfdf5,#ffffff 75%)!important;border-color:#86efac!important}
+html[data-theme="light"] .ptt-s.s-prog .ptt-sib{background:#dcfce7}
+html[data-theme="light"] .ptt-s.s-rep{background:linear-gradient(160deg,#e0f2fe,#ffffff 75%)!important;border-color:#7dd3fc!important}
+html[data-theme="light"] .ptt-s.s-rep .ptt-sib{background:#bae6fd}
+html[data-theme="light"] .ptt-s.s-coach{background:linear-gradient(160deg,#fef3c7,#ffffff 75%)!important;border-color:#fcd34d!important}
+html[data-theme="light"] .ptt-s.s-coach .ptt-sib{background:#fde68a}
+html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
+html[data-theme="light"] .pt-title,html[data-theme="light"] .ptg .pt-title{color:#92400e!important;background:none!important;-webkit-text-fill-color:#92400e!important}
 @media print{
   @page{size:A4;margin:12mm}
   html,body{background:#fff!important;color:#111!important;padding:0!important;margin:0!important}
@@ -1265,13 +1286,13 @@ html[data-theme="light"] .tips b,html[data-theme="light"] .wk-hint b{color:#0f17
 }
 </style>
 
-<script src="imgs.js?v=109"></script>
-<script src="howto.js?v=109"></script>
-<script src="howto_en.js?v=109"></script>
-<script src="i18n.js?v=109"></script>
-<script src="pdf.js?v=109"></script>
-<script src="app.js?v=109"></script>
-<script type="module" src="cloud.js?v=109"></script>
+<script src="imgs.js?v=110"></script>
+<script src="howto.js?v=110"></script>
+<script src="howto_en.js?v=110"></script>
+<script src="i18n.js?v=110"></script>
+<script src="pdf.js?v=110"></script>
+<script src="app.js?v=110"></script>
+<script type="module" src="cloud.js?v=110"></script>
 <div id="print-root" hidden></div>
 </body>
 </html>
