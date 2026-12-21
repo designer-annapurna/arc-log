@@ -34,8 +34,8 @@
 :root{--bg:#0c0d10;--card:#15171c;--card2:#1b1d23;--line:#262931;--ink:#f3f4f6;--mute:#9aa0ab;--ok:#8ef14a;--bad:#ff5a64;--cy:#38d6ff;--yel:#ffd24d;--scrim:rgba(0,0,0,.6)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html{color-scheme:dark;touch-action:pan-x pan-y}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Fira Sans",system-ui,sans-serif;overflow-x:clip;touch-action:pan-x pan-y;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+html{color-scheme:dark;touch-action:pan-x pan-y;overscroll-behavior-x:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Fira Sans",system-ui,sans-serif;overflow-x:clip;touch-action:pan-x pan-y;overscroll-behavior-x:none;overscroll-behavior-y:contain;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @media (pointer:coarse){input,textarea,select{font-size:max(16px,1em)}}
 h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.4px;margin:0;line-height:1.1}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -165,6 +165,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-feats{display:flex;flex-direction:column;gap:10px;margin:0}
 .pt-feat{display:flex;align-items:flex-start;gap:11px;padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
 .pt-fi{flex:none;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;padding:0;background:rgba(142,241,74,.12)}
+.pt-fi.pic{padding:0;overflow:hidden}.pt-fi.pic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 .pt-feat b{display:block;font-size:14.5px;line-height:1.25}
 .pt-feat div span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px;line-height:1.35}
 .pt-sent .h{color:var(--ok)}
@@ -1293,7 +1294,7 @@ html[data-theme="light"] .pc-addbtn{background:#ffffff;border-color:#c3d0c7;colo
 html[data-theme="light"] .srow.ghost.lift .swipe-card{background:#ffffff;border-color:#16a34a;box-shadow:0 16px 36px rgba(15,23,42,.18),0 0 0 1px rgba(22,163,74,.4)}
 html[data-theme="light"] .pt-feat{background:#f8fafc;border-color:#e2e8f0}
 html[data-theme="light"] .pt-fi{background:#dcfce7}
-.ov-wrap{position:relative;height:100%;width:100%;background:#06080c;color:#f3f4f6;overflow:hidden;display:flex;flex-direction:column}
+.ov-wrap{position:relative;height:100%;width:100%;background:#06080c;color:#f3f4f6;overflow:hidden;display:flex;flex-direction:column;overscroll-behavior:none}
 .ov-stage{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:calc(62px + env(safe-area-inset-top)) 12px 10px;overflow:hidden;background:radial-gradient(circle at 50% 30%,#111622 0%,#06080c 72%)}
 .ov-cv{max-width:100%;max-height:100%;aspect-ratio:9/16;width:auto;height:100%;touch-action:none;cursor:grab;background:#090b0f;display:block;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.09)}
 .ov-cv.drag{cursor:grabbing}
@@ -1526,13 +1527,13 @@ html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
 html[data-theme="light"] .sp-mark{background:#ffffff;border-color:#d3ddd6;box-shadow:0 14px 32px rgba(15,23,42,.10)}
 </style>
 
-<script src="imgs.js?v=134"></script>
-<script src="howto.js?v=134"></script>
-<script src="howto_en.js?v=134"></script>
-<script src="i18n.js?v=134"></script>
-<script src="pdf.js?v=134"></script>
-<script src="app.js?v=134"></script>
-<script type="module" src="cloud.js?v=134"></script>
+<script src="imgs.js?v=135"></script>
+<script src="howto.js?v=135"></script>
+<script src="howto_en.js?v=135"></script>
+<script src="i18n.js?v=135"></script>
+<script src="pdf.js?v=135"></script>
+<script src="app.js?v=135"></script>
+<script type="module" src="cloud.js?v=135"></script>
 <div id="print-root" hidden></div>
 </body>
 </html>

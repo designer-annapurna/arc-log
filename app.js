@@ -1634,7 +1634,7 @@ function vPTOpt() {
       <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
       <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
       <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">💬</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi${COACH_PIC ? ' pic' : ''}">${COACH_PIC ? `<img src="${COACH_PIC}" alt="Abhinav">` : '💬'}</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
@@ -2574,7 +2574,7 @@ async function storyImage(r) {
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
-/* v134: Story Studio — Unlimited borderless Free collage, tap-outside deselect, theme splash, SW update fix */
+/* v135: Story Studio — Exit edit-loss warning, Run stats, Free 2nd + auto Free multi-photo, smooth 360 rotation */
 async function storyOverlayStudio(r) {
   try { await document.fonts.load('80px Anton'); await document.fonts.load('800 40px "Fira Sans"'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
   const lg = r.log;
@@ -2584,6 +2584,20 @@ async function storyOverlayStudio(r) {
   const dur = lg ? fmtDur((lg.end - lg.start) / 1000) : '';
   const volNum = lg ? volOf(lg) : 0;
   const vol = volNum ? kg(volNum) : '';
+  let runKm = 0, runSec = 0;
+  if (lg && Array.isArray(lg.items)) {
+    lg.items.forEach(li => {
+      if (exType(exById(li.ex)).k === 'kt') {
+        li.sets.forEach(s => { if (s.done && +s.km > 0) { runKm += +s.km; runSec += +s.r || 0; } });
+      }
+    });
+  }
+  const allKt = r.items.length > 0 && r.items.every(it => exType(exById(it.ex)).k === 'kt');
+  const isRun = runKm > 0 && (allKt || volNum === 0);
+  const runDistStr = runKm > 0 ? kmTxt(runKm) : '';
+  const runTimeStr = runSec > 0 ? fmtDur(runSec) : dur;
+  const runPaceStr = runKm > 0 && runSec > 0 ? paceTxt(runSec / runKm) : '';
+  const runSpeedStr = runKm > 0 && runSec > 0 ? (runKm / (runSec / 3600)).toFixed(1) + ' km/h' : '';
   const muscles = [...new Set(r.items.map(it => exById(it.ex).muscle).filter(Boolean))].slice(0, 3).join(' · ').toUpperCase();
   const exRows = r.items.slice(0, 6).map(it => {
     const e = exById(it.ex), li = lg && lg.items.find(x => x.ex === it.ex), dn = li ? li.sets.filter(x => x.done) : [];
@@ -2632,7 +2646,7 @@ async function storyOverlayStudio(r) {
     ['cinema', 'Cinema'], ['widget', 'iOS Widget'], ['pulse', 'Arc Gauge'],
     ['muscles', 'Muscle Map'], ['film', '35mm Film'], ['kinetic', 'Poster']
   ];
-  const COLLAGES = [['1', '1 Photo'], ['2v', '2 Split'], ['2h', '2 Side'], ['free', 'Free'], ['3', '3 Grid'], ['4', '4 Grid']];
+  const COLLAGES = [['1', '1 Photo'], ['free', 'Free'], ['2v', '2 Split'], ['2h', '2 Side'], ['3', '3 Grid'], ['4', '4 Grid']];
   const ACCS = [['neon', 'Neon'], ['gold', 'Gold'], ['cyan', 'Cyan'], ['dark', 'Ink']];
   const SURFS = [['clear', 'Transparent'], ['border', 'Border'], ['solid', 'Solid']];
   const BG_PRESETS = [
@@ -2872,7 +2886,11 @@ async function storyOverlayStudio(r) {
       const sx = align === 'center' ? x - (w1 + w2) / 2 : align === 'right' ? x - (w1 + w2) : x;
       g.textAlign = 'left'; g.fillStyle = P.fg; g.fillText('ARC ', sx, y); g.fillStyle = P.acc; g.fillText('LOG', sx + w1, y);
     };
-    const stats = [
+    const stats = isRun ? [
+      ['DISTANCE', runDistStr],
+      ...(runPaceStr ? [['PACE', runPaceStr]] : []),
+      ...(runTimeStr ? [['TIME', runTimeStr]] : [])
+    ].slice(0, 3) : [
       ...(vol ? [['VOLUME', vol + ' kg']] : []),
       ...(dur ? [['TIME', dur]] : []),
       ['SETS', String(sets)],
@@ -2892,7 +2910,7 @@ async function storyOverlayStudio(r) {
       while (g.measureText(wName).width > cw - 88 && fs > 44) { fs -= 4; g.font = `${fs}px Anton, Impact, sans-serif`; }
       g.fillStyle = P.fg; g.fillText(wName, lx, top + 162);
       g.font = '700 28px "Fira Sans", sans-serif'; g.fillStyle = P.acc;
-      const sumLine = [dur, sets + ' sets', vol ? vol + ' kg' : ''].filter(Boolean).join('  ·  ');
+      const sumLine = isRun ? [runDistStr, runPaceStr, runTimeStr].filter(Boolean).join('  ·  ') : [dur, sets + ' sets', vol ? vol + ' kg' : ''].filter(Boolean).join('  ·  ');
       g.fillText(sumLine, lx, top + 216);
       g.strokeStyle = P.bd; g.lineWidth = 2; g.beginPath(); g.moveTo(lx, top + 244); g.lineTo(rx, top + 244); g.stroke();
       rows.forEach((er, idx) => {
@@ -2919,11 +2937,17 @@ async function storyOverlayStudio(r) {
         g.textAlign = 'left'; g.fillStyle = P.fg; g.fillText(nm, tx + ts * 1.25 + 22, y + 48);
         g.font = '600 21px "Fira Sans", sans-serif'; g.fillStyle = P.sub;
         g.fillText(er.muscle, tx + ts * 1.25 + 22, y + 78);
-        g.textAlign = 'right'; g.font = '36px Anton, Impact, sans-serif'; g.fillStyle = P.acc;
-        g.fillText(er.sets + '×', rx - 20, y + (er.bestShort ? 48 : 62));
-        if (er.bestShort) {
-          g.font = '600 21px "Fira Sans", sans-serif'; g.fillStyle = P.sub;
-          g.fillText(er.bestShort, rx - 20, y + 78);
+        const erIsRun = exType(er.ex).k === 'kt';
+        if (erIsRun && er.best) {
+          g.textAlign = 'right'; g.font = '700 24px "Fira Sans", sans-serif'; g.fillStyle = P.acc;
+          g.fillText(er.best, rx - 20, y + 62);
+        } else {
+          g.textAlign = 'right'; g.font = '36px Anton, Impact, sans-serif'; g.fillStyle = P.acc;
+          g.fillText(er.sets + '×', rx - 20, y + (er.bestShort ? 48 : 62));
+          if (er.bestShort) {
+            g.font = '600 21px "Fira Sans", sans-serif'; g.fillStyle = P.sub;
+            g.fillText(er.bestShort, rx - 20, y + 78);
+          }
         }
       });
       g.save();
@@ -2962,7 +2986,10 @@ async function storyOverlayStudio(r) {
       let rfs = 42; g.font = `${rfs}px Anton, Impact, sans-serif`;
       while (g.measureText(row).width > maxW && rfs > 24) { rfs -= 2; g.font = `${rfs}px Anton, Impact, sans-serif`; }
       g.fillStyle = P.fg; g.fillText(row, lx, -ch / 2 + 206);
-      if (topLift) {
+      if (isRun) {
+        g.font = '700 21px "Fira Sans", sans-serif'; g.fillStyle = P.sub;
+        g.fillText([runPaceStr ? 'AVG PACE  ·  ' + runPaceStr : '', runSpeedStr].filter(Boolean).join('  ·  ').toUpperCase(), lx, -ch / 2 + 266);
+      } else if (topLift) {
         g.font = '700 21px "Fira Sans", sans-serif'; g.fillStyle = P.sub;
         const prefix = 'TOP LIFT  ·  ';
         const suffix = topLift.bestShort ? ('  ·  ' + topLift.bestShort).toUpperCase() : '';
@@ -3001,7 +3028,7 @@ async function storyOverlayStudio(r) {
       g.textAlign = 'right'; g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(wName.slice(0, 20), cw / 2 - 40, -ch / 2 + 50);
       g.strokeStyle = P.bd; g.lineWidth = 1.8;
       g.beginPath(); g.moveTo(0, -ch / 2 + 78); g.lineTo(0, ch / 2 - 34); g.moveTo(-cw / 2 + 36, 20); g.lineTo(cw / 2 - 36, 20); g.stroke();
-      const cells = [[stats[0] ? stats[0][0] : 'SETS', stats[0] ? stats[0][1] : String(sets)], [stats[1] ? stats[1][0] : 'TIME', stats[1] ? stats[1][1] : dur || '—'], [stats[2] ? stats[2][0] : 'SETS', stats[2] ? stats[2][1] : String(sets)], ['EXERCISES', String(r.items.length)]];
+      const cells = isRun ? [['DISTANCE', runDistStr], ['PACE', runPaceStr || '—'], ['TIME', runTimeStr || '—'], ['AVG SPEED', runSpeedStr || '—']] : [[stats[0] ? stats[0][0] : 'SETS', stats[0] ? stats[0][1] : String(sets)], [stats[1] ? stats[1][0] : 'TIME', stats[1] ? stats[1][1] : dur || '—'], [stats[2] ? stats[2][0] : 'SETS', stats[2] ? stats[2][1] : String(sets)], ['EXERCISES', String(r.items.length)]];
       [[0, -cw / 2 + 40, -ch / 2 + 122], [1, 30, -ch / 2 + 122], [2, -cw / 2 + 40, 62], [3, 30, 62]].forEach(([idx, x, y]) => {
         const [lb, vl] = cells[idx];
         g.textAlign = 'left'; g.font = '800 17px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, x, y);
@@ -3019,13 +3046,13 @@ async function storyOverlayStudio(r) {
       const frac = Math.min(1, Math.max(0.18, sets / 22));
       g.strokeStyle = P.acc; g.beginPath(); g.arc(0, cy0, rad, Math.PI, Math.PI + frac * Math.PI); g.stroke();
       g.textAlign = 'center';
-      const heroVal = vol ? vol + ' KG' : dur || (sets + ' SETS');
+      const heroVal = isRun ? runDistStr.toUpperCase() : vol ? vol + ' KG' : dur || (sets + ' SETS');
       let hfs = 88; g.font = `${hfs}px Anton, Impact, sans-serif`;
       while (g.measureText(heroVal).width > 340 && hfs > 46) { hfs -= 4; g.font = `${hfs}px Anton, Impact, sans-serif`; }
       g.fillStyle = P.fg; g.fillText(heroVal, 0, cy0 - 10);
-      g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(vol ? 'TOTAL VOLUME' : 'SESSION', 0, cy0 + 28);
+      g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(isRun ? 'TOTAL DISTANCE' : vol ? 'TOTAL VOLUME' : 'SESSION', 0, cy0 + 28);
       g.font = '40px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(wName.slice(0, 22), 0, cy0 + 82);
-      g.font = '700 18px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText([dur, sets + ' SETS', wDate].filter(Boolean).join('  ·  '), 0, cy0 + 114);
+      g.font = '700 18px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText((isRun ? [runPaceStr, runTimeStr, wDate] : [dur, sets + ' SETS', wDate]).filter(Boolean).join('  ·  '), 0, cy0 + 114);
       brand(0, cy0 + 150, 26, 'center');
     } else if (style === 'checklist') {
       const ckRows = exRows.slice(0, 5);
@@ -3084,7 +3111,7 @@ async function storyOverlayStudio(r) {
       let fs = 64; g.font = `${fs}px Anton, Impact, sans-serif`;
       while (g.measureText(wName).width > fw - 120 && fs > 36) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
       g.fillStyle = P.fg; g.fillText(wName, 0, fh / 2 - 86);
-      const meta = [vol ? vol + ' KG' : '', sets + ' SETS', r.items.length + ' EX', wDate].filter(Boolean).join('   |   ');
+      const meta = (isRun ? [runDistStr.toUpperCase(), runPaceStr.toUpperCase(), runTimeStr, wDate] : [vol ? vol + ' KG' : '', sets + ' SETS', r.items.length + ' EX', wDate]).filter(Boolean).join('   |   ');
       g.font = '800 22px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(meta, 0, fh / 2 - 38);
       g.textAlign = 'left';
     } else if (style === 'kinetic') {
@@ -3147,7 +3174,7 @@ async function storyOverlayStudio(r) {
   m._guard = proceed => {
     if (leaving || document.querySelector('.modal.ov-ask')) return !!document.querySelector('.modal.ov-ask');
     const { m: am } = modal(`<p class="h">${L('Story studio band karna hai?', 'Leave Story Studio?')}</p>
-      <p class="small mute" style="margin-top:-4px">${L('Wapas Share screen par jaoge.', 'You will go back to the Share screen.')}</p>
+      <p class="small mute" style="margin-top:-4px">${L('Story Studio me ki hui saari editing hat jayegi.', 'All your edits in Story Studio will be lost.')}</p>
       <button class="btn red wide" data-a="leave" type="button" style="margin-top:10px">${L('Haan, bahar jao', 'Yes, leave')}</button>
       <button class="btn alt wide" data-a="stay" type="button" style="margin-top:8px">${L('Nahi, yahi raho', 'No, stay')}</button>`, (e, c2) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
@@ -3247,7 +3274,7 @@ async function storyOverlayStudio(r) {
     return nc;
   };
   const loadFiles = async fileList => {
-    const files = [...(fileList || [])].filter(Boolean).slice(0, collage === 'free' ? 12 : 4);
+    const files = [...(fileList || [])].filter(Boolean).slice(0, (collage === 'free' || collage === '1') ? 12 : 4);
     if (!files.length) return;
     const pre = snap();
     setLoading(true, files.length > 1 ? L('Photos load ho rahi hain…', 'Loading photos…') : L('Photo load ho rahi hai…', 'Loading photo…'));
@@ -3256,6 +3283,7 @@ async function storyOverlayStudio(r) {
       const decoded = [];
       for (const f of files) decoded.push(await decodePhoto(f));
       pushHist(pre);
+      if (collage === '1' && decoded.length > 1) collage = 'free';
       if (collage === 'free') {
         let lastIdx = -1;
         decoded.forEach((nc, k) => {
@@ -3419,22 +3447,22 @@ async function storyOverlayStudio(r) {
       const ang = Math.atan2(arr[1].y - arr[0].y, arr[1].x - arr[0].x);
       if (gest.target === 'none') return;
       if (gest.target === 'overlay') {
+        const normAng = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+        const snapAng = a => { const s = Math.PI / 2, n = Math.round(a / s) * s; return Math.abs(a - n) < 0.055 ? n : a; };
         oScale = Math.max(0.45, Math.min(1.85, gest.oScale * (dist / gest.dist)));
-        let nr = gest.oRot + (ang - gest.ang);
-        if (Math.abs(nr) < 0.055) nr = 0;
-        oRot = Math.max(-0.78, Math.min(0.78, nr));
+        oRot = snapAng(gest.oRot + normAng(ang - gest.ang));
         let nx = gest.ox + (mx - gest.mx) / W, ny = gest.oy + (my - gest.my) / H;
         snapX = Math.abs(nx - 0.5) < 0.025; if (snapX) nx = 0.5;
         snapY = Math.abs(ny - 0.5) < 0.025; if (snapY) ny = 0.5;
         ox = Math.max(0.08, Math.min(0.92, nx)); oy = Math.max(0.08, Math.min(0.92, ny));
       } else if (gest.target === 'free') {
         const sl = slots[gest.slot];
+        const normAng = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+        const snapAng = a => { const s = Math.PI / 2, n = Math.round(a / s) * s; return Math.abs(a - n) < 0.055 ? n : a; };
         sl.fScale = Math.max(0.35, Math.min(2.2, gest.fScale * (dist / gest.dist)));
-        let nr = gest.fRot + (ang - gest.ang);
-        if (Math.abs(nr) < 0.055) nr = 0;
-        sl.fRot = Math.max(-1.2, Math.min(1.2, nr));
-        sl.fx = Math.max(0.08, Math.min(0.92, gest.fx + (mx - gest.mx) / W));
-        sl.fy = Math.max(0.08, Math.min(0.92, gest.fy + (my - gest.my) / H));
+        sl.fRot = snapAng(gest.fRot + normAng(ang - gest.ang));
+        sl.fx = Math.max(0.02, Math.min(0.98, gest.fx + (mx - gest.mx) / W));
+        sl.fy = Math.max(0.02, Math.min(0.98, gest.fy + (my - gest.my) / H));
       } else {
         const sl = slots[gest.slot];
         if (sl && sl.photo) {
