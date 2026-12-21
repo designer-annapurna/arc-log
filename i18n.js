@@ -154,7 +154,7 @@
     "Jaise: weight kam karna hai, subah time milta hai":"For example: I want to lose weight, I have time in the mornings",
     "Kuch batana hai?":"Anything to tell?",
     "(zaroori nahi)":"(optional)",
-    "Abhinav Vyas aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.":"Abhinav Vyas builds your plan every week around your goal, body and schedule, and checks in with you every Sunday.",
+    "Abhinav aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.":"Abhinav builds your plan every week around your goal, body and schedule, and checks in with you every Sunday.",
     "Kaise chalta hai":"How it works",
     "Apply karo":"Apply",
     "Neeche \"Apply for PT\" dabao. Abhinav aapse WhatsApp par baat karenge.":"Tap \"Apply for PT\" below. Abhinav will talk to you on WhatsApp.",

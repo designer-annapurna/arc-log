@@ -1,5 +1,10 @@
 /* Arc Log: workout tracker. Data is kept on the phone and synced to the user's account (cloud.js). */
 {
+/* v126: hard-block pinch-zoom and gesture zoom across iOS Safari, Android WebView & Samsung Internet */
+document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+document.addEventListener('gestureend', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 const KEY = 'arclog_v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -792,9 +797,10 @@ function atWord(h, t) { if (!t) return false; for (let i = h.name.indexOf(t); i 
 function exScore(e, q) {
   const raw = String(q || '').toLowerCase().trim(); if (!raw) return 1;
   const h = exHay(e), full = squash(raw);
+  if (h.name === full) return 120;
+  if (h.name.startsWith(full)) return 100;
+  if (atWord(h, full)) return 80;
   const short = full.length < 4 || SYN[raw];
-  if (!SYN[raw] && h.name.startsWith(full)) return 100;
-  if (!short && atWord(h, full)) return 80;
   if (short && h.words.some(x => x.startsWith(full)) && !SYN[raw]) return 70;
   const ws = raw.split(/[^a-z0-9]+/).filter(Boolean).map(w => SYN[w] || w).join(' ').split(' ').filter(Boolean);
   let sc = 60;
@@ -1622,13 +1628,13 @@ function vPTOpt() {
   const admin = ACC && ACC.admin, was = !!(PT && PT.doc && PT.doc.a), req = PT && PT.doc && PT.doc.requestAt && PT.doc.requestAt > ((ACC && ACC.ptAt) || 0) ? PT.doc.requestAt : 0;
   if (!admin && !PT) return ptLoading();
   view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
-      <p>Abhinav Vyas aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
+      <p>Abhinav aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
     <div class="card"><p class="h" style="margin-top:0">${L('PT me kya milega', "What's included in PT")}</p><div class="pt-feats">
-      <div class="pt-feat"><span class="pt-fi">🏋️</span><div><b>${L('Custom Workout Plan + PDF', 'Custom Workout Plan + PDF')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se plan — app me + PDF download.', 'Tailored to your goal, level, gear and injuries — in-app + PDF export.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">💬</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav Vyas ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav Vyas whenever needed.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg></span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8Z"/><path d="M7 11a5 5 0 0 1 10 0"/><path d="M12 3v3"/></svg></span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v2.5H9z"/><path d="m9 13 2 2 4-4"/></svg></span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg></span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
@@ -2878,6 +2884,7 @@ function pickExercises(ctx, restore) {
   let q = restore && restore.q || '', mus = restore && restore.mus || 'All', done = false;
   const sel = (restore && restore.sel || []).filter(id => exById(id).name !== 'Unknown exercise');
   let pinned = new Set(sel);   /* chosen ones go on top when browsing without search */
+  const justPicked = new Set();
   const keep = () => { if (typeof ctx !== 'function' && !done) pickSave({ ctx, sel: [...sel], q, mus }); };
   const rowHtml = (e, si) => `<div class="pick ${si >= 0 ? 'sel' : ''}" data-id="${e.id}"${si >= 0 ? ` data-si="${si}"` : ''} role="checkbox" tabindex="0" aria-checked="${si >= 0}"><span class="pk-th">${thumb(e)}${si >= 0 ? `<span class="pk-tick pk-num" aria-label="${L('Number', 'Number')} ${si + 1}">${si + 1}</span>` : ''}</span><span class="sp"><b>${esc(e.name)}</b><br><span class="m">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><span class="pk-info" data-info="${e.id}" role="button" tabindex="0" aria-label="${esc(e.name)} kaise karein"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></span></div>`;
   const listHtml = () => {
@@ -2886,8 +2893,13 @@ function pickExercises(ctx, restore) {
     if (String(q || '').trim()) {
       matched.sort((a, b) => (b[1] - a[1]) || a[0].name.localeCompare(b[0].name));
       for (const [e] of matched) {
-        for (let idx = 0; idx < sel.length; idx++) if (sel[idx] === e.id) out.push(rowHtml(e, idx));
-        out.push(rowHtml(e, -1));
+        if (justPicked.has(e.id)) {
+          for (let idx = 0; idx < sel.length; idx++) if (sel[idx] === e.id) out.push(rowHtml(e, idx));
+          out.push(rowHtml(e, -1));
+        } else {
+          out.push(rowHtml(e, -1));
+          for (let idx = 0; idx < sel.length; idx++) if (sel[idx] === e.id) out.push(rowHtml(e, idx));
+        }
       }
     } else {
       const mSet = new Set(matched.map(([e]) => e.id));
@@ -2913,7 +2925,7 @@ function pickExercises(ctx, restore) {
     <div class="pk-add" id="pkAdd" hidden><button class="btn wide" data-a="ok" type="button" id="pkOk">Jodo</button></div>`,
     (e, close) => { const inf = e.target.closest('[data-info]'), p = !inf && e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
       if (inf) { exInfo(exById(inf.dataset.info)); return; }
-      if (p) { if (p.dataset.si != null) { const id = sel.splice(+p.dataset.si, 1)[0]; if (!sel.includes(id)) pinned.delete(id); } else sel.push(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); upd(); keep(); }
+      if (p) { if (p.dataset.si != null) { const id = sel.splice(+p.dataset.si, 1)[0]; if (!sel.includes(id)) { pinned.delete(id); justPicked.delete(id); } } else { sel.push(p.dataset.id); justPicked.add(p.dataset.id); } m.querySelector('#pkL').innerHTML = listHtml(); upd(); keep(); }
       if (f) { pinned = new Set(sel); mus = f.dataset.m; setTimeout(keep, 0); for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
       if (a && a.dataset.a === 'ok') { if (done) return; done = true; pickSave(null); const ids = [...sel]; close(); try { cb(ids); } catch (x) { console.error(x); toast('Exercise jodne me dikkat aayi, dobara try karo'); } }
       if (a && a.dataset.a === 'new') { done = true; pickSave(null); const prev = [...sel]; close(); newExercise(q, id => cb([...prev, id])); } });
@@ -2948,7 +2960,7 @@ function pickExercises(ctx, restore) {
   scr.addEventListener('touchend', e => { const t = e.changedTouches[0]; finish(t.clientX, t.clientY); }, { passive: true });
   scr.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') begin(e.clientX, e.clientY); });
   scr.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') finish(e.clientX, e.clientY); });
-  m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); q = e.target.value; setTimeout(keep, 0); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
+  m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); justPicked.clear(); q = e.target.value; setTimeout(keep, 0); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
 }
 /* how-to page: big picture, name, muscle and equipment, steps, and the user's own record */
 function exInfo(ex) {

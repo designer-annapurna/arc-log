@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* v104: never run inside another site's frame (clickjacking) */if (window.top !== window.self) { try { window.top.location.replace(window.self.location.href); } catch (e) { document.documentElement.style.display = 'none'; } }</script>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Arc Log</title>
 <meta name="description" content="Personal workout tracker: saved workouts, set logging, rest timer, progress charts and running log. Login karke data online save hota hai. Works offline.">
 <meta name="theme-color" content="#0c0d10">
@@ -33,8 +33,9 @@
 :root{--bg:#0c0d10;--card:#15171c;--card2:#1b1d23;--line:#262931;--ink:#f3f4f6;--mute:#9aa0ab;--ok:#8ef14a;--bad:#ff5a64;--cy:#38d6ff;--yel:#ffd24d;--scrim:rgba(0,0,0,.6)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html{color-scheme:dark;touch-action:manipulation}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Fira Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+html{color-scheme:dark;touch-action:pan-x pan-y}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Fira Sans",system-ui,sans-serif;overflow-x:clip;touch-action:pan-x pan-y;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+@media (pointer:coarse){input,textarea,select{font-size:max(16px,1em)}}
 h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.4px;margin:0;line-height:1.1}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -162,7 +163,8 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-steps b{display:block}.pt-steps span{display:block;color:var(--mute);font-size:14px;margin-top:2px}
 .pt-feats{display:flex;flex-direction:column;gap:10px;margin:0}
 .pt-feat{display:flex;align-items:flex-start;gap:11px;padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
-.pt-fi{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:16px;background:rgba(142,241,74,.12)}
+.pt-fi{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(142,241,74,.12);color:var(--ok)}
+.pt-fi svg{width:18px;height:18px}
 .pt-feat b{display:block;font-size:14.5px;line-height:1.25}
 .pt-feat span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px;line-height:1.35}
 .pt-sent .h{color:var(--ok)}
@@ -1283,7 +1285,7 @@ html[data-theme="light"] .set-tag.tag-f,html[data-theme="light"] .ds-n.tag-f,htm
 html[data-theme="light"] .pc-addbtn{background:#ffffff;border-color:#c3d0c7;color:#0f172a}
 html[data-theme="light"] .srow.ghost.lift .swipe-card{background:#ffffff;border-color:#16a34a;box-shadow:0 16px 36px rgba(15,23,42,.18),0 0 0 1px rgba(22,163,74,.4)}
 html[data-theme="light"] .pt-feat{background:#f8fafc;border-color:#e2e8f0}
-html[data-theme="light"] .pt-fi{background:#dcfce7}
+html[data-theme="light"] .pt-fi{background:#dcfce7;color:#15803d}
 html[data-theme="light"] .pc-adv{background:#f8faf9;border-color:#c3d0c7}
 html[data-theme="light"] .pc-adv summary{color:#334155}
 html[data-theme="light"] .pc-chips .chip-b{background:#ffffff;border-color:#c3d0c7;color:#334155}
@@ -1464,13 +1466,13 @@ html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
 .theme-pick{grid-template-columns:repeat(3,1fr)!important}
 </style>
 
-<script src="imgs.js?v=125"></script>
-<script src="howto.js?v=125"></script>
-<script src="howto_en.js?v=125"></script>
-<script src="i18n.js?v=125"></script>
-<script src="pdf.js?v=125"></script>
-<script src="app.js?v=125"></script>
-<script type="module" src="cloud.js?v=125"></script>
+<script src="imgs.js?v=126"></script>
+<script src="howto.js?v=126"></script>
+<script src="howto_en.js?v=126"></script>
+<script src="i18n.js?v=126"></script>
+<script src="pdf.js?v=126"></script>
+<script src="app.js?v=126"></script>
+<script type="module" src="cloud.js?v=126"></script>
 <div id="print-root" hidden></div>
 </body>
 </html>
