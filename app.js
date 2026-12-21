@@ -2176,6 +2176,7 @@ async function ptSave(noNav) {
         conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job, smoke: v.smoke, alcohol: v.alcohol, ...(v.tobacco ? { tobacco: v.tobacco } : {}), habitNote: clip(v.habitNote, 500) };
       const r = await window.cloudPT.saveA(a, first);
       PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null; ptDraftDrop('form');
+      if (a.daysPerWeek) { S.settings.goal = +a.daysPerWeek; save(); }
       toast(r === 'queued' ? 'Phone me save hua, net aate hi Abhinav ko chala jayega' : first ? 'Form Abhinav ko chala gaya ✓' : 'Form save ho gaya ✓');
     } else if (PTD.kind === 'diet') {
       const first = !dfDone(), f = { diet: v.diet, meals: +v.meals, dayFood: clip(v.dayFood, 800), likes: clip(v.likes, 300), avoid: v.avoid.slice(0, 8), avoidNote: clip(v.avoidNote, 300), wake: v.wake, sleep: v.sleep, trainTime: v.trainTime,
@@ -2292,7 +2293,12 @@ function vStart() {
     if (a === 'goal') { const cur = weekGoal();
       return modal(`<p class="h" style="margin:0">${L('Hafte ka goal', 'Weekly goal')}</p><p class="small mute" style="margin:4px 0 12px">${L('Hafte me kitne din workout karna hai? Ring isi se bharti hai.', 'How many days a week do you want to work out? The ring fills up toward this.')}</p>
         <div class="goal-pick">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" data-g="${n}" class="${n === cur ? 'on' : ''}">${n}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0;text-align:center">${L('din / hafta', 'days / week')}</p>`,
-        (e, close) => { const g = e.target.closest('[data-g]'); if (!g) return; S.settings.goal = +g.dataset.g; save(); close(); render(); toast(L(`Goal: hafte me ${g.dataset.g} din ✓`, `Goal: ${g.dataset.g} days a week ✓`), 'ok'); }); }
+        (e, close) => { const g = e.target.closest('[data-g]'); if (!g) return; const n = +g.dataset.g; S.settings.goal = n; save();
+          if (isPT() && PT && PT.doc && PT.doc.a && +PT.doc.a.daysPerWeek !== n) {
+            PT.doc.a.daysPerWeek = n; PT.doc.updatedAt = Date.now(); ptKeep();
+            if (window.cloudPT && window.cloudPT.saveA) Promise.resolve(window.cloudPT.saveA(PT.doc.a, false)).catch(() => { });
+          }
+          close(); render(); toast(L(`Goal: hafte me ${n} din ✓`, `Goal: ${n} days a week ✓`), 'ok'); }); }
     if (a === 'rSearch') { rSearchOn = !rSearchOn; if (!rSearchOn) rQuery = ''; render(); if (rSearchOn) setTimeout(() => { const q = $('rQ'); q && q.focus(); }, 30); } };
   view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); viewing = e.target.dataset.id; go('workout', 'rview'); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.hero-lw')) { e.preventDefault(); go('history', e.target.dataset.id); }
@@ -2947,10 +2953,11 @@ function exMenu(i) {
 }
 /* exercise cards shared by the running workout and History edit: same look, same actions */
 function wkCardsHtml(A) { const hasWAny = A.items.some(it => { const k = exType(exById(it.ex)).k; return k === 'wr' || k === 'wd'; });
-  return `${A.items.length ? tips([...(UI().move ? [['grip', L('<b>⠿</b> pakad kar order badlo', 'Hold <b>⠿</b> to change the order')]] : []), ...(UI().notes ? [['note', L('<b>Note</b> se exercise ka note likho', 'Tap <b>Note</b> to write a note')]] : []),
+  let tipsOpen = false; try { tipsOpen = localStorage.getItem('arclog_wktips') === '1'; } catch (e) { }
+  return `${A.items.length ? `<details class="wk-tips"${tipsOpen ? ' open' : ''}><summary><span class="wk-tips-ic">💡</span><span>${L('Tips aur controls', 'Tips & controls')}</span><span class="wk-tips-chev" aria-hidden="true">▸</span></summary>${tips([...(UI().move ? [['grip', L('<b>⠿</b> pakad kar order badlo', 'Hold <b>⠿</b> to change the order')]] : []), ...(UI().notes ? [['note', L('<b>Note</b> se exercise ka note likho', 'Tap <b>Note</b> to write a note')]] : []),
     ['tag', L('Set number (<b>1, 2</b>) dabao: <b>W / D / F</b> set type', 'Tap set number (<b>1, 2</b>): <b>W / D / F</b> set type')],
     ...(hasWAny ? [['plates', L('Barbell icon dabao: <b>Plate calculator</b>', 'Tap barbell icon: <b>Plate calculator</b>')]] : []),
-    ['swipe', L('Set ya note hatane ke liye <b>left swipe</b> karo', '<b>Swipe left</b> on a set or note to remove it')], ['more', L('<b>⋮</b> se note, order aur superset', '<b>⋮</b> for note, order and superset')], ['tap', L('Photo ya naam dabao: kaise karein', 'Tap the photo or name: how to do it')]], 'wk-hint') : ''}
+    ['swipe', L('Set ya note hatane ke liye <b>left swipe</b> karo', '<b>Swipe left</b> on a set or note to remove it')], ['more', L('<b>⋮</b> se note, order aur superset', '<b>⋮</b> for note, order and superset')], ['tap', L('Photo ya naam dabao: kaise karein', 'Tap the photo or name: how to do it')]], 'wk-hint')}</details>` : ''}
     <div id="exList">${(SIA = ssInfo(normGroups(A.items)), A.items.map((it, i) => exCard(it, i)).join('')) || '<div class="empty">Neeche se exercise jodo.</div>'}</div>`; }
 function wkBind(A, extraClick) {
   view.oninput = e => { const t = e.target;
@@ -2994,6 +3001,8 @@ function wkBind(A, extraClick) {
       w.classList.add('gone'); setTimeout(() => { it.sets.splice(j, 1); save(); render(); toast(`Set ${j + 1} hata diya ✓`); }, 180); }, true, shut); }));
   sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); normGroups(A.items); save(); render(); }, '.ex-wrap');
   noteSwipes(A.items, () => { save(); render(); });
+  const wt = view.querySelector('.wk-tips');
+  if (wt) wt.ontoggle = () => { try { localStorage.setItem('arclog_wktips', wt.open ? '1' : '0'); } catch (e) { } };
 }
 /* every set must be filled and ticked: list the open ones and point at them */
 function openSetsBlock(A, verb) {
@@ -3226,31 +3235,37 @@ function plateSheet(initKg, ex) {
     if (ex && ex.id) { S.settings.exBar = S.settings.exBar || {}; S.settings.exBar[ex.id] = bar; }
     save();
   };
-  const { m } = modal(`<p class="h" style="margin:0">🏋️ ${L('Plate calculator', 'Plate calculator')}</p>
-    <p class="small mute" style="margin:2px 0 10px">${ex ? esc(ex.name) + ' · ' : ''}${L('Default bar', 'Default bar')}: <b>${kg(defBar)} kg</b></p>
+  const { m } = modal(`<p class="h" style="margin:0 0 10px">🏋️ ${L('Plate calculator', 'Plate calculator')}</p>
     <div class="seg pc-seg" role="tablist"><button type="button" role="tab" data-pm="rev" aria-selected="true">${L('Plates → Weight', 'Plates → Weight')}</button><button type="button" role="tab" data-pm="fwd" aria-selected="false">${L('Weight → Plates', 'Weight → Plates')}</button></div>
-    <div id="pcFwd" hidden><div class="pc-top"><button class="btn alt sm" type="button" data-step="-5">−5</button><button class="btn alt sm" type="button" data-step="-2.5">−2.5</button>
-      <label class="pc-wt"><input class="in" id="pcKg" type="number" inputmode="decimal" step="0.5" min="0" max="500" value="${target}"><span>kg</span></label>
-      <button class="btn alt sm" type="button" data-step="2.5">+2.5</button><button class="btn alt sm" type="button" data-step="5">+5</button></div></div>
-    <div id="pcRev"><p class="small mute" style="margin:0 0 6px;font-weight:700">${L('Har side plate jodo (tap to add)', 'Tap plates to add (per side)')}</p>
-      <div class="pc-chips pc-rev-chips">${PLATE_LIST.map(p => `<button type="button" class="chip-b" data-addp="${p}">+ ${p}</button>`).join('')}<button type="button" class="chip-b pc-clr" data-clrp="1">${L('Clear', 'Clear')}</button></div>
-      <div class="pc-stack" id="pcStack"></div></div>
     <div class="pc-vis" id="pcVis"></div>
     <p class="pc-res" id="pcRes"></p>
-    <p class="small mute" style="margin:12px 0 6px;font-weight:700">${L('Bar ka weight', 'Bar weight')}</p>
-    <div class="pc-chips" id="pcBar">${BAR_LIST.map(b => `<button type="button" class="chip-b${bar === b ? ' on' : ''}" data-bar="${b}">${b} kg</button>`).join('')}</div>
-    <div class="pc-bar-row"><label class="small mute" for="pcBarC">${L('Custom bar weight (kg)', 'Custom bar weight (kg)')}</label><input class="in pc-bcustom" id="pcBarC" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="${bar}" placeholder="kg"></div>
-    <div id="pcAvailBox" hidden><p class="small mute" style="margin:12px 0 6px;font-weight:700">${L('Available plates (ek side)', 'Available plates (per side)')}</p>
-    <div class="pc-chips" id="pcPl">${PLATE_LIST.map(p => `<button type="button" class="chip-b${avail.includes(p) ? ' on' : ''}" data-pl="${p}">${p}</button>`).join('')}</div></div>`,
+    <div id="pcRev" class="pc-pane">
+      <p class="pc-lbl">${L('Ek side ki plate dabao', 'Tap plate to add (1 side)')}</p>
+      <div class="pc-grid">${PLATE_LIST.map(p => `<button type="button" class="pc-addbtn" data-addp="${p}">+${p}</button>`).join('')}</div>
+      <div class="pc-acts"><button type="button" class="btn alt sm" data-undop="1">↶ ${L('Undo', 'Undo')}</button><button type="button" class="btn alt sm pc-clr" data-clrp="1">${L('Clear', 'Clear')}</button></div>
+    </div>
+    <div id="pcFwd" class="pc-pane" hidden>
+      <div class="pc-top"><button class="btn alt sm" type="button" data-step="-5">−5</button>
+        <label class="pc-wt"><input class="in" id="pcKg" type="number" inputmode="decimal" step="0.5" min="0" max="500" value="${target}"><span>kg</span></label>
+        <button class="btn alt sm" type="button" data-step="5">+5</button></div>
+    </div>
+    <details class="pc-adv"><summary id="pcAdvSum">⚙ ${L('Bar', 'Bar')}: <b>${kg(bar)} kg</b> · ${L('Settings', 'Settings')}</summary>
+      <div class="pc-adv-in">
+        <p class="pc-lbl">${L('Bar ka weight', 'Bar weight')}${ex ? ` <span class="mute">(${L('default', 'default')} ${kg(defBar)} kg)</span>` : ''}</p>
+        <div class="pc-chips" id="pcBar">${BAR_LIST.map(b => `<button type="button" class="chip-b${bar === b ? ' on' : ''}" data-bar="${b}">${b} kg</button>`).join('')}</div>
+        <div class="pc-bar-row"><label class="small mute" for="pcBarC">${L('Custom bar (kg)', 'Custom bar (kg)')}</label><input class="in pc-bcustom" id="pcBarC" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="${bar}" placeholder="kg"></div>
+        <div id="pcAvailBox" hidden><p class="pc-lbl" style="margin-top:12px">${L('Available plates (1 side)', 'Available plates (1 side)')}</p>
+          <div class="pc-chips" id="pcPl">${PLATE_LIST.map(p => `<button type="button" class="chip-b${avail.includes(p) ? ' on' : ''}" data-pl="${p}">${p}</button>`).join('')}</div></div>
+      </div>
+    </details>`,
     (e) => {
       const pm = e.target.closest('[data-pm]');
       if (pm) { mode = pm.dataset.pm; m.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-selected', x === pm));
         m.querySelector('#pcFwd').hidden = mode !== 'fwd'; m.querySelector('#pcRev').hidden = mode !== 'rev'; m.querySelector('#pcAvailBox').hidden = mode !== 'fwd';
         if (mode === 'rev') revSide = calcPlates(target, bar, avail).side; draw(); return; }
       const ap = e.target.closest('[data-addp]');
-      if (ap) { if (revSide.length < 10) { revSide.push(+ap.dataset.addp); revSide.sort((a, b) => b - a); draw(); } return; }
-      const rp = e.target.closest('[data-rmp]');
-      if (rp) { revSide.splice(+rp.dataset.rmp, 1); draw(); return; }
+      if (ap) { if (revSide.length < 10) { revSide.push(+ap.dataset.addp); draw(); } return; }
+      if (e.target.closest('[data-undop]')) { if (revSide.length) { revSide.pop(); draw(); } return; }
       if (e.target.closest('[data-clrp]')) { revSide = []; draw(); return; }
       const st = e.target.closest('[data-step]');
       if (st) { target = Math.max(0, Math.min(500, Math.round((target + +st.dataset.step) * 100) / 100)); m.querySelector('#pcKg').value = target; draw(); return; }
@@ -3262,20 +3277,24 @@ function plateSheet(initKg, ex) {
     });
   const draw = () => {
     const el = m.querySelector('#pcRes');
+    const sumEl = m.querySelector('#pcAdvSum');
+    if (sumEl) sumEl.innerHTML = `⚙ ${L('Bar', 'Bar')}: <b>${kg(bar)} kg</b> · ${L('Settings', 'Settings')}`;
     if (mode === 'rev') {
-      const platesKg = revSide.reduce((a, x) => a + x, 0) * 2;
+      const sorted = [...revSide].sort((a, b) => b - a);
+      const platesKg = sorted.reduce((a, x) => a + x, 0) * 2;
       const tot = Math.round((bar + platesKg) * 100) / 100;
-      m.querySelector('#pcVis').innerHTML = plateSvg(revSide);
-      m.querySelector('#pcStack').innerHTML = revSide.length ? revSide.map((p, idx) => `<button type="button" class="pc-pill" data-rmp="${idx}" aria-label="Remove ${p} kg">${p} kg ✕</button>`).join('') : `<span class="small mute">${L('Koi plate nahi jodi (sirf bar)', 'No plates added (bar only)')}</span>`;
-      el.innerHTML = `${L('Total weight', 'Total weight')}: <b class="pc-big">${kg(tot)} kg</b><br><span class="small mute">${L('Bar', 'Bar')} ${kg(bar)} + ${kg(platesKg)} ${L('plates', 'plates')} (${kg(platesKg / 2)} ${L('har side', 'each side')})</span>`;
+      m.querySelector('#pcVis').innerHTML = plateSvg(sorted);
+      const sideTxt = sorted.length ? sorted.map(p => kg(p)).join(' + ') + ' kg' : L('Koi plate nahi', 'No plates');
+      el.innerHTML = `<b class="pc-big">${kg(tot)} kg</b><br><span class="small mute">${L('1 side', '1 side')}: <b>${sideTxt}</b> · ${L('Bar', 'Bar')} ${kg(bar)}</span>`;
+      const undo = m.querySelector('[data-undop]'); if (undo) undo.disabled = !revSide.length;
       return;
     }
     const r = calcPlates(target, bar, avail);
     m.querySelector('#pcVis').innerHTML = plateSvg(r.side);
-    if (target <= bar) { el.innerHTML = L(`Sirf <b>${kg(bar)} kg</b> bar (koi plate nahi)`, `Empty <b>${kg(bar)} kg</b> bar (no plates)`); return; }
+    if (target <= bar) { el.innerHTML = `<b class="pc-big">${kg(bar)} kg</b><br><span class="small mute">${L('Sirf bar (koi plate nahi)', 'Empty bar (no plates)')}</span>`; return; }
     const grp = []; r.side.forEach(p => { const l = grp.at(-1); if (l && l.p === p) l.n++; else grp.push({ p, n: 1 }); });
     const txt = r.side.length ? grp.map(g => g.n > 1 ? `${g.n}×${g.p}` : `${g.p}`).join(' + ') + ' kg' : '–';
-    el.innerHTML = `${L('Har side lagao', 'Each side')}: <b>${txt}</b>` + (Math.abs(r.rem) > 0.01 ? `<br><span class="small" style="color:var(--yel)">${L(`Exact nahi bana · sabse paas: ${kg(r.actual)} kg (${r.rem > 0 ? '+' : ''}${kg(r.rem)} kg baki)`, `Closest possible: ${kg(r.actual)} kg (${r.rem > 0 ? '+' : ''}${kg(r.rem)} kg off)`)}</span>` : `<br><span class="small mute">${L('Total', 'Total')}: ${kg(r.actual)} kg (${L('Bar', 'Bar')} ${kg(bar)} + ${kg(r.actual - bar)} plates)</span>`);
+    el.innerHTML = `<span class="small mute">${L('Har side lagao', 'Put on each side')}:</span><br><b class="pc-big">${txt}</b>` + (Math.abs(r.rem) > 0.01 ? `<br><span class="small" style="color:var(--yel)">${L(`Sabse paas: ${kg(r.actual)} kg (${r.rem > 0 ? '+' : ''}${kg(r.rem)} kg)`, `Closest: ${kg(r.actual)} kg (${r.rem > 0 ? '+' : ''}${kg(r.rem)} kg)`)}</span>` : `<br><span class="small mute">${L('Total', 'Total')}: ${kg(r.actual)} kg (${L('Bar', 'Bar')} ${kg(bar)} + ${kg(r.actual - bar)})</span>`);
   };
   m.querySelector('#pcKg').oninput = e => { target = Math.max(0, Math.min(500, num(e.target.value) || 0)); draw(); };
   m.querySelector('#pcBarC').oninput = e => { const v = num(e.target.value); if (v != null && v >= 0 && v <= 50) { saveBar(v); m.querySelectorAll('[data-bar]').forEach(x => x.classList.toggle('on', +x.dataset.bar === bar)); draw(); } };
@@ -3532,23 +3551,26 @@ function vDetail() {
     ${(w.prs || []).length ? `<div class="det-prs"><b>🏆 Naye record</b>${w.prs.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
     ${cn ? `<div class="card cn-card"><div class="cn-h">${coachAv('sm')}<span class="sp"><b>${L('Abhinav ka note', 'Note from Abhinav')}</b><span class="small mute">${cn.at ? accDate(cn.at) : ''}</span></span></div><p class="cn-tx" data-noi18n>${esc(cn.text)}</p></div>` : ''}
     <div class="det-list">${(SID = ssInfo(w.items)) && w.items.map((it, k) => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
-      const key = s => setKey(T, s), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
+      const key = s => setKey(T, s), best = done.filter(x => x.tag !== 'w').reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
+      const workDone = done.filter(x => x.tag !== 'w').length;
+      let wn = 0;
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
-        ${noteStrip(it)}<div class="det-sets">${it.sets.map((s, j) => `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n${s.tag ? ' tag-' + s.tag : ''}">${s.tag ? s.tag.toUpperCase() : j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${s === best && done.length > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`).join('')}</div></div>`; }).join('')}</div>
+        ${noteStrip(it)}<div class="det-sets">${it.sets.map(s => { const isW = s.tag === 'w'; if (!isW) wn++; const tLabel = s.tag === 'w' ? L('Warm-up', 'Warm-up') : s.tag === 'd' ? L('Drop-set', 'Drop-set') : s.tag === 'f' ? L('Failure', 'Failure') : '';
+          return `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n${s.tag ? ' tag-' + s.tag : ''}">${s.tag ? s.tag.toUpperCase() : wn}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${tLabel ? `<span class="ds-tchip tag-${s.tag}">${tLabel}</span>` : ''}${s === best && workDone > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>
     ${RO() ? '<p class="small mute ro-note">🔒 Plan khatam: ye workout sirf dekh sakte ho.</p><div class="rv-actions rv-dock"><button class="icon-btn" data-a="hshare" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>' : `<div class="rv-actions rv-dock"><button class="btn wide" data-a="again" type="button">↻ Dobara karo</button><button class="btn alt" data-a="hedit" type="button">Edit</button><button class="icon-btn" data-a="hshare" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="icon-btn danger" data-a="del" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'back') history.back();
     if (b.dataset.a === 'del') ask('Ye workout history se delete karna hai?', () => { trashPut('workout', w); S.workouts = S.workouts.filter(x => x !== w); save(); go('history'); trashToast(); }, true);
     if (b.dataset.a === 'hedit') { hDraft = null; go('history', 'e:' + w.id); }
     if (b.dataset.a === 'hshare') shareRoutine(histAsPlan(w));
-    if (b.dataset.a === 'again') { if (S.active) return toast('Pehle chal raha workout khatam karo'); startWorkout({ name: w.name, items: w.items.map(it => ({ ex: it.ex, g: it.g, sets: it.sets.length, ...(it.note ? { note: it.note } : {}) })) }); go('workout'); } };
+    if (b.dataset.a === 'again') { if (S.active) return toast('Pehle chal raha workout khatam karo'); startWorkout({ name: w.name, items: w.items.map(it => ({ ex: it.ex, g: it.g, sets: it.sets.length, ...(it.sets.some(x => x.tag) ? { tags: it.sets.map(x => ['w', 'd', 'f'].includes(x.tag) ? x.tag : '') } : {}), ...(it.note ? { note: it.note } : {}) })) }); go('workout'); } };
 }
 
 /* ---------- charts ---------- */
 function lineChart(svgHost, pts, unit, color, labels = false) {
   const lt = document.documentElement.dataset.theme === 'light';
-  color = color || (lt ? '#2e9e1e' : '#8ef14a');
-  const gridCol = lt ? '#dde1e8' : '#262931', txtCol = lt ? '#5b6472' : '#9aa0ab', valCol = lt ? '#111827' : '#f3f4f6';
+  color = lt && (!color || color === '#8ef14a') ? '#16a34a' : (color || '#8ef14a');
+  const gridCol = lt ? '#d3ddd6' : '#262931', txtCol = lt ? '#475569' : '#9aa0ab', valCol = lt ? '#0f172a' : '#f3f4f6';
   const draw = () => { const W = svgHost.clientWidth, H = svgHost.clientHeight, svg = svgHost.querySelector('svg'); if (!W || !pts.length) { svg.innerHTML = ''; return; }
     const pad = { l: 40, r: 12, t: 12, b: 24 }, xs = pts.map(p => p.x), ys = pts.map(p => p.y);
     let y0 = Math.min(...ys), y1 = Math.max(...ys); if (y0 === y1) { y0 -= 1; y1 += 1; } const span = y1 - y0; y0 -= span * .1; y1 += span * .1;
@@ -3566,13 +3588,16 @@ function lineChart(svgHost, pts, unit, color, labels = false) {
     svg.innerHTML = g; };
   const ro = new ResizeObserver(draw); ro.observe(svgHost); draw();
 }
-function barChart(svgHost, bars, color = '#38d6ff') {
+function barChart(svgHost, bars, color) {
+  const lt = document.documentElement.dataset.theme === 'light';
+  color = color || (lt ? '#0284c7' : '#38d6ff');
+  const txtCol = lt ? '#475569' : '#9aa0ab', valCol = lt ? '#0f172a' : '#f3f4f6';
   const draw = () => { const W = svgHost.clientWidth, H = svgHost.clientHeight, svg = svgHost.querySelector('svg'); if (!W) return;
     const mx = Math.max(1, ...bars.map(b => b.v)), bw = (W - 10) / bars.length;
     svg.innerHTML = bars.map((b, i) => { const h = (H - 40) * b.v / mx, x = 5 + i * bw;
       return `<rect x="${x + bw * .15}" y="${H - 22 - h}" width="${bw * .7}" height="${Math.max(h, b.v ? 2 : 0)}" rx="4" fill="${i === bars.length - 1 ? color : color + '88'}"/>
-        <text x="${x + bw / 2}" y="${H - 6}" fill="#9aa0ab" font-size="11" text-anchor="middle">${esc(b.l)}</text>
-        ${b.v ? `<text x="${x + bw / 2}" y="${H - 28 - h}" fill="#f3f4f6" font-size="11" text-anchor="middle">${esc(b.t ?? Math.round(b.v))}</text>` : ''}`; }).join(''); };
+        <text x="${x + bw / 2}" y="${H - 6}" fill="${txtCol}" font-size="11" text-anchor="middle">${esc(b.l)}</text>
+        ${b.v ? `<text x="${x + bw / 2}" y="${H - 28 - h}" fill="${valCol}" font-size="11" text-anchor="middle">${esc(b.t ?? Math.round(b.v))}</text>` : ''}`; }).join(''); };
   const ro = new ResizeObserver(draw); ro.observe(svgHost); draw();
 }
 /* Progress tiles: what PR / Est. 1RM / Sessions mean, with this exercise's own numbers */
@@ -3883,7 +3908,7 @@ function hSave(w) {
     for (let b = 0; b < it.sets.length; b++) { const x = it.sets[b], f = hasW && !okVal(T, 'w', x.w) ? 'w' : T.k === 'kt' && !okVal(T, 'km', x.km) ? 'km' : !okVal(T, 'r', x.r) ? 'r' : null;
       if (f) { const el = view.querySelector(`input[data-f="${f}"][data-i="${a}"][data-s="${b}"]`); if (el) { el.classList.add('bad'); el.scrollIntoView({ block: 'center' }); } toast(`${exById(it.ex).name}, set ${b + 1}: ${limMsg(T, f)}`); return false; } } }
   if (!w) { w = { id: uid() }; S.workouts.push(w); }   /* a workout typed in from History */
-  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, ...(x.km != null ? { km: x.km } : {}), done: true })) }; if (it.g) o.g = it.g; const n = String(it.note || '').trim().slice(0, 300); if (n) o.note = n; return o; })) });
+  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, ...(x.km != null ? { km: x.km } : {}), ...(x.tag && ['w', 'd', 'f'].includes(x.tag) ? { tag: x.tag } : {}), done: true })) }; if (it.g) o.g = it.g; const n = String(it.note || '').trim().slice(0, 300); if (n) o.note = n; return o; })) });
   S.workouts.sort((x, y) => x.start - y.start); const isNew = hDraft.id === 'new'; hDraft = null; save(); toast(isNew ? 'Workout History me jud gaya ✓' : 'Workout update ho gaya ✓'); return true;
 }
 /* leaving the edit page with changes: save / throw away / keep editing */
