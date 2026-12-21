@@ -160,6 +160,11 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:50%;background:#16210f;border:1px solid #2f4a1c;color:var(--ok);font-weight:800;display:grid;place-items:center;font-size:14px}
 .pt-steps li:not(:last-child)::after{content:"";position:absolute;left:14px;top:28px;bottom:2px;width:1px;background:#2f4a1c}
 .pt-steps b{display:block}.pt-steps span{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.pt-feats{display:flex;flex-direction:column;gap:10px;margin:0}
+.pt-feat{display:flex;align-items:flex-start;gap:11px;padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
+.pt-fi{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:16px;background:rgba(142,241,74,.12)}
+.pt-feat b{display:block;font-size:14.5px;line-height:1.25}
+.pt-feat span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px;line-height:1.35}
 .pt-sent .h{color:var(--ok)}
 .pt-cta{min-height:52px;font-size:17px;margin:4px 0 10px}
 .pt-wait{display:flex;flex-direction:column;align-items:center;gap:12px;padding:70px 0}
@@ -281,7 +286,7 @@ body.kbover .add-fab,body.kbover.resting .add-fab{bottom:calc(var(--kb,0px) + 12
 .note-ic svg{width:20px;height:20px}
 .note-strip{display:flex;gap:8px;align-items:flex-start;width:100%;margin:8px 0 2px;padding:8px 10px;border:0;border-left:3px solid var(--yel);border-radius:4px 10px 10px 4px;background:rgba(255,196,64,.09);color:var(--ink);font:inherit;font-size:14px;line-height:1.4;text-align:left}
 .note-strip svg{flex:none;width:15px;height:15px;margin-top:2px;color:var(--yel)}
-.note-strip span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.note-strip span{overflow-wrap:anywhere;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 p.note-strip span{-webkit-line-clamp:unset;display:block}
 button.note-strip:active{background:rgba(255,196,64,.16)}
 .rv-row .note-strip{margin-top:6px}
@@ -310,7 +315,7 @@ button.note-strip:active{background:rgba(255,196,64,.16)}
 .note-sw .note-strip{margin:0;position:relative;z-index:1;background:linear-gradient(rgba(255,196,64,.09),rgba(255,196,64,.09)) var(--card)}
 .note-sw .swipe-del{border-radius:0 10px 10px 0}
 .note-sw.gone{max-height:0!important;margin-top:0;margin-bottom:0;transition:max-height .2s ease,margin .2s ease}.note-sw.going .swipe-del{opacity:0;transition:opacity .2s}
-.rc-note{display:flex;gap:5px;align-items:flex-start;margin-top:3px;color:#e9d39a;font-size:12.5px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.rc-note{display:flex;gap:5px;align-items:flex-start;margin-top:3px;color:#e9d39a;font-size:12.5px;font-weight:500;line-height:1.35;overflow-wrap:anywhere;white-space:pre-line}
 .rc-note svg{flex:none;width:12px;height:12px;margin-top:2px;color:var(--yel)}
 .aw-edit.lab{width:auto;min-width:46px;height:46px;padding:4px 6px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--mute)}
 .aw-edit.lab svg{width:17px;height:17px}
@@ -1144,7 +1149,7 @@ body.touring{overflow:hidden}
 .pc-pills{display:flex;flex-wrap:wrap;gap:7px}
 .pc-pill{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--pc,var(--ok));background:var(--card);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:800;cursor:pointer}
 .pc-dot{width:10px;height:10px;border-radius:50%;background:var(--pc,var(--ok));flex:none}
-.pc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .pc-addbtn{position:relative;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:16px;font-weight:800;transition:transform .08s,border-color .15s}
 .pc-addbtn:active{transform:scale(.96);border-color:var(--ok)}
 .pc-cnt{position:absolute;top:4px;right:6px;font-style:normal;font-size:10.5px;font-weight:800;background:var(--ok);color:#0c0d10;border-radius:999px;padding:1px 5px;line-height:1.3}
@@ -1276,6 +1281,9 @@ html[data-theme="light"] .set-tag.tag-w,html[data-theme="light"] .ds-n.tag-w,htm
 html[data-theme="light"] .set-tag.tag-d,html[data-theme="light"] .ds-n.tag-d,html[data-theme="light"] .stag-b.tag-d,html[data-theme="light"] .ds-tchip.tag-d{color:#92400e;background:#fef3c7;border-color:#f59e0b}
 html[data-theme="light"] .set-tag.tag-f,html[data-theme="light"] .ds-n.tag-f,html[data-theme="light"] .stag-b.tag-f,html[data-theme="light"] .ds-tchip.tag-f{color:#991b1b;background:#fee2e2;border-color:#f87171}
 html[data-theme="light"] .pc-addbtn{background:#ffffff;border-color:#c3d0c7;color:#0f172a}
+html[data-theme="light"] .srow.ghost.lift .swipe-card{background:#ffffff;border-color:#16a34a;box-shadow:0 16px 36px rgba(15,23,42,.18),0 0 0 1px rgba(22,163,74,.4)}
+html[data-theme="light"] .pt-feat{background:#f8fafc;border-color:#e2e8f0}
+html[data-theme="light"] .pt-fi{background:#dcfce7}
 html[data-theme="light"] .pc-adv{background:#f8faf9;border-color:#c3d0c7}
 html[data-theme="light"] .pc-adv summary{color:#334155}
 html[data-theme="light"] .pc-chips .chip-b{background:#ffffff;border-color:#c3d0c7;color:#334155}
@@ -1456,13 +1464,13 @@ html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
 .theme-pick{grid-template-columns:repeat(3,1fr)!important}
 </style>
 
-<script src="imgs.js?v=124"></script>
-<script src="howto.js?v=124"></script>
-<script src="howto_en.js?v=124"></script>
-<script src="i18n.js?v=124"></script>
-<script src="pdf.js?v=124"></script>
-<script src="app.js?v=124"></script>
-<script type="module" src="cloud.js?v=124"></script>
+<script src="imgs.js?v=125"></script>
+<script src="howto.js?v=125"></script>
+<script src="howto_en.js?v=125"></script>
+<script src="i18n.js?v=125"></script>
+<script src="pdf.js?v=125"></script>
+<script src="app.js?v=125"></script>
+<script type="module" src="cloud.js?v=125"></script>
 <div id="print-root" hidden></div>
 </body>
 </html>

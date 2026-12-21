@@ -43,7 +43,7 @@ const LIB = [
   ['Cable Lateral Raise', 'Shoulders', 'Cable'], ['Front Raise', 'Shoulders', 'Dumbbell'], ['Rear Delt Fly', 'Shoulders', 'Dumbbell'], ['Upright Row', 'Shoulders', 'Barbell'], ['Shrug', 'Shoulders', 'Dumbbell'],
   ['Barbell Curl', 'Arms', 'Barbell'], ['Dumbbell Curl', 'Arms', 'Dumbbell'], ['Hammer Curl', 'Arms', 'Dumbbell'], ['Preacher Curl', 'Arms', 'Machine'], ['Cable Curl', 'Arms', 'Cable'],
   ['Tricep Pushdown', 'Arms', 'Cable'], ['Skull Crusher', 'Arms', 'Barbell'], ['Overhead Tricep Extension', 'Arms', 'Dumbbell'], ['Close-grip Bench Press', 'Arms', 'Barbell'], ['Bench Dip', 'Arms', 'Bodyweight'],
-  ['Plank (seconds)', 'Core', 'Bodyweight'], ['Crunch', 'Core', 'Bodyweight'], ['Hanging Leg Raise', 'Core', 'Bodyweight'], ['Cable Crunch', 'Core', 'Cable'], ['Russian Twist', 'Core', 'Bodyweight'], ['Ab Wheel Rollout', 'Core', 'Bodyweight']
+  ['Plank (seconds)', 'Core', 'Bodyweight'], ['Crunch', 'Core', 'Bodyweight'], ['Hanging Leg Raise', 'Core', 'Bodyweight'], ['Cable Crunch', 'Core', 'Cable'], ['Cable Crunch (Facing Away)', 'Core', 'Cable'], ['Russian Twist', 'Core', 'Bodyweight'], ['Ab Wheel Rollout', 'Core', 'Bodyweight']
 ].map(([name, muscle, equip], i) => ({ id: 'x' + i, name, muscle, equip }));
 // more exercises, added later: new ids ('y' + index) so saved workouts keep pointing to the right exercise
 const EXTRA = `Chest|Bench Press (Dumbbell)|Dumbbell
@@ -370,7 +370,7 @@ LIB.push(...EXTRA);
 /* ---------- data ---------- */
 function fresh() {
   const id = n => (LIB.find(e => (e.imgName || e.name) === n) || LIB.find(e => e.name === n) || LIB[0]).id, rt = (name, list) => ({ id: uid(), name, items: list.map(n => ({ ex: id(n), sets: 3 })) });
-  return { v: 1, custom: [], workouts: [], runs: [], active: null, settings: { rest: 90, barKg: 20, plates: [25, 20, 15, 10, 5, 2.5], exBar: {} },
+  return { v: 1, custom: [], workouts: [], runs: [], active: null, settings: { rest: 90, barKg: 20, plates: [25, 20, 15, 10, 7.5, 5, 2.5], exBar: {} },
     /* one example plan to show how a saved workout looks; the user makes their own with "Plan banao" */
     routines: [rt('Full body (example)', ['Leg Press', 'Bench Press (Barbell)', 'Lat Pulldown', 'Dumbbell Shoulder Press', 'Dumbbell Curl', 'Tricep Pushdown'])] };
 }
@@ -509,7 +509,7 @@ function normalize(d) {
   if (d) { (d.workouts || []).forEach(cleanTag); cleanTag(d.active); }
   const set = { ...f.settings, ...((d && d.settings) || {}) };
   if (!isFinite(set.barKg) || set.barKg < 0 || set.barKg > 50) set.barKg = 20;
-  set.plates = (Array.isArray(set.plates) ? set.plates : f.settings.plates).filter(p => [25, 20, 15, 10, 5, 2.5].includes(+p)).map(Number);
+  set.plates = (Array.isArray(set.plates) ? set.plates : f.settings.plates).filter(p => [25, 20, 15, 10, 7.5, 5, 2.5].includes(+p)).map(Number);
   if (!set.plates.length) set.plates = [...f.settings.plates];
   if (!set.exBar || typeof set.exBar !== 'object') set.exBar = {};
   return { ...f, ...d, settings: set, workouts: (d && d.workouts) || [], runs: (d && d.runs) || [], custom: (d && d.custom) || [], routines: (d && d.routines) || f.routines, active: (d && d.active) || null, trash: trashLive(d && d.trash), profile: cleanProfile(d && d.profile) };
@@ -1130,6 +1130,31 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
 setTimeout(guard, 0);
 
 const histModals = () => [...document.querySelectorAll('.modal:not(.nohist)')];
+function syncModalKb() {
+  const ms = [...document.querySelectorAll('.modal:not(.full)')];
+  if (!ms.length) return;
+  const vv = window.visualViewport;
+  const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  for (const m of ms) {
+    m.style.paddingBottom = kb ? kb + 'px' : '';
+    const sh = m.querySelector('.sheet');
+    if (sh) sh.style.maxHeight = kb && vv ? Math.max(220, Math.floor(vv.height - 20)) + 'px' : '';
+  }
+  const ae = document.activeElement;
+  if (kb > 0 && ae && ae.closest && ae.closest('.modal:not(.full)') && ae.scrollIntoView) {
+    setTimeout(() => { try { ae.scrollIntoView({ block: 'nearest' }); } catch (e) { } }, 0);
+  }
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncModalKb);
+  window.visualViewport.addEventListener('scroll', syncModalKb);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) setTimeout(syncModalKb, 120);
+});
+document.addEventListener('focusin', e => {
+  if (e.target && e.target.closest && e.target.closest('.modal:not(.full)')) setTimeout(syncModalKb, 80);
+});
 function modal(html, onClick, noHist) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
   /* close the on-screen keyboard when opening confirmations or any modal without a text input */
@@ -1142,7 +1167,7 @@ function modal(html, onClick, noHist) {
     modalBackT = setTimeout(() => { const cur = (history.state && history.state.m) || 0, n = histModals().length; if (cur > n) histBack(cur - n); }, 0); };
   clearTimeout(modalBackT);
   if (!noHist) { const cur = (history.state && history.state.m) || 0, n = histModals().length + 1; if (cur < n) { history.pushState({ ...(history.state || ROOT), m: n }, ''); if (navigator.userActivation && !navigator.userActivation.isActive) m.dataset.unsafe = '1'; } }
-  m._close = close; document.body.appendChild(m); sheetIn(m, close);
+  m._close = close; document.body.appendChild(m); sheetIn(m, close); syncModalKb();
   /* a toast that was already showing moves to the top, so it never covers the sheet's fields or buttons */
   document.querySelectorAll('.toast').forEach(t => { t.style.bottom = 'auto'; t.style.top = 'calc(12px + env(safe-area-inset-top))'; });
   return { m, close };
@@ -1598,6 +1623,13 @@ function vPTOpt() {
   if (!admin && !PT) return ptLoading();
   view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
       <p>Abhinav Vyas aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
+    <div class="card"><p class="h" style="margin-top:0">${L('PT me kya milega', "What's included in PT")}</p><div class="pt-feats">
+      <div class="pt-feat"><span class="pt-fi">🏋️</span><div><b>${L('Custom Workout Plan + PDF', 'Custom Workout Plan + PDF')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se plan — app me + PDF download.', 'Tailored to your goal, level, gear and injuries — in-app + PDF export.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">💬</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav Vyas ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav Vyas whenever needed.')}</span></div></div>
+    </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
       <li><b>PT on hoga</b><span>Abhinav aapke account me PT chalu karenge.</span></li>
@@ -2854,8 +2886,8 @@ function pickExercises(ctx, restore) {
     if (String(q || '').trim()) {
       matched.sort((a, b) => (b[1] - a[1]) || a[0].name.localeCompare(b[0].name));
       for (const [e] of matched) {
-        out.push(rowHtml(e, -1));
         for (let idx = 0; idx < sel.length; idx++) if (sel[idx] === e.id) out.push(rowHtml(e, idx));
+        out.push(rowHtml(e, -1));
       }
     } else {
       const mSet = new Set(matched.map(([e]) => e.id));
@@ -3202,7 +3234,7 @@ function noteSheet(it, done) {
       if (v) it.note = v; else delete it.note;
       close(); if (v !== had) { done(); if (v) toast('Note save ho gaya ✓'); } });
   const ta = m.querySelector('#noteIn'); ta.oninput = () => { m.querySelector('#noteCnt').textContent = ta.value.length + '/300'; };
-  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 250);
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); syncModalKb(); }, 250);
 }
 /* a run set's time: a sheet with big min / sec boxes (or the pace), distance and the live pace; no colons to type */
 function runSheet(A, i, j) {
@@ -3259,7 +3291,7 @@ function runSheet(A, i, j) {
   live();
   setTimeout(() => { const f = s.km == null && !(p && p.km) ? q('rsKm') : q('rsM'); f.focus(); }, 250);
 }
-const PLATE_LIST = [25, 20, 15, 10, 5, 2.5];
+const PLATE_LIST = [25, 20, 15, 10, 7.5, 5, 2.5];
 const BAR_LIST = [20, 15, 10, 7.5, 5];
 const defaultBarKg = ex => {
   if (!ex) return 20;
@@ -3307,9 +3339,9 @@ function calcPlates(target, bar, avail) {
   return { side, rem: Math.round((target - actual) * 100) / 100, actual };
 }
 function plateSvg(side) {
-  const col = p => p >= 25 ? '#e11d48' : p >= 20 ? '#2563eb' : p >= 15 ? '#eab308' : p >= 10 ? '#16a34a' : p >= 5 ? '#64748b' : '#94a3b8';
-  const ht = p => p >= 25 ? 74 : p >= 20 ? 70 : p >= 15 ? 62 : p >= 10 ? 52 : p >= 5 ? 42 : 34;
-  const wd = p => p >= 20 ? 11 : p >= 10 ? 9 : 7;
+  const col = p => p >= 25 ? '#e11d48' : p >= 20 ? '#2563eb' : p >= 15 ? '#eab308' : p >= 10 ? '#16a34a' : p >= 7.5 ? '#8b5cf6' : p >= 5 ? '#64748b' : '#94a3b8';
+  const ht = p => p >= 25 ? 74 : p >= 20 ? 70 : p >= 15 ? 62 : p >= 10 ? 52 : p >= 7.5 ? 47 : p >= 5 ? 42 : 34;
+  const wd = p => p >= 20 ? 11 : p >= 10 ? 9 : p >= 7.5 ? 8 : 7;
   const W = 320, H = 96, cy = 48, barW = 108, cx = W / 2;
   let Lx = cx - barW / 2 - 4, Rx = cx + barW / 2 + 4, ps = '';
   const drawSide = side.slice(0, 8);
@@ -3336,7 +3368,7 @@ function plateSheet(initKg, ex) {
   let avail = Array.isArray(S.settings.plates) && S.settings.plates.length ? S.settings.plates.filter(p => PLATE_LIST.includes(+p)) : [...PLATE_LIST];
   if (!avail.length) avail = [...PLATE_LIST];
   let revSide = [];
-  const plateColor = p => p >= 25 ? '#dc2626' : p >= 20 ? '#2563eb' : p >= 15 ? '#ca8a04' : p >= 10 ? '#16a34a' : p >= 5 ? '#475569' : '#64748b';
+  const plateColor = p => p >= 25 ? '#dc2626' : p >= 20 ? '#2563eb' : p >= 15 ? '#ca8a04' : p >= 10 ? '#16a34a' : p >= 7.5 ? '#7c3aed' : p >= 5 ? '#475569' : '#64748b';
   const saveBar = v => {
     bar = v;
     S.settings.barKg = bar;
