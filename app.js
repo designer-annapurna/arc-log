@@ -1630,11 +1630,11 @@ function vPTOpt() {
   view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
       <p>Abhinav aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
     <div class="card"><p class="h" style="margin-top:0">${L('PT me kya milega', "What's included in PT")}</p><div class="pt-feats">
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg></span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8Z"/><path d="M7 11a5 5 0 0 1 10 0"/><path d="M12 3v3"/></svg></span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v2.5H9z"/><path d="m9 13 2 2 4-4"/></svg></span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg></span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">🏋️</span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">💬</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
@@ -2509,7 +2509,9 @@ function shareRoutine(r) {
           await shareOut({ title: r.name || 'Workout', text: L(`Mera "${r.name || 'Workout'}" workout dekho Arc Log par 💪`, `Check out my "${r.name || 'Workout'}" workout on Arc Log 💪`), url }, () => { msg.style.color = 'var(--ok)'; msg.textContent = 'Link copy ho gaya: ' + url; });
         } catch (x) { msg.style.color = 'var(--bad)'; msg.textContent = navigator.onLine ? 'Link nahi bana. Dobara try karo.' : 'Link banane ke liye internet chahiye.'; }
         a.disabled = false; }
-      if (a.dataset.a === 'img') { a.disabled = true; msg.textContent = 'Image ban rahi hai…';
+      if (a.dataset.a === 'img') {
+        if (r.log) { close(); setTimeout(() => storyOverlayStudio(r), 40); return; }
+        a.disabled = true; msg.textContent = 'Image ban rahi hai…';
         try { const blob = await storyImage(r); msg.textContent = '';
           const file = new File([blob], (r.name || 'workout').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-') + '-arc-log.png', { type: 'image/png' });
           if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: r.name }).catch(() => { });
@@ -2571,6 +2573,261 @@ async function storyImage(r) {
   g.fillStyle = '#10140c'; g.font = '44px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText(L('ARC LOG PAR TRACK KARO', 'TRACK IT ON ARC LOG'), W / 2, H - 165);
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
+}
+/* v127: 100% client-side Workout Photo + Stats Overlay Studio (1080×1920 PNG export) */
+async function storyOverlayStudio(r) {
+  try { await document.fonts.load('80px Anton'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
+  const lg = r.log;
+  const wName = String(r.name || 'Workout').trim().toUpperCase();
+  const wDate = lg ? new Date(lg.start).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase() : '';
+  const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
+  const dur = lg ? fmtDur((lg.end - lg.start) / 1000) : '';
+  const vol = lg && volOf(lg) ? kg(volOf(lg)) : '';
+  const exRows = r.items.slice(0, 5).map(it => {
+    const e = exById(it.ex), li = lg && lg.items.find(x => x.ex === it.ex), dn = li ? li.sets.filter(x => x.done) : [];
+    const T = exType(e), bs = dn.reduce((a, s) => !a || setKey(T, s) > setKey(T, a) ? s : a, null);
+    return { name: e.name, sets: +it.sets || 0, best: bs ? fmtSet(e, bs) : '' };
+  });
+  let mode = 'overlay', style = 'minimal', theme = 'light', scale = 1, ox = 0.5, oy = 0.72, photo = null, classicImg = null;
+  const rr = (g, x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
+  const pal = () => theme === 'dark'
+    ? { fg: '#0f172a', sub: 'rgba(15,23,42,.72)', acc: '#15803d', bg: 'rgba(255,255,255,.82)', bd: 'rgba(15,23,42,.16)', sh: 'rgba(255,255,255,.35)' }
+    : theme === 'gold'
+      ? { fg: '#ffffff', sub: 'rgba(255,255,255,.82)', acc: '#f5c542', bg: 'rgba(12,13,16,.70)', bd: 'rgba(245,197,66,.42)', sh: 'rgba(0,0,0,.62)' }
+      : { fg: '#ffffff', sub: 'rgba(255,255,255,.82)', acc: '#8ef14a', bg: 'rgba(12,13,16,.66)', bd: 'rgba(255,255,255,.22)', sh: 'rgba(0,0,0,.62)' };
+  const drawOverlay = (g, W, H, preview) => {
+    const P = pal(), k = (W / 1080) * scale;
+    g.save();
+    if (preview && photo) {
+      const iw = photo.width || photo.naturalWidth, ih = photo.height || photo.naturalHeight;
+      const sc = Math.max(W / iw, H / ih), dw = iw * sc, dh = ih * sc;
+      g.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    } else if (photo) {
+      const iw = photo.width || photo.naturalWidth, ih = photo.height || photo.naturalHeight;
+      const sc = Math.max(W / iw, H / ih), dw = iw * sc, dh = ih * sc;
+      g.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    } else {
+      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0f172a'); gr.addColorStop(0.55, '#111827'); gr.addColorStop(1, '#0c0d10');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      const gl = g.createRadialGradient(W * 0.25, H * 0.22, 0, W * 0.25, H * 0.22, W * 0.75); gl.addColorStop(0, 'rgba(142,241,74,.18)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,.32)'; g.font = `600 ${Math.round(30 * (W / 1080))}px "Fira Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(L('📷 Camera ya Gallery se photo lo', '📷 Take or pick a photo'), W / 2, H * 0.36);
+    }
+    const cx = ox * W, cy = oy * H;
+    g.translate(cx, cy);
+    g.scale(k, k);
+    g.textBaseline = 'alphabetic';
+    const brand = (x, y, size, align = 'left') => {
+      g.textAlign = align; g.font = `${size}px Anton, Impact, sans-serif`;
+      if (align === 'center') {
+        const w1 = g.measureText('ARC ').width, w2 = g.measureText('LOG').width, sx = x - (w1 + w2) / 2;
+        g.textAlign = 'left'; g.fillStyle = P.fg; g.fillText('ARC ', sx, y); g.fillStyle = P.acc; g.fillText('LOG', sx + w1, y);
+      } else {
+        g.fillStyle = P.fg; g.fillText('ARC ', x, y); g.fillStyle = P.acc; g.fillText('LOG', x + g.measureText('ARC ').width, y);
+      }
+      g.textAlign = 'left';
+    };
+    const stats = [
+      ...(dur ? [[L('TIME', 'TIME'), dur]] : []),
+      [L('SETS', 'SETS'), String(sets)],
+      ...(vol ? [[L('VOLUME', 'VOLUME'), vol + ' kg']] : [[L('EXERCISES', 'EXERCISES'), String(r.items.length)]])
+    ];
+    if (style === 'minimal') {
+      g.shadowColor = P.sh; g.shadowBlur = 18; g.shadowOffsetY = 4;
+      brand(0, -142, 42, 'center');
+      g.textAlign = 'center';
+      let fs = 76; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > 860 && fs > 42) { fs -= 4; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, 0, -56);
+      g.font = '600 26px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, 0, -18);
+      const step = 280, startX = -((stats.length - 1) * step) / 2;
+      stats.forEach(([lb, vl], idx) => {
+        const sx = startX + idx * step;
+        g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, 46);
+        g.font = '62px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(vl, sx, 114);
+      });
+    } else if (style === 'glass') {
+      const cw = 900, ch = 360;
+      rr(g, -cw / 2, -ch / 2, cw, ch, 40); g.fillStyle = P.bg; g.fill();
+      g.strokeStyle = P.bd; g.lineWidth = 3; g.stroke();
+      brand(-cw / 2 + 44, -ch / 2 + 64, 38, 'left');
+      g.textAlign = 'right'; g.font = '600 24px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, cw / 2 - 44, -ch / 2 + 60);
+      g.textAlign = 'left';
+      let fs = 64; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > cw - 88 && fs > 38) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 44, -ch / 2 + 148);
+      g.strokeStyle = P.bd; g.lineWidth = 2; g.beginPath(); g.moveTo(-cw / 2 + 44, -ch / 2 + 186); g.lineTo(cw / 2 - 44, -ch / 2 + 186); g.stroke();
+      const colW = (cw - 88) / stats.length;
+      stats.forEach(([lb, vl], idx) => {
+        const sx = -cw / 2 + 44 + colW * idx;
+        g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, -ch / 2 + 236);
+        g.font = '56px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(vl, sx, -ch / 2 + 306);
+      });
+    } else if (style === 'strip') {
+      const cw = 940, ch = 168;
+      rr(g, -cw / 2, -ch / 2, cw, ch, 28); g.fillStyle = P.bg; g.fill();
+      g.strokeStyle = P.bd; g.lineWidth = 2; g.stroke();
+      rr(g, -cw / 2, -ch / 2, 16, ch, 8); g.fillStyle = P.acc; g.fill();
+      g.textAlign = 'left';
+      let nm = wName; g.font = '48px Anton, Impact, sans-serif';
+      while (g.measureText(nm).width > 430 && nm.length > 4) nm = nm.slice(0, -2) + '…';
+      g.fillStyle = P.fg; g.fillText(nm, -cw / 2 + 40, -10);
+      brand(-cw / 2 + 40, 44, 28, 'left');
+      g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(' · ' + wDate, -cw / 2 + 148, 42);
+      g.textAlign = 'right';
+      const rightTxt = stats.map(x => x[1]).join('  ·  ');
+      g.font = '40px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(rightTxt, cw / 2 - 36, 14);
+      g.textAlign = 'left';
+    } else if (style === 'list') {
+      const cw = 880, rowH = 66, headH = 168, footH = 88, ch = headH + exRows.length * rowH + footH;
+      rr(g, -cw / 2, -ch / 2, cw, ch, 36); g.fillStyle = P.bg; g.fill();
+      g.strokeStyle = P.bd; g.lineWidth = 3; g.stroke();
+      brand(-cw / 2 + 40, -ch / 2 + 60, 36, 'left');
+      g.textAlign = 'right'; g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, cw / 2 - 40, -ch / 2 + 56);
+      g.textAlign = 'left';
+      let fs = 54; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > cw - 80 && fs > 34) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 40, -ch / 2 + 130);
+      exRows.forEach((er, idx) => {
+        const y = -ch / 2 + headH + idx * rowH;
+        g.strokeStyle = P.bd; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-cw / 2 + 40, y); g.lineTo(cw / 2 - 40, y); g.stroke();
+        let tn = er.name; g.font = '600 30px "Fira Sans", sans-serif';
+        while (g.measureText(tn).width > 470 && tn.length > 4) tn = tn.slice(0, -2) + '…';
+        g.fillStyle = P.fg; g.fillText(tn, -cw / 2 + 40, y + 44);
+        g.textAlign = 'right'; g.font = '600 28px "Fira Sans", sans-serif'; g.fillStyle = P.acc;
+        g.fillText(er.best ? er.best : er.sets + ' sets', cw / 2 - 40, y + 44); g.textAlign = 'left';
+      });
+      const fy = ch / 2 - 34;
+      g.font = '32px Anton, Impact, sans-serif'; g.fillStyle = P.acc;
+      g.fillText(stats.map(x => `${x[1]}`).join('  ·  '), -cw / 2 + 40, fy);
+    } else if (style === 'stamp') {
+      g.shadowColor = P.sh; g.shadowBlur = 22; g.shadowOffsetY = 5;
+      const heroVal = vol ? vol + ' KG' : dur || (sets + ' SETS');
+      const heroLbl = vol ? L('TOTAL VOLUME', 'TOTAL VOLUME') : dur ? L('DURATION', 'DURATION') : L('TOTAL SETS', 'TOTAL SETS');
+      g.textAlign = 'center';
+      rr(g, -180, -178, 360, 50, 25); g.fillStyle = P.acc; g.fill();
+      g.shadowBlur = 0; g.fillStyle = theme === 'dark' ? '#ffffff' : '#0b1207';
+      g.font = '800 24px "Fira Sans", sans-serif'; g.fillText(L('WORKOUT DONE', 'WORKOUT DONE'), 0, -145);
+      g.shadowBlur = 22;
+      g.font = '128px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(heroVal, 0, -12);
+      g.font = '600 26px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(heroLbl + '  ·  ' + wName, 0, 38);
+      brand(0, 96, 36, 'center');
+    }
+    g.restore();
+  };
+  const { m, close } = modal(`<div class="ov-wrap">
+    <div class="ov-bar"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><b>${L('Story Studio', 'Story Studio')}</b>
+      <div class="ov-mode"><button type="button" data-md="overlay" class="on">${L('Overlay', 'Overlay')}</button><button type="button" data-md="classic">${L('Card', 'Card')}</button></div></div>
+    <div class="ov-stage"><canvas id="ovCv" class="ov-cv" width="540" height="960"></canvas></div>
+    <div class="ov-ctrls">
+      <div id="ovTools">
+        <div class="ov-chips" style="margin-bottom:6px">
+          ${[['minimal', 'Minimal'], ['glass', 'Glass Card'], ['strip', 'Neon Strip'], ['list', 'Workout List'], ['stamp', 'Big Stamp']].map(([k, lb]) => `<button type="button" class="ov-chip${style === k ? ' on' : ''}" data-st="${k}">${lb}</button>`).join('')}
+        </div>
+        <div class="ov-row" style="margin-bottom:6px">
+          <button type="button" class="ov-chip${theme === 'light' ? ' on' : ''}" data-th="light">White</button>
+          <button type="button" class="ov-chip${theme === 'gold' ? ' on' : ''}" data-th="gold">Gold</button>
+          <button type="button" class="ov-chip${theme === 'dark' ? ' on' : ''}" data-th="dark">Dark</button>
+          <input type="range" id="ovSz" min="0.65" max="1.35" step="0.05" value="1" aria-label="Overlay size">
+          <button type="button" class="ov-mini" data-a="rst">Reset</button>
+        </div>
+        <div class="ov-acts-4">
+          <button class="btn alt" data-a="cam" type="button">📷 ${L('Cam', 'Cam')}</button>
+          <button class="btn alt" data-a="gal" type="button">🖼️ ${L('Photo', 'Photo')}</button>
+          <button class="btn alt" data-a="save" type="button">⬇ ${L('Save', 'Save')}</button>
+          <button class="btn" data-a="share" type="button">${L('Share', 'Share')}</button>
+        </div>
+      </div>
+      <div id="ovClassicTools" class="ov-acts" hidden>
+        <button class="btn alt" data-a="save" type="button">⬇ ${L('Save PNG', 'Save PNG')}</button>
+        <button class="btn" data-a="share" type="button">${L('Share', 'Share')}</button>
+      </div>
+      <input type="file" id="ovCamIn" accept="image/*" capture="environment" hidden>
+      <input type="file" id="ovGalIn" accept="image/*" hidden>
+    </div></div>`, null);
+  m.classList.add('full');
+  const cv = m.querySelector('#ovCv'), ctx = cv.getContext('2d');
+  const paint = () => {
+    cv.classList.toggle('classic', mode === 'classic');
+    if (mode === 'classic') {
+      if (classicImg) ctx.drawImage(classicImg, 0, 0, cv.width, cv.height);
+      return;
+    }
+    drawOverlay(ctx, cv.width, cv.height, true);
+  };
+  paint();
+  const loadFile = async f => {
+    if (!f) return;
+    try {
+      if (window.createImageBitmap) photo = await createImageBitmap(f, { imageOrientation: 'from-image' });
+      else {
+        const u = URL.createObjectURL(f);
+        photo = await new Promise((res, rej) => { const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; });
+      }
+      mode = 'overlay'; syncMode(); paint();
+    } catch (e) { toast(L('Photo load nahi hui, dobara try karo', 'Could not load photo'), 'bad'); }
+  };
+  const syncMode = () => {
+    m.querySelectorAll('[data-md]').forEach(b => b.classList.toggle('on', b.dataset.md === mode));
+    m.querySelector('#ovTools').hidden = mode !== 'overlay';
+    m.querySelector('#ovClassicTools').hidden = mode !== 'classic';
+  };
+  const makeBlob = async () => {
+    if (mode === 'classic') return storyImage(r);
+    const out = document.createElement('canvas'); out.width = 1080; out.height = 1920;
+    drawOverlay(out.getContext('2d'), 1080, 1920, false);
+    return new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
+  };
+  const fnBase = (r.name || 'workout').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-') + (mode === 'classic' ? '-arc-log.png' : '-overlay-arc-log.png');
+  const dlBlob = b => { const u = URL.createObjectURL(b), aa = document.createElement('a'); aa.href = u; aa.download = fnBase; aa.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast(L('Image phone me save ho gayi ✓', 'Image saved to device ✓'), 'ok'); };
+  m.querySelector('#ovCamIn').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+  m.querySelector('#ovGalIn').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+  m.querySelector('#ovSz').oninput = e => { scale = +e.target.value || 1; paint(); };
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { if (mode !== 'overlay') return; drag = { x: e.clientX, y: e.clientY, ox, oy }; cv.classList.add('drag'); cv.setPointerCapture && cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const rect = cv.getBoundingClientRect();
+    let nx = drag.ox + (e.clientX - drag.x) / Math.max(1, rect.width);
+    let ny = drag.oy + (e.clientY - drag.y) / Math.max(1, rect.height);
+    if (Math.abs(nx - 0.5) < 0.025) nx = 0.5;
+    ox = Math.max(0.12, Math.min(0.88, nx));
+    oy = Math.max(0.10, Math.min(0.90, ny));
+    paint();
+  });
+  const endDrag = () => { drag = null; cv.classList.remove('drag'); };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'back') return close();
+    if (b.dataset.md) {
+      mode = b.dataset.md; syncMode();
+      if (mode === 'classic' && !classicImg) {
+        const blob = await storyImage(r);
+        const u = URL.createObjectURL(blob);
+        classicImg = await new Promise(res => { const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => res(null); im.src = u; });
+      }
+      return paint();
+    }
+    if (b.dataset.st) { style = b.dataset.st; m.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
+    if (b.dataset.th) { theme = b.dataset.th; m.querySelectorAll('[data-th]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
+    if (b.dataset.a === 'rst') { ox = 0.5; oy = 0.72; scale = 1; m.querySelector('#ovSz').value = '1'; return paint(); }
+    if (b.dataset.a === 'cam') return m.querySelector('#ovCamIn').click();
+    if (b.dataset.a === 'gal') return m.querySelector('#ovGalIn').click();
+    if (b.dataset.a === 'save' || b.dataset.a === 'share') {
+      b.disabled = true;
+      try {
+        const blob = await makeBlob();
+        if (b.dataset.a === 'save') dlBlob(blob);
+        else {
+          const file = new File([blob], fnBase, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: r.name }).catch(() => { });
+          else dlBlob(blob);
+        }
+      } catch (x) { toast(L('Image nahi bani, dobara try karo', 'Could not create image'), 'bad'); }
+      b.disabled = false;
+    }
+  });
 }
 /* opening a shared link: #r/<id> → preview → add to my routines */
 /* two kinds of workout links:
