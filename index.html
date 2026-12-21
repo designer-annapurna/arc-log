@@ -7,16 +7,21 @@
 <title>Arc Log</title>
 <meta name="description" content="Personal workout tracker: saved workouts, set logging, rest timer, progress charts and running log. Login karke data online save hota hai. Works offline.">
 <meta name="theme-color" content="#0c0d10">
-<script>/* v116: Dark / Light / System theme boot (no flash) */(() => {
+<script>/* v117: System / Dark / Light theme boot (no flash, system default) */(() => {
   const mq = window.matchMedia && matchMedia('(prefers-color-scheme: light)');
+  const valid = p => p === 'light' || p === 'dark' || p === 'system';
   const resolve = p => p === 'system' ? (mq && mq.matches ? 'light' : 'dark') : (p === 'light' ? 'light' : 'dark');
-  const apply = p => { const pref = (p === 'light' || p === 'system') ? p : 'dark', v = resolve(pref);
+  const syncAuth = pref => { document.querySelectorAll('[data-auth-th]').forEach(b => b.setAttribute('aria-checked', b.dataset.authTh === pref ? 'true' : 'false')); };
+  const apply = p => { const pref = valid(p) ? p : 'system', v = resolve(pref);
     window.THEME_PREF = pref; window.THEME = v; document.documentElement.dataset.theme = v; document.documentElement.style.colorScheme = v;
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f4f7f5' : '#0c0d10'; };
-  let cur = 'dark'; try { const s = localStorage.getItem('arclog_theme'); cur = (s === 'light' || s === 'system') ? s : 'dark'; } catch (e) { }
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f4f7f5' : '#0c0d10';
+    syncAuth(pref); };
+  let cur = 'system'; try { const s = localStorage.getItem('arclog_theme'); cur = valid(s) ? s : 'system'; } catch (e) { }
   apply(cur);
   if (mq) { const onCh = () => { if (window.THEME_PREF === 'system') apply('system'); }; mq.addEventListener ? mq.addEventListener('change', onCh) : mq.addListener && mq.addListener(onCh); }
-  window.setTheme = t => { const p = (t === 'light' || t === 'system') ? t : 'dark'; try { localStorage.setItem('arclog_theme', p); } catch (e) { } apply(p); };
+  window.setTheme = t => { const p = valid(t) ? t : 'system'; try { localStorage.setItem('arclog_theme', p); } catch (e) { } apply(p); };
+  document.addEventListener('DOMContentLoaded', () => syncAuth(window.THEME_PREF));
+  document.addEventListener('click', e => { const b = e.target.closest('[data-auth-th]'); if (b) window.setTheme(b.dataset.authTh); });
 })();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -470,6 +475,11 @@ button.note-strip:active{background:rgba(255,196,64,.16)}
 .pvn{display:grid;gap:12px}.pv-i b{display:block;margin-bottom:3px}.pv-i p{margin:0;color:var(--mute);font-size:14px;line-height:1.5}
 .fine .linkb{font-size:12.5px;padding:4px;min-height:auto;text-decoration:underline}
 .theme-pick{grid-template-columns:repeat(3,1fr)!important}
+.auth-th{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:2;display:inline-flex;align-items:center;gap:3px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.auth-th button{border:0;background:transparent;color:var(--mute);min-height:32px;padding:0 9px;border-radius:999px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.auth-th button[aria-checked=true]{background:var(--ok);color:#0c0d10}
+html[data-theme="light"] .auth-th{box-shadow:0 4px 14px rgba(15,23,42,.08)}
+html[data-theme="light"] .auth-th button[aria-checked=true]{color:#ffffff}
 </style>
 </head>
 <body>
@@ -477,6 +487,11 @@ button.note-strip:active{background:rgba(255,196,64,.16)}
 <main id="view" hidden></main>
 <section id="auth" class="auth" hidden aria-labelledby="aTitle">
   <div class="auth-glow" aria-hidden="true"></div>
+  <div class="auth-th" id="authTh" role="radiogroup" aria-label="Theme">
+    <button type="button" role="radio" data-auth-th="system" aria-checked="true" title="System default">📱<span>System</span></button>
+    <button type="button" role="radio" data-auth-th="dark" aria-checked="false" title="Dark">🌙</button>
+    <button type="button" role="radio" data-auth-th="light" aria-checked="false" title="Light">☀️</button>
+  </div>
   <div class="auth-in">
     <div class="brand">
       <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></div>
@@ -1429,13 +1444,13 @@ html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
 .theme-pick{grid-template-columns:repeat(3,1fr)!important}
 </style>
 
-<script src="imgs.js?v=116"></script>
-<script src="howto.js?v=116"></script>
-<script src="howto_en.js?v=116"></script>
-<script src="i18n.js?v=116"></script>
-<script src="pdf.js?v=116"></script>
-<script src="app.js?v=116"></script>
-<script type="module" src="cloud.js?v=116"></script>
+<script src="imgs.js?v=117"></script>
+<script src="howto.js?v=117"></script>
+<script src="howto_en.js?v=117"></script>
+<script src="i18n.js?v=117"></script>
+<script src="pdf.js?v=117"></script>
+<script src="app.js?v=117"></script>
+<script type="module" src="cloud.js?v=117"></script>
 <div id="print-root" hidden></div>
 </body>
 </html>

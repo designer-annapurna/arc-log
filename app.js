@@ -1739,18 +1739,16 @@ function ptSecHtml(PTSEC, o) {
 }
 /* PT home: reports Abhinav writes after the form and after each Sunday check-in (newest first) */
 function ptReportCard() {
-  const R = (PT && PT.reports) || {}, ids = Object.keys(R).filter(k => R[k] && R[k].text).sort((a, b) => a === 'form' ? 1 : b === 'form' ? -1 : a < b ? 1 : -1);
+  const R = (PT && PT.reports) || {}, ids = Object.keys(R).filter(k => R[k] && R[k].text).sort((a, b) => (R[b].at || 0) - (R[a].at || 0) || (a === 'form' ? 1 : b === 'form' ? -1 : a < b ? 1 : -1));
   if (!ids.length) return `<div class="card rp-card rp-empty-card"><div class="row" style="align-items:center;margin-bottom:8px"><p class="h sp" style="margin:0">${L('Abhinav ki report', 'Reports from Abhinav')}</p></div><div class="ci-empty"><span aria-hidden="true">📄</span><p class="small mute" style="margin:0">${L('Abhinav ki assessment aur weekly reports yahan aayengi.', 'Your assessment and weekly reports from Abhinav will appear here.')}</p></div></div>`;
   const key = 'arclog_rpseen_' + (USER && USER.uid), seen = +(localStorage.getItem(key) || 0), newest = Math.max(...ids.map(k => R[k].at || 0));
   try { localStorage.setItem(key, String(newest)); } catch (e) { }
   return `<div class="card rp-card"><div class="row" style="align-items:center;margin-bottom:8px"><p class="h sp" style="margin:0">${L('Abhinav ki report', 'Reports from Abhinav')}</p>${newest > seen ? `<span class="rp-new">${L('Nayi', 'New')}</span>` : ''}</div>
     ${(() => { const nm = String((PT.doc && PT.doc.a && PT.doc.a.name) || (S.profile && S.profile.name) || '').trim();
-      /* the assessment report always starts closed; the newest weekly report starts open */
-      const one = (k, i) => `<details class="rp-i"${i === 0 && k !== 'form' ? ' open' : ''}><summary><span class="rp-ic">${k === 'form' ? '📝' : '📊'}</span><span class="sp"><b>${k === 'form' ? (nm ? L(`${esc(nm)} ki assessment report`, `${esc(nm)}'s assessment report`) : L('Assessment report', 'Assessment report')) : `${L('Hafte ki report', 'Weekly report')} · ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`;
-      /* newest weekly report open, the next two closed, older ones (and the form report) behind one more tap */
-      const wkIds = ids.filter(k => k !== 'form'), top = wkIds.slice(0, 3), old = wkIds.slice(3).concat(ids.includes('form') ? ['form'] : []);
-      const showForm = ids.includes('form') && wkIds.length < 3;
-      return top.map(one).join('') + (showForm ? one('form', top.length) : '') + (!showForm && old.length ? `<details class="rp-old"><summary>${L(`Purani reports (${old.length})`, `Older reports (${old.length})`)}</summary>${old.map(k => one(k, 1)).join('')}</details>` : ''); })()}</div>`;
+      /* latest report always starts open (whether weekly or assessment) */
+      const one = (k, i) => `<details class="rp-i"${i === 0 ? ' open' : ''}><summary><span class="rp-ic">${k === 'form' ? '📝' : '📊'}</span><span class="sp"><b>${k === 'form' ? (nm ? L(`${esc(nm)} ki assessment report`, `${esc(nm)}'s assessment report`) : L('Assessment report', 'Assessment report')) : `${L('Hafte ki report', 'Weekly report')} · ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`;
+      const top = ids.slice(0, 3), old = ids.slice(3);
+      return top.map(one).join('') + (old.length ? `<details class="rp-old"><summary>${L(`Purani reports (${old.length})`, `Older reports (${old.length})`)}</summary>${old.map(k => one(k, 1)).join('')}</details>` : ''); })()}</div>`;
 }
 /* ---------- v98: coach touch (E), progress proof (F), plan end date + PT gold look (G), privacy ----------
    pt/{uid}.welcome = { text, textEn (v107, optional English copy), at, by }: the coach's welcome message (admin writes), shown once as a popup and on the coach card.
@@ -4008,9 +4006,9 @@ function langCard() {
   return `<div class="card lang-card" data-noi18n><p class="h" style="margin-top:0">${L('Bhasha (Language)', 'Language')}</p><div class="gpick lang-pick" role="radiogroup" aria-label="${L('Bhasha', 'Language')}">${b('en', 'English')}${b('hi', 'Hinglish')}</div></div>`;
 }
 function themeCard() {
-  const th = window.THEME_PREF === 'light' || window.THEME_PREF === 'system' ? window.THEME_PREF : 'dark';
+  const th = window.THEME_PREF === 'light' || window.THEME_PREF === 'dark' ? window.THEME_PREF : 'system';
   const b = (v, t) => `<button type="button" role="radio" aria-checked="${th === v}" data-a="theme" data-th="${v}">${t}</button>`;
-  return `<div class="card theme-card"><p class="h" style="margin-top:0">${L('Theme', 'Theme')}</p><div class="gpick lang-pick theme-pick" role="radiogroup" aria-label="Theme">${b('dark', '🌙 Dark')}${b('light', '☀️ Light')}${b('system', '📱 System')}</div></div>`;
+  return `<div class="card theme-card"><p class="h" style="margin-top:0">${L('Theme', 'Theme')}</p><div class="gpick lang-pick theme-pick" role="radiogroup" aria-label="Theme">${b('system', '📱 System')}${b('dark', '🌙 Dark')}${b('light', '☀️ Light')}</div></div>`;
 }
 function installCard() {
   const inApp = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
