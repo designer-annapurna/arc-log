@@ -48,7 +48,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=108', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=109', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -1490,39 +1490,32 @@ function exInfo(id, custom) {
 }
 const kgf = v => (Math.round((+v || 0) * 10) / 10).toLocaleString('en-IN');
 function exportAdminPdf(kind, c, v) {
-  const root = $('print-root'); if (!root) return toast('PDF abhi tayar nahi hai');
-  const cname = esc(c.name || adminName(c) || 'Client');
-  const pic = COACH_PIC && /^data:image\/(jpeg|png|webp);base64,/.test(COACH_PIC) ? COACH_PIC : '';
-  const av = pic ? `<img class="pr-av" src="${esc(pic)}" alt="Abhinav Vyas">` : `<span class="pr-av pr-avt">AV</span>`;
-  let body = '', title = '', subT = '';
+  if (!window.ArcPdf) return toast('PDF module load nahi hua. Page refresh karo.');
+  const cname = c.name || adminName(c) || 'Client';
+  const dateStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   if (kind === 'train') {
-    title = esc(v.name || 'Training Plan');
-    subT = `Start: ${esc(v.start || '–')} · ${v.weeks || 1} week(s)`;
-    body = `${v.note ? `<p class="pr-note"><b>Coach Note:</b> ${esc(v.note)}</p>` : ''}
-      ${(v.days || []).map((d, k) => {
-        if (d.rest) return `<div class="pr-card pr-rest"><div class="pr-ch"><b>${TDOWH[k]}</b><span>Rest Day</span></div>${d.note ? `<p class="pr-mn">${esc(d.note)}</p>` : ''}</div>`;
-        return `<div class="pr-card"><div class="pr-ch"><b>${TDOWH[k]} · ${esc(d.name || 'Workout')}</b><span>${(d.items || []).length} exercises</span></div>${d.note ? `<p class="pr-mn">${esc(d.note)}</p>` : ''}
-          <table class="pr-tbl"><thead><tr><th>#</th><th>Exercise</th><th>Target</th><th>Note</th></tr></thead><tbody>
-          ${(d.items || []).map((x, idx) => { const run = tpRun(x), tgt = run ? `${x.sets || 1}×${x.km || 0} km${x.pace ? ' @ ' + x.pace + '/km' : ''}` : `${x.sets || 3} sets${x.tgt ? ' · ' + x.tgt : ''}`;
-            return `<tr><td>${idx + 1}</td><td><b>${esc(x.name || '')}</b></td><td>${esc(tgt)}</td><td>${esc(x.note || '–')}</td></tr>`; }).join('')}
-          </tbody></table></div>`; }).join('')}`;
-  } else {
-    const tg = v.tg || {};
-    title = esc(v.name || 'Diet Plan');
-    subT = `${Math.round(tg.kcal || 0)} kcal · Protein ${Math.round(tg.p || 0)}g · Carbs ${Math.round(tg.c || 0)}g · Fat ${Math.round(tg.f || 0)}g`;
-    body = `${v.note ? `<p class="pr-note"><b>Coach Note:</b> ${esc(v.note)}</p>` : ''}
-      ${(v.meals || []).map((m, i) => `<div class="pr-card"><div class="pr-ch"><b>${i + 1}. ${esc(m.name || 'Meal')}</b><span>${m.time ? esc(t12(m.time)) : ''}</span></div>${m.note ? `<p class="pr-mn">${esc(m.note)}</p>` : ''}
-        <div class="pr-opts">${(m.opts || []).map((o, k) => { const sm = dpSum(o.items || []), txt = (o.items || []).map(x => `${esc(x.n)} (${x.q}${esc(x.u)})`).join(', ');
-          return `<div class="pr-opt"><b>Option ${k + 1}</b> <span class="pr-mac">(${Math.round(sm.kcal)} kcal · ${Math.round(sm.p)}g P)</span><p>${txt || '–'}</p>${o.note ? `<small>${esc(o.note)}</small>` : ''}</div>`; }).join('')}</div></div>`).join('')}`;
+    const rows = [];
+    (v.days || []).forEach((d, k) => {
+      if (d.rest) { rows.push({ _rest: true, cells: [TDOWH[k], 'Rest Day', '-', d.note || 'Light walk & recovery'] }); return; }
+      (d.items || []).forEach((x, idx) => {
+        const run = tpRun(x), tgt = run ? `${x.sets || 1}x${x.km || 0} km${x.pace ? ' @ ' + x.pace + '/km' : ''}` : `${x.sets || 3} sets${x.tgt ? ' | ' + x.tgt : ''}`;
+        rows.push([idx === 0 ? `${TDOWH[k]}${d.name ? ' | ' + d.name : ''}` : '', x.name || '', tgt, x.note || '-']);
+      });
+    });
+    window.ArcPdf.downloadTrain({ clientName: cname, planName: v.name || 'Training Plan', subtitle: `Start: ${v.start || '-'} | ${v.weeks || 1} week(s)`, note: v.note || '', date: dateStr, rows });
+    return toast('Training PDF download ho gayi ✓');
   }
-  root.innerHTML = `<div class="pr-page"><header class="pr-head"><div><div class="pr-brand">ARC <span>LOG</span></div><h1>${title}</h1><p class="pr-sub">${cname} · ${subT}</p></div>
-    <div class="pr-coach">${av}<div><b>Abhinav Vyas</b><span>@the_abhinav_arc</span></div></div></header>
-    <main class="pr-body">${body}</main>
-    <footer class="pr-foot">Prepared by Abhinav Vyas · app.theabhinavarc.com · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</footer></div>`;
-  root.hidden = false;
-  const clean = () => { root.hidden = true; root.innerHTML = ''; };
-  window.addEventListener('afterprint', clean, { once: true });
-  setTimeout(() => { window.print(); setTimeout(clean, 1500); }, 100);
+  const tg = v.tg || {}, rows = [];
+  (v.meals || []).forEach((m, i) => {
+    (m.opts || []).forEach((o, k) => {
+      const sm = dpSum(o.items || []);
+      const itemsTxt = (o.items || []).map(x => `${x.n} (${x.q}${x.u})`).join(', ') || '-';
+      const macTxt = `${Math.round(sm.kcal)} kcal | P:${Math.round(sm.p)}g C:${Math.round(sm.c)}g F:${Math.round(sm.f)}g${o.note ? ' | ' + o.note : ''}`;
+      rows.push([k === 0 ? `${i + 1}. ${m.name || 'Meal'}${m.time ? ' (' + t12(m.time) + ')' : ''}` : '', `Opt ${k + 1}`, itemsTxt, macTxt]);
+    });
+  });
+  window.ArcPdf.downloadDiet({ clientName: cname, planName: v.name || 'Diet Plan', targets: { kcal: Math.round(tg.kcal || 0), p: Math.round(tg.p || 0), c: Math.round(tg.c || 0), f: Math.round(tg.f || 0) }, note: v.note || '', date: dateStr, rows });
+  toast('Diet PDF download ho gayi ✓');
 }
 function setText(ex, s) { const r = s.r || 0, k = ex.k || (ex.muscle === 'Running' ? 'kt' : 'wr'), tg = s.tag && ['w', 'd', 'f'].includes(s.tag) ? ` (${s.tag.toUpperCase()})` : '';
   if (k === 'kt') { const t = Math.round(r), p = s.km > 0 && r > 0 ? r / s.km : 0, mm = x => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`; return `${kgf(s.km)} km · ${mm(t)}${p ? ` (${mm(p)}/km)` : ''}${tg}`; }
