@@ -1430,7 +1430,6 @@ function planCardHtml() {
       ${n.over || RO() ? '' : planDone(ymd(dateOf(di))) && isToday ? `<p class="small" style="margin:10px 0 0;color:var(--ok)">✓ ${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</p>` : `<button class="btn wide" data-a="plStart" data-di="${di}" type="button" style="margin-top:12px">${isToday ? L('Aaj ka workout shuru karo', 'Start today\'s workout') : L(`${DOW()[di]} wala workout abhi karo`, `Do ${DOW()[di]}'s workout now`)}</button>`}`;
   const pct = Math.round(Math.max(0, Math.min(n.weeks * 7, n.n + 1)) / (n.weeks * 7) * 100);
   return `<div class="card pl-card"><div class="pl-h"><span class="sp"><span class="small mute">${L('Training plan', 'Training plan')}</span><b class="pl-name">${esc(n.P.name || L('Coach ka plan', 'Coach plan'))}</b></span>
-      <button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="train" type="button" aria-label="${L('Training plan PDF download karo', 'Download training plan PDF')}">${PDF_DL_IC}<span>PDF</span></button>
       <span class="pl-wk">${n.before ? `<small>${L('Shuru', 'Starts')}</small><b>${fmtDate(n.start)}</b>` : n.over ? `<small>${L('Plan', 'Plan')}</small><b>${L('Khatam', 'Ended')}</b>` : `<small>${L('Week', 'Week')}</small><b>${n.week}<i>/${n.weeks}</i></b>`}</span></div>
     <div class="pl-prog" aria-hidden="true"><span style="width:${n.before ? 0 : pct}%"></span></div>
     <p class="small mute" style="margin:6px 0 0">${fmtDate(n.start)} – ${fmtDate(n.end)}${n.over ? ' · ' + L('Abhinav naya plan bhejenge', 'Abhinav will send a new plan') : ''}</p>
@@ -1481,7 +1480,7 @@ function dietCardHtml() {
   const D = PT && PT.diet; if (!D || !D.meals.length) return '';
   let seen = 0; try { seen = +(localStorage.getItem(dtSeenKey()) || 0); localStorage.setItem(dtSeenKey(), String(D.sentAt || D.ver)); } catch (e) { }
   const d = dtDay(), { t, plan } = dtEaten(d), tg = D.tg || {}, wk = dietWeekNow(), ro = RO(), K = tg.kcal || dtNum(plan.kcal), P = tg.p || dtNum(plan.p);
-  return `<div class="card dt-card" id="dtCard"><div class="row" style="align-items:center"><p class="h sp" style="margin:0">${L('Aaj ka diet', 'Today\'s diet')}</p><button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="diet" type="button" aria-label="${L('Diet plan PDF download karo', 'Download diet plan PDF')}">${PDF_DL_IC}<span>PDF</span></button>${(D.sentAt || D.ver) > seen ? `<span class="rp-new">${L('Naya plan', 'New plan')}</span>` : ''}</div>
+  return `<div class="card dt-card" id="dtCard"><div class="row" style="align-items:center"><p class="h sp" style="margin:0">${L('Aaj ka diet', 'Today\'s diet')}</p>${(D.sentAt || D.ver) > seen ? `<span class="rp-new">${L('Naya plan', 'New plan')}</span>` : ''}</div>
     <p class="small mute" style="margin:2px 0 12px">${esc(D.name || L('Diet plan', 'Diet plan'))} · ${d.done.length}/${D.meals.length} ${L('meals ho gaye', 'meals done')}</p>
     <div class="dt-tot"><div><small>${L('Calories', 'Calories')}</small><p><b>${dtNum(t.kcal)}</b><span>/ ${dtNum(K)} kcal</span></p><span class="dt-track">${dtBar(t.kcal, K)}</span></div>
       <div><small>Protein</small><p><b>${dtNum(t.p)}</b><span>/ ${dtNum(P)} g</span></p><span class="dt-track p">${dtBar(t.p, P)}</span></div></div>
@@ -1569,7 +1568,7 @@ function vPTDiet() {
 
 /* ---------- the PT tab ---------- */
 const PT_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17"/><path d="M9 13l2 2 4-4"/></svg>';
-const backBtn = t => `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">${t}</p></div>`;
+const backBtn = (t, right = '') => `<div class="row" style="align-items:center;margin-bottom:12px"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><p class="h sp" style="margin:0">${t}</p>${right}</div>`;
 function vPT() {
   if (!(ACC && ACC.admin)) ptLoad();
   /* v106: after a reload the PT data may still be loading: wait for it instead of dropping the form / page that was open */
@@ -1690,7 +1689,12 @@ function ptHomeHtml(o) {
 function vPTPage(k) {
   const o = ptCtx(), [ic, hi, en] = PT_PAGES[k];
   if (k === 'prog') setTimeout(msCheck, 500);
-  view.innerHTML = backBtn(`${ic} ${L(hi, en)}`) + `<div id="ptSec">${ptSecHtml(k, o)}</div>`;
+  const right = k === 'wk' && planNow()
+    ? `<button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="train" type="button" aria-label="${L('Training plan PDF download karo', 'Download training plan PDF')}">${PDF_DL_IC}<span>PDF</span></button>`
+    : k === 'diet' && PT && PT.diet && PT.diet.meals && PT.diet.meals.length
+    ? `<button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="diet" type="button" aria-label="${L('Diet plan PDF download karo', 'Download diet plan PDF')}">${PDF_DL_IC}<span>PDF</span></button>`
+    : '';
+  view.innerHTML = backBtn(`${ic} ${L(hi, en)}`, right) + `<div id="ptSec">${ptSecHtml(k, o)}</div>`;
   view.onclick = ptClick;
 }
 function ptClick(e) {
@@ -1718,20 +1722,30 @@ function ptSecHtml(PTSEC, o) {
   if (PTSEC === 'diet') { const dt = dietCardHtml();
     return (dt || `<div class="card pt-empty"><span aria-hidden="true">🍽</span><p class="small mute" style="margin:0">${dfDone() ? L('Abhinav aapka diet plan bana rahe hain. Plan aate hi yahan dikhega.', 'Abhinav is making your diet plan. It shows here as soon as it is ready.') : L('Pehle neeche diet form bharo. Usi se Abhinav aapka diet plan banayenge.', 'First fill the diet form below. Abhinav makes your diet plan from it.')}</p></div>`) + dietFormCardHtml(ro); }
   if (PTSEC === 'prog') return measCard() + monthCard() + msCard();
-  if (PTSEC === 'rep') return ptReportCard() + ptCiCard(hist, a) + ptFormCard(a, ro) + (dfDone() ? dietFormCardHtml(ro) : '');
+  if (PTSEC === 'rep') {
+    const R = (PT && PT.reports) || {}, repCount = Object.values(R).filter(r => r && r.text).length;
+    const latestW = hist.length ? kg1(hist[0].weightKg) : (a && a.weightKg ? kg1(a.weightKg) : null);
+    const dw = hist.length > 1 ? kg1(hist[0].weightKg - hist[hist.length - 1].weightKg) : 0;
+    const hero = `<div class="rep-hero">
+      <div class="rep-stat"><span class="rep-sic">📄</span><b>${repCount}</b><small>${L('Reports', 'Reports')}</small></div>
+      <div class="rep-stat"><span class="rep-sic">📅</span><b>${hist.length}</b><small>${L('Check-ins', 'Check-ins')}</small></div>
+      <div class="rep-stat"><span class="rep-sic">⚖️</span><b>${latestW != null ? latestW + '<span class="rep-u"> kg</span>' : '–'}</b><small>${dw ? `${dw > 0 ? '+' : ''}${dw} kg` : L('Weight', 'Weight')}</small></div>
+    </div>`;
+    return hero + ptReportCard() + ptCiCard(hist, a) + ptFormCard(a, ro) + (dfDone() ? dietFormCardHtml(ro) : '');
+  }
   /* coach: his card (big photo, plan end, welcome, latest note, social links, WhatsApp) */
   return coachCard(true);
 }
 /* PT home: reports Abhinav writes after the form and after each Sunday check-in (newest first) */
 function ptReportCard() {
   const R = (PT && PT.reports) || {}, ids = Object.keys(R).filter(k => R[k] && R[k].text).sort((a, b) => a === 'form' ? 1 : b === 'form' ? -1 : a < b ? 1 : -1);
-  if (!ids.length) return '';
+  if (!ids.length) return `<div class="card rp-card rp-empty-card"><div class="row" style="align-items:center;margin-bottom:8px"><p class="h sp" style="margin:0">${L('Abhinav ki report', 'Reports from Abhinav')}</p></div><div class="ci-empty"><span aria-hidden="true">📄</span><p class="small mute" style="margin:0">${L('Abhinav ki assessment aur weekly reports yahan aayengi.', 'Your assessment and weekly reports from Abhinav will appear here.')}</p></div></div>`;
   const key = 'arclog_rpseen_' + (USER && USER.uid), seen = +(localStorage.getItem(key) || 0), newest = Math.max(...ids.map(k => R[k].at || 0));
   try { localStorage.setItem(key, String(newest)); } catch (e) { }
-  return `<div class="card rp-card"><div class="row" style="align-items:center;margin-bottom:4px"><p class="h sp" style="margin:0">${L('Abhinav ki report', 'Report from Abhinav')}</p>${newest > seen ? `<span class="rp-new">${L('Nayi', 'New')}</span>` : ''}</div>
+  return `<div class="card rp-card"><div class="row" style="align-items:center;margin-bottom:8px"><p class="h sp" style="margin:0">${L('Abhinav ki report', 'Reports from Abhinav')}</p>${newest > seen ? `<span class="rp-new">${L('Nayi', 'New')}</span>` : ''}</div>
     ${(() => { const nm = String((PT.doc && PT.doc.a && PT.doc.a.name) || (S.profile && S.profile.name) || '').trim();
       /* the assessment report always starts closed; the newest weekly report starts open */
-      const one = (k, i) => `<details class="rp-i"${i === 0 && k !== 'form' ? ' open' : ''}><summary><span class="sp"><b>${k === 'form' ? (nm ? L(`${esc(nm)} ki assessment report`, `${esc(nm)}'s assessment report`) : L('Assessment report', 'Assessment report')) : `${L('Hafte ki report', 'Weekly report')} · Sunday ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`;
+      const one = (k, i) => `<details class="rp-i"${i === 0 && k !== 'form' ? ' open' : ''}><summary><span class="rp-ic">${k === 'form' ? '📝' : '📊'}</span><span class="sp"><b>${k === 'form' ? (nm ? L(`${esc(nm)} ki assessment report`, `${esc(nm)}'s assessment report`) : L('Assessment report', 'Assessment report')) : `${L('Hafte ki report', 'Weekly report')} · ${ptDay(k)}`}</b><span class="small mute">${R[k].at ? accDate(R[k].at) : ''}</span></span></summary><p class="rp-tx" data-noi18n>${esc(R[k].text)}</p></details>`;
       /* newest weekly report open, the next two closed, older ones (and the form report) behind one more tap */
       const wkIds = ids.filter(k => k !== 'form'), top = wkIds.slice(0, 3), old = wkIds.slice(3).concat(ids.includes('form') ? ['form'] : []);
       const showForm = ids.includes('form') && wkIds.length < 3;
@@ -2541,7 +2555,10 @@ function vRoutineView() {
       <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Date created: ${madeOn(r)}` : ''}</p>
       <div class="rv-actions rv-dock"><button class="icon-btn danger" data-a="delV" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="btn wide" data-a="start" type="button">▶ Shuru karo</button></div></div>
     ${r.items.length ? `<ol class="rv-list">${(SIV = ssInfo(normGroups(r.items))) && r.items.map((it, k) => { const e = exById(it.ex);
-      return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><b class="rv-sets">${it.sets}<small> sets</small></b>${noteStrip(it)}</li>`; }).join('')}</ol>`
+      const tgs = Array.isArray(it.tags) ? it.tags.slice(0, +it.sets || 0) : [];
+      const nonNorm = tgs.map((t, idx) => ['w', 'd', 'f'].includes(t) ? [idx + 1, t] : null).filter(Boolean);
+      const tagRow = nonNorm.length ? `<div class="rv-tags">${nonNorm.map(([n, t]) => `<span class="ds-tchip tag-${t}">Set ${n} · ${t === 'w' ? L('Warm-up', 'Warm-up') : t === 'd' ? L('Drop-set', 'Drop-set') : L('Failure', 'Failure')}</span>`).join('')}</div>` : '';
+      return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><b class="rv-sets">${it.sets}<small> sets</small></b>${tagRow}${noteStrip(it)}</li>`; }).join('')}</ol>`
       : '<div class="empty-r">Is workout me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'start') startWorkout(r);
@@ -3228,7 +3245,8 @@ function plateSheet(initKg, ex) {
   let target = isFinite(initKg) && initKg > 0 ? +initKg : bar + 40;
   let avail = Array.isArray(S.settings.plates) && S.settings.plates.length ? S.settings.plates.filter(p => PLATE_LIST.includes(+p)) : [...PLATE_LIST];
   if (!avail.length) avail = [...PLATE_LIST];
-  let revSide = calcPlates(target, bar, avail).side;
+  let revSide = [];
+  const plateColor = p => p >= 25 ? '#dc2626' : p >= 20 ? '#2563eb' : p >= 15 ? '#ca8a04' : p >= 10 ? '#16a34a' : p >= 5 ? '#475569' : '#64748b';
   const saveBar = v => {
     bar = v;
     S.settings.barKg = bar;
@@ -3240,8 +3258,9 @@ function plateSheet(initKg, ex) {
     <div class="pc-vis" id="pcVis"></div>
     <p class="pc-res" id="pcRes"></p>
     <div id="pcRev" class="pc-pane">
-      <p class="pc-lbl">${L('Ek side ki plate dabao', 'Tap plate to add (1 side)')}</p>
-      <div class="pc-grid">${PLATE_LIST.map(p => `<button type="button" class="pc-addbtn" data-addp="${p}">+${p}</button>`).join('')}</div>
+      <div class="pc-added" id="pcAdded"></div>
+      <p class="pc-lbl">${L('Neeche se plate dabao (1 side)', 'Tap plate to add (1 side)')}</p>
+      <div class="pc-grid">${PLATE_LIST.map(p => `<button type="button" class="pc-addbtn" data-addp="${p}"><span>+${p}</span><em class="pc-cnt" data-cnt="${p}" hidden></em></button>`).join('')}</div>
       <div class="pc-acts"><button type="button" class="btn alt sm" data-undop="1">↶ ${L('Undo', 'Undo')}</button><button type="button" class="btn alt sm pc-clr" data-clrp="1">${L('Clear', 'Clear')}</button></div>
     </div>
     <div id="pcFwd" class="pc-pane" hidden>
@@ -3249,22 +3268,22 @@ function plateSheet(initKg, ex) {
         <label class="pc-wt"><input class="in" id="pcKg" type="number" inputmode="decimal" step="0.5" min="0" max="500" value="${target}"><span>kg</span></label>
         <button class="btn alt sm" type="button" data-step="5">+5</button></div>
     </div>
-    <details class="pc-adv"><summary id="pcAdvSum">⚙ ${L('Bar', 'Bar')}: <b>${kg(bar)} kg</b> · ${L('Settings', 'Settings')}</summary>
-      <div class="pc-adv-in">
-        <p class="pc-lbl">${L('Bar ka weight', 'Bar weight')}${ex ? ` <span class="mute">(${L('default', 'default')} ${kg(defBar)} kg)</span>` : ''}</p>
-        <div class="pc-chips" id="pcBar">${BAR_LIST.map(b => `<button type="button" class="chip-b${bar === b ? ' on' : ''}" data-bar="${b}">${b} kg</button>`).join('')}</div>
-        <div class="pc-bar-row"><label class="small mute" for="pcBarC">${L('Custom bar (kg)', 'Custom bar (kg)')}</label><input class="in pc-bcustom" id="pcBarC" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="${bar}" placeholder="kg"></div>
-        <div id="pcAvailBox" hidden><p class="pc-lbl" style="margin-top:12px">${L('Available plates (1 side)', 'Available plates (1 side)')}</p>
-          <div class="pc-chips" id="pcPl">${PLATE_LIST.map(p => `<button type="button" class="chip-b${avail.includes(p) ? ' on' : ''}" data-pl="${p}">${p}</button>`).join('')}</div></div>
-      </div>
-    </details>`,
+    <div class="pc-set">
+      <p class="pc-lbl">${L('Bar ka weight', 'Bar weight')}${ex ? ` <span class="mute">(${L('default', 'default')} ${kg(defBar)} kg)</span>` : ''}</p>
+      <div class="pc-chips" id="pcBar">${BAR_LIST.map(b => `<button type="button" class="chip-b${bar === b ? ' on' : ''}" data-bar="${b}">${b} kg</button>`).join('')}</div>
+      <div class="pc-bar-row"><label class="small mute" for="pcBarC">${L('Custom bar (kg)', 'Custom bar (kg)')}</label><input class="in pc-bcustom" id="pcBarC" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="${bar}" placeholder="kg"></div>
+      <div id="pcAvailBox" hidden><p class="pc-lbl" style="margin-top:12px">${L('Available plates (1 side)', 'Available plates (1 side)')}</p>
+        <div class="pc-chips" id="pcPl">${PLATE_LIST.map(p => `<button type="button" class="chip-b${avail.includes(p) ? ' on' : ''}" data-pl="${p}">${p}</button>`).join('')}</div></div>
+    </div>`,
     (e) => {
       const pm = e.target.closest('[data-pm]');
       if (pm) { mode = pm.dataset.pm; m.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-selected', x === pm));
         m.querySelector('#pcFwd').hidden = mode !== 'fwd'; m.querySelector('#pcRev').hidden = mode !== 'rev'; m.querySelector('#pcAvailBox').hidden = mode !== 'fwd';
-        if (mode === 'rev') revSide = calcPlates(target, bar, avail).side; draw(); return; }
+        draw(); return; }
       const ap = e.target.closest('[data-addp]');
       if (ap) { if (revSide.length < 10) { revSide.push(+ap.dataset.addp); draw(); } return; }
+      const rp = e.target.closest('[data-rmp]');
+      if (rp) { revSide.splice(+rp.dataset.rmp, 1); draw(); return; }
       if (e.target.closest('[data-undop]')) { if (revSide.length) { revSide.pop(); draw(); } return; }
       if (e.target.closest('[data-clrp]')) { revSide = []; draw(); return; }
       const st = e.target.closest('[data-step]');
@@ -3277,16 +3296,23 @@ function plateSheet(initKg, ex) {
     });
   const draw = () => {
     const el = m.querySelector('#pcRes');
-    const sumEl = m.querySelector('#pcAdvSum');
-    if (sumEl) sumEl.innerHTML = `⚙ ${L('Bar', 'Bar')}: <b>${kg(bar)} kg</b> · ${L('Settings', 'Settings')}`;
     if (mode === 'rev') {
       const sorted = [...revSide].sort((a, b) => b - a);
       const platesKg = sorted.reduce((a, x) => a + x, 0) * 2;
       const tot = Math.round((bar + platesKg) * 100) / 100;
       m.querySelector('#pcVis').innerHTML = plateSvg(sorted);
-      const sideTxt = sorted.length ? sorted.map(p => kg(p)).join(' + ') + ' kg' : L('Koi plate nahi', 'No plates');
-      el.innerHTML = `<b class="pc-big">${kg(tot)} kg</b><br><span class="small mute">${L('1 side', '1 side')}: <b>${sideTxt}</b> · ${L('Bar', 'Bar')} ${kg(bar)}</span>`;
+      el.innerHTML = `<b class="pc-big">${kg(tot)} kg</b><br><span class="small mute">${L('Bar', 'Bar')} ${kg(bar)} + ${kg(platesKg)} ${L('plates', 'plates')} (${kg(platesKg / 2)} ${L('har side', 'each side')})</span>`;
+      const addBox = m.querySelector('#pcAdded');
+      if (addBox) {
+        addBox.classList.toggle('has', revSide.length > 0);
+        addBox.innerHTML = revSide.length
+          ? `<div class="pc-added-h">${L('Har side jodi hui plates', 'Added per side')} <span class="mute">(${L('hatane ke liye tap karo', 'tap to remove')})</span></div><div class="pc-pills">${revSide.map((p, idx) => `<button type="button" class="pc-pill" style="--pc:${plateColor(p)}" data-rmp="${idx}" aria-label="Remove ${p} kg"><i class="pc-dot"></i>${kg(p)} kg <span aria-hidden="true">✕</span></button>`).join('')}</div>`
+          : `<span class="pc-added-empty">${L('Bar khali hai — neeche se plates dabao (1 side)', 'Bar is empty — tap plates below (1 side)')}</span>`;
+      }
+      const counts = {}; revSide.forEach(p => { counts[p] = (counts[p] || 0) + 1; });
+      m.querySelectorAll('[data-cnt]').forEach(em => { const c = counts[+em.dataset.cnt] || 0; em.hidden = !c; if (c) em.textContent = '×' + c; });
       const undo = m.querySelector('[data-undop]'); if (undo) undo.disabled = !revSide.length;
+      const clr = m.querySelector('[data-clrp]'); if (clr) clr.disabled = !revSide.length;
       return;
     }
     const r = calcPlates(target, bar, avail);
