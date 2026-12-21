@@ -713,7 +713,9 @@ document.addEventListener('paste', e => { const t = e.target; if (!t.matches || 
   const v = (e.clipboardData || window.clipboardData).getData('text'); if (!/^\s*\d*[.,]?\d*\s*$/.test(v)) { e.preventDefault(); toast('Sirf number daalo'); } }, true);
 
 /* ---------- supersets: exercises sharing the same g sit next to each other ---------- */
-const SS_COL = ['#38d6ff', '#ffd24d', '#ff7ad9', '#a98bff', '#ff9f43', '#5ef2c8'];
+const SS_COL_D = ['#38d6ff', '#ffd24d', '#ff7ad9', '#a98bff', '#ff9f43', '#5ef2c8'];
+const SS_COL_L = ['#0369a1', '#b45309', '#be185d', '#6d28d9', '#c2410c', '#0f766e'];
+const ssCol = k => (document.documentElement.dataset.theme === 'light' ? SS_COL_L : SS_COL_D)[k % 6];
 function normGroups(items) {
   const seen = new Set(); let i = 0;
   while (i < items.length) { const g = items[i].g; if (!g) { delete items[i].g; i++; continue; }
@@ -725,7 +727,7 @@ function normGroups(items) {
 function ssInfo(items) {
   const out = [], map = {}; let n = 0;
   items.forEach((it, i) => { if (!it.g) return; if (!(it.g in map)) map[it.g] = n++; const k = map[it.g];
-    out[i] = { k, label: 'Superset ' + String.fromCharCode(65 + k % 26), col: SS_COL[k % SS_COL.length], first: !items[i - 1] || items[i - 1].g !== it.g, last: !items[i + 1] || items[i + 1].g !== it.g }; });
+    out[i] = { k, label: 'Superset ' + String.fromCharCode(65 + k % 26), col: ssCol(k), first: !items[i - 1] || items[i - 1].g !== it.g, last: !items[i + 1] || items[i + 1].g !== it.g }; });
   return out;
 }
 const ssChip = (inf, i, act = true) => inf ? `<${act ? 'button type="button" data-a="ss"' : 'span'} class="ss-chip on" data-i="${i}" style="--ss:${inf.col}">⛓ ${inf.label}</${act ? 'button' : 'span'}>`
@@ -2256,7 +2258,7 @@ function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it 
         ${ex.length ? (open ? `<ol class="rc-full">${r.items.map((it, k) => { const f = SI[k];
             return `<li class="${f ? `ss-li${f.first ? '' : ' ss-nt'}${f.last ? '' : ' ss-nb'}` : ''}"${f ? ` style="--ss:${f.col}"` : ''}><span>${esc(exById(it.ex).name)}${f && f.first ? ` <span class="ss-chip on ss-mini">⛓ ${f.label.replace('Superset ', '')}</span>` : ''}${routineTagChips(it, 'rc-ftags')}${it.note ? `<small class="rc-note">${NOTE_IC}${esc(it.note)}</small>` : ''}</span><b>${it.sets}×</b></li>`; }).join('')}</ol>`
           : `<p class="rc-list">${r.items.map((it, k) => { const f = SI[k], n = esc(exById(it.ex).name);
-            return (k ? (f && !f.first ? '<span class="ss-plus" style="color:' + f.col + '"> + </span>' : ' · ') : '') + (f ? `<span style="color:${f.col}">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
+            return (k ? (f && !f.first ? '<span class="ss-plus" style="color:' + f.col + '"> + </span>' : ' · ') : '') + (f ? `<span class="rc-ss" style="color:${f.col}">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
         <div class="rc-foot">${ex.length ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
         ${o.start ? `<button class="btn wide rc-go" data-a="startR" data-id="${r.id}" type="button">▶ Shuru karo</button>` : ''}</div></div>`; }
 /* weekly goal: own choice, else the PT form's days per week (also from the phone's saved PT copy, so a refresh shows the same number), else 4 */
@@ -4112,22 +4114,28 @@ function showVerBar() {
   if ($('verBar')) return;
   const b = document.createElement('div'); b.id = 'verBar'; b.className = 'ver-bar'; b.setAttribute('role', 'status');
   b.innerHTML = `<span class="sp"><b>${L('Naya update aaya hai', 'New update is ready')}</b><span>${L('Aapka data safe rahega.', 'Your data stays safe.')}</span></span><button class="btn sm" type="button">${L('Update karo', 'Update')}</button>`;
-  b.querySelector('button').onclick = () => location.reload();
+  const btn = b.querySelector('button');
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = L('Updating…', 'Updating…');
+    try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) { }
+    try { if (navigator.serviceWorker) { const r = await navigator.serviceWorker.getRegistration(); if (r && r.waiting) r.waiting.postMessage && r.waiting.postMessage('SKIP_WAITING'); } } catch (e) { }
+    location.replace(location.pathname + location.search + location.hash);
+  };
   document.body.appendChild(b);
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(reg => {
   reg.update().catch(() => { });
-  if (reg.waiting && navigator.serviceWorker.controller) showVerBar();
+  if (reg.waiting && navigator.serviceWorker.controller) setTimeout(() => verCheck(true), 800);
   reg.addEventListener('updatefound', () => {
     const nw = reg.installing;
-    if (nw) nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) showVerBar(); });
+    if (nw) nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) verCheck(true); });
   });
 }).catch(() => { });
 /* an app left open for hours keeps its old code: when it comes back to the screen, look for a newer version and offer it */
 const APP_V = +((document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || 0);
 let verT = 0;
-async function verCheck() {
-  if (!APP_V || Date.now() - verT < 20000 || $('verBar')) return; verT = Date.now();
+async function verCheck(force = false) {
+  if (!APP_V || (!force && Date.now() - verT < 20000) || $('verBar')) return; verT = Date.now();
   try { const t = await (await fetch('index.html?x=' + Date.now(), { cache: 'reload' })).text(), v = +((t.match(/app\.js\?v=(\d+)/) || [])[1] || 0);
     if (v > APP_V) showVerBar(); } catch (e) { }
 }
