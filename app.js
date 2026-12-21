@@ -565,11 +565,46 @@ function roToast() { if (Date.now() - roT < 4000) return; roT = Date.now(); toas
 const daysLeft = () => ACC && !ACC.admin && !ACC.unlimited && ACC.exp ? (ACC.exp - Date.now()) / 864e5 : null;
 const accDate = ms => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.2.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 2.9 4.6 4 1.7.7 2.4.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
-/* WhatsApp button to Abhinav (number is set on the admin page) */
+/* v136: WhatsApp language confirmation (Hinglish / English) before opening wa.me */
+function waLangPick(why) {
+  const n = ACC && ACC.wa; if (!n) return;
+  const nm = (S && S.profile && S.profile.name) || (ACC && ACC.name) || '';
+  const suf = nm ? ' (' + nm + ')' : '';
+  const hiMap = {
+    pending: 'Namaste Abhinav, maine Arc Log me account banaya hai. Please access de do.',
+    renew: 'Namaste Abhinav, mera Arc Log plan renew karna hai.',
+    revoked: 'Namaste Abhinav, mera Arc Log access band dikh raha hai.',
+    pt: 'Namaste Abhinav, mujhe Arc Log me Personal Training (PT) leni hai.',
+    coach: 'Namaste Abhinav, PT ke baare me ek baat poochni hai.',
+    privacy: 'Namaste Abhinav, Arc Log me mere data ke baare me ek sawaal hai.'
+  };
+  const enMap = {
+    pending: 'Hi Abhinav, I created an account on Arc Log. Please grant me access.',
+    renew: 'Hi Abhinav, I would like to renew my Arc Log plan.',
+    revoked: 'Hi Abhinav, my Arc Log access appears to be inactive. Could you check?',
+    pt: 'Hi Abhinav, I am interested in Personal Training (PT) on Arc Log.',
+    coach: 'Hi Abhinav, I have a question regarding my PT plan.',
+    privacy: 'Hi Abhinav, I have a question about my data on Arc Log.'
+  };
+  const hi = (hiMap[why] || hiMap.coach) + suf;
+  const en = (enMap[why] || enMap.coach) + suf;
+  modal(`<p class="h" style="margin-top:0">${L('WhatsApp message ki language chuno', 'Choose WhatsApp message language')}</p>
+    <p class="small mute" style="margin:-4px 0 12px">${L('Abhinav ko kis language me message bhejna hai?', 'Which language would you like to send the message in?')}</p>
+    <a class="btn wide wa-btn" data-wa-go="1" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(hi)}" target="_blank" rel="noopener">${WA_SVG}Hinglish</a>
+    <a class="btn alt wide wa-btn" data-wa-go="1" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(en)}" target="_blank" rel="noopener" style="margin-top:8px">${WA_SVG}English</a>
+    <button class="btn alt wide" data-a="cancel" type="button" style="margin-top:8px">${L('Cancel', 'Cancel')}</button>`, (e, close) => {
+    if (e.target.closest('[data-wa-go]') || e.target.closest('[data-a=cancel]')) setTimeout(close, 40);
+  });
+}
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-wa-why]');
+  if (!w) return;
+  e.preventDefault();
+  waLangPick(w.dataset.waWhy);
+});
 function waBtn(why, cls = '') {
-  const n = ACC && ACC.wa, nm = (S && S.profile && S.profile.name) || (ACC && ACC.name) || '';
-  const txt = { pending: 'Namaste Abhinav, maine Arc Log me account banaya hai. Please access de do.', renew: 'Namaste Abhinav, mera Arc Log plan renew karna hai.', revoked: 'Namaste Abhinav, mera Arc Log access band dikh raha hai.', pt: 'Namaste Abhinav, mujhe Arc Log me Personal Training (PT) leni hai.', coach: 'Namaste Abhinav, PT ke baare me ek baat poochni hai.', privacy: 'Namaste Abhinav, Arc Log me mere data ke baare me ek sawaal hai.' }[why] + (nm ? ' (' + nm + ')' : '');
-  return n ? `<a class="btn wide wa-btn ${cls}" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA_SVG}WhatsApp par baat karo</a>` : '';
+  const n = ACC && ACC.wa;
+  return n ? `<button class="btn wide wa-btn ${cls}" type="button" data-wa-why="${esc(why)}">${WA_SVG}${L('WhatsApp par baat karo', 'Chat on WhatsApp')}</button>` : '';
 }
 /* full-screen loading screen while logging in / bringing the data (uses the gate's place) */
 let loadT = null;
@@ -657,7 +692,7 @@ function planOverSheet() {
 function planBar() {
   const d = daysLeft(); if (d == null || d > 7 || d <= 0) return '';
   const when = d < 1 ? 'aaj' : Math.ceil(d) === 1 ? 'kal' : Math.ceil(d) + ' din me';
-  return `<div class="plan-bar ${d <= 3 ? 'red' : ''}" role="status"><span class="sp">${L(`⏳ Aapka plan <b>${when}</b> khatam ho jayega (${accDate(ACC.exp)}).`, `⏳ Your plan ends <b>${d < 1 ? 'today' : Math.ceil(d) === 1 ? 'tomorrow' : 'in ' + Math.ceil(d) + ' days'}</b> (${accDate(ACC.exp)}).`)}</span>${ACC.wa ? `<a href="https://wa.me/${esc(ACC.wa)}?text=${encodeURIComponent('Namaste Abhinav, mera Arc Log plan renew karna hai.')}" target="_blank" rel="noopener">Renew</a>` : ''}</div>`;
+  return `<div class="plan-bar ${d <= 3 ? 'red' : ''}" role="status"><span class="sp">${L(`⏳ Aapka plan <b>${when}</b> khatam ho jayega (${accDate(ACC.exp)}).`, `⏳ Your plan ends <b>${d < 1 ? 'today' : Math.ceil(d) === 1 ? 'tomorrow' : 'in ' + Math.ceil(d) + ' days'}</b> (${accDate(ACC.exp)}).`)}</span>${ACC.wa ? `<a href="#" data-wa-why="renew">Renew</a>` : ''}</div>`;
 }
 /* "Mera plan" card on the profile page */
 function planCard() {
@@ -1630,11 +1665,11 @@ function vPTOpt() {
   view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
       <p>Abhinav aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
     <div class="card"><p class="h" style="margin-top:0">${L('PT me kya milega', "What's included in PT")}</p><div class="pt-feats">
-      <div class="pt-feat"><span class="pt-fi">🏋️</span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi${COACH_PIC ? ' pic' : ''}">${COACH_PIC ? `<img src="${COACH_PIC}" alt="Abhinav">` : '💬'}</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 7c0-1.5 1-2.5 1-3M12 7c0-1.5 1-2.5 1-3M16 7c0-1.5 1-2.5 1-3"/></svg></span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2.5"/><path d="M9 4V2.5h6V4M8.5 12.5l2.5 2.5 4.5-5"/></svg></span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi${COACH_PIC ? ' pic' : ''}">${COACH_PIC ? `<img src="${COACH_PIC}" alt="Abhinav">` : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'}</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
@@ -2574,7 +2609,7 @@ async function storyImage(r) {
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
-/* v135: Story Studio — Exit edit-loss warning, Run stats, Free 2nd + auto Free multi-photo, smooth 360 rotation */
+/* v136: Story Studio — Free tap rounded/sharp toggle, 1-photo 2-finger rotation */
 async function storyOverlayStudio(r) {
   try { await document.fonts.load('80px Anton'); await document.fonts.load('800 40px "Fira Sans"'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
   const lg = r.log;
@@ -2618,7 +2653,7 @@ async function storyOverlayStudio(r) {
     const fx = Math.max(0.24, Math.min(0.76, (col === 0 ? 0.36 : 0.64) + (i >= 2 ? (i % 2 === 0 ? 0.05 : -0.05) : 0)));
     const fy = Math.max(0.24, Math.min(0.72, 0.32 + row * 0.17 + (col === 1 ? 0.08 : 0)));
     const fRot = i % 2 === 0 ? -0.045 : 0.045;
-    return { photo: null, blurBg: null, px: 0, py: 0, pScale: 1, flip: false, fx, fy, fScale: i >= 2 ? 0.88 : 1, fRot, z: i + 1 };
+    return { photo: null, blurBg: null, px: 0, py: 0, pScale: 1, pRot: 0, flip: false, sharp: false, fx, fy, fScale: i >= 2 ? 0.88 : 1, fRot, z: i + 1 };
   };
   const freeIndices = () => {
     const withP = [];
@@ -2794,15 +2829,18 @@ async function storyOverlayStudio(r) {
     const iw = sl.photo.width || sl.photo.naturalWidth, ih = sl.photo.height || sl.photo.naturalHeight;
     const baseSc = Math.max(rw / iw, rh / ih), sc = baseSc * sl.pScale, dw = iw * sc, dh = ih * sc;
     const fx = (rw - dw) / 2 + sl.px * rw, fy = (rh - dh) / 2 + sl.py * rh;
-    const floating = sl.pScale < 0.99 || Math.abs(sl.px) > 0.005 || Math.abs(sl.py) > 0.005;
+    const rot = sl.pRot || 0;
+    const floating = sl.pScale < 0.99 || Math.abs(sl.px) > 0.005 || Math.abs(sl.py) > 0.005 || Math.abs(rot) > 0.005;
+    g.translate(fx + dw / 2, fy + dh / 2);
+    if (rot) g.rotate(rot);
     if (floating) {
       const fr = 28 * (rw / 1080);
       g.save(); g.shadowColor = 'rgba(0,0,0,.48)'; g.shadowBlur = 32 * (rw / 1080); g.shadowOffsetY = 8 * (rw / 1080);
-      rr(g, fx, fy, dw, dh, fr); g.fillStyle = '#000'; g.fill(); g.restore();
-      rr(g, fx, fy, dw, dh, fr); g.clip();
+      rr(g, -dw / 2, -dh / 2, dw, dh, fr); g.fillStyle = '#000'; g.fill(); g.restore();
+      rr(g, -dw / 2, -dh / 2, dw, dh, fr); g.clip();
     }
-    if (sl.flip) { g.translate(fx + dw / 2, fy + dh / 2); g.scale(-1, 1); g.translate(-(fx + dw / 2), -(fy + dh / 2)); }
-    g.drawImage(sl.photo, fx, fy, dw, dh);
+    if (sl.flip) g.scale(-1, 1);
+    g.drawImage(sl.photo, -dw / 2, -dh / 2, dw, dh);
     g.restore();
   };
   const drawFreeCard = (g, sl, W, H, fltCss, isExport, idx) => {
@@ -2811,7 +2849,7 @@ async function storyOverlayStudio(r) {
     g.translate(sl.fx * W, sl.fy * H);
     g.rotate(sl.fRot);
     g.scale(k, k);
-    const x = -FREE_W / 2, y = -FREE_H / 2, rad = 30;
+    const x = -FREE_W / 2, y = -FREE_H / 2, rad = sl.sharp ? 0 : 30;
     g.save();
     g.shadowColor = 'rgba(0,0,0,.52)'; g.shadowBlur = 36; g.shadowOffsetY = 12;
     rr(g, x, y, FREE_W, FREE_H, rad); g.fillStyle = '#131823'; g.fill();
@@ -3293,7 +3331,7 @@ async function storyOverlayStudio(r) {
           else if (slots[1] && !slots[1].photo) targetIdx = 1;
           if (targetIdx >= 0) {
             const prev = slots[targetIdx];
-            slots[targetIdx] = { ...prev, photo: nc, blurBg: null, px: 0, py: 0, pScale: 1, flip: false, z: ++topZ };
+            slots[targetIdx] = { ...prev, photo: nc, blurBg: null, px: 0, py: 0, pScale: 1, pRot: 0, flip: false, z: ++topZ };
             makeBlurBg(slots[targetIdx]);
             lastIdx = targetIdx;
           } else {
@@ -3315,7 +3353,7 @@ async function storyOverlayStudio(r) {
       } else {
         const tIdx = activeSlot >= 0 ? activeSlot : 0;
         const prev = slots[tIdx] || mkSlot(tIdx);
-        const sl = { ...prev, photo: decoded[0], blurBg: null, px: 0, py: 0, pScale: 1, flip: false };
+        const sl = { ...prev, photo: decoded[0], blurBg: null, px: 0, py: 0, pScale: 1, pRot: 0, flip: false };
         makeBlurBg(sl);
         slots[tIdx] = sl;
         activeSlot = collage === '1' ? -1 : tIdx;
@@ -3403,7 +3441,7 @@ async function storyOverlayStudio(r) {
     } else {
       const dist = Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y) || 1;
       const ang = Math.atan2(arr[1].y - arr[0].y, arr[1].x - arr[0].x);
-      gest = { n: 2, target, slot, mx: cx, my: cy, dist, ang, ox, oy, oScale, oRot, px: sl.px, py: sl.py, pScale: sl.pScale, fx: sl.fx, fy: sl.fy, fScale: sl.fScale, fRot: sl.fRot, moved: false, pushed: false, preSnap: snap() };
+      gest = { n: 2, target, slot, mx: cx, my: cy, dist, ang, ox, oy, oScale, oRot, px: sl.px, py: sl.py, pScale: sl.pScale, pRot: sl.pRot || 0, fx: sl.fx, fy: sl.fy, fScale: sl.fScale, fRot: sl.fRot, moved: false, pushed: false, preSnap: snap() };
     }
   };
   cv.addEventListener('pointerdown', e => {
@@ -3469,6 +3507,11 @@ async function storyOverlayStudio(r) {
           sl.pScale = Math.max(0.45, Math.min(3.2, gest.pScale * (dist / gest.dist)));
           sl.px = Math.max(-0.6, Math.min(0.6, gest.px + (mx - gest.mx) / W));
           sl.py = Math.max(-0.6, Math.min(0.6, gest.py + (my - gest.my) / H));
+          if (collage === '1') {
+            const normAng = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+            const snapAng = a => { const s = Math.PI / 2, n = Math.round(a / s) * s; return Math.abs(a - n) < 0.055 ? n : a; };
+            sl.pRot = snapAng((gest.pRot || 0) + normAng(ang - gest.ang));
+          }
         }
       }
       paint();
@@ -3482,6 +3525,12 @@ async function storyOverlayStudio(r) {
       if (prev && prev.n === 1 && !prev.moved && (prev.target === 'photo' || prev.target === 'free') && collage !== '1' && !slots[prev.slot].photo) {
         activeSlot = prev.slot; renderTray(); paint();
         m.querySelector('#ovGalIn').click();
+        return;
+      }
+      if (prev && prev.n === 1 && !prev.moved && prev.target === 'free' && slots[prev.slot] && slots[prev.slot].photo) {
+        pushHist();
+        slots[prev.slot].sharp = !slots[prev.slot].sharp;
+        paint();
         return;
       }
       paint();
@@ -3533,7 +3582,7 @@ async function storyOverlayStudio(r) {
       pushHist(); ox = 0.5; oy = 0.62; oScale = 1; oRot = 0; topZ = slots.length; activeSlot = -1;
       slots.forEach((s, i) => {
         const d = mkSlot(i);
-        s.px = 0; s.py = 0; s.pScale = 1; s.flip = false;
+        s.px = 0; s.py = 0; s.pScale = 1; s.pRot = 0; s.flip = false; s.sharp = false;
         s.fx = d.fx; s.fy = d.fy; s.fScale = d.fScale; s.fRot = d.fRot; s.z = i + 1;
       });
       dim = 0.15; surface = 'clear'; renderTray(); return paint();
