@@ -838,7 +838,7 @@ function lastSets(exId, beforeTs = Infinity) {
 }
 function bests(exId, beforeTs = Infinity) {
   let w = 0, e = 0, v = 0;
-  for (const wk of S.workouts) { if (wk.start >= beforeTs) continue; for (const it of wk.items) if (it.ex === exId) for (const s of it.sets) if (s.done && s.tag !== 'w') {
+  for (const wk of S.workouts) { if (wk.start >= beforeTs) continue; for (const it of wk.items) if (it.ex === exId) for (const s of it.sets) if (s.done) {
     w = Math.max(w, s.w || 0); e = Math.max(e, e1rm(s.w || 0, s.r || 0)); v = Math.max(v, (s.w || 0) * (s.r || 0)); } }
   return { w, e, v };
 }
@@ -852,11 +852,11 @@ function runBests(exId, beforeTs = Infinity) {
 }
 /* a run set in full: distance · time · pace */
 const runTxt = s => s ? `${kmTxt(s.km)} · ${fmtDur(s.r || 0)} · ${paceTxt(runPace(s))}` : '–';
-const volOf = w => w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.done && s.tag !== 'w' ? (s.w || 0) * (s.r || 0) : 0), 0), 0);
+const volOf = w => w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.done ? (s.w || 0) * (s.r || 0) : 0), 0), 0);
 const kmOf = w => w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.done && s.km ? s.km : 0), 0), 0);
 /* the third number on a finished workout: kg volume, or km for a run-only workout */
 const bigStat = w => { const v = volOf(w), k = kmOf(w); return !v && k ? [+k.toFixed(2), L('Distance (km)', 'Distance (km)'), '🏃'] : [kg(v), 'Volume (kg)', '🏋️']; };
-const setsOf = w => w.items.reduce((a, it) => a + it.sets.filter(s => s.done && s.tag !== 'w').length, 0);
+const setsOf = w => w.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0);
 
 /* ---------- UI shell ---------- */
 let tab = 'workout', sub = null;
@@ -3061,7 +3061,7 @@ function vActive() {
 function prevAt(prev, n, j) { if (!prev || !prev.length) return null; return prev[j + Math.max(0, prev.length - n)] || null; }
 function prSet(ex) {
   const T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd'; let best = null;
-  for (const w of S.workouts) for (const it of w.items) if (it.ex === ex.id) for (const st of it.sets) { if (!st.done || st.tag === 'w') continue;
+  for (const w of S.workouts) for (const it of w.items) if (it.ex === ex.id) for (const st of it.sets) { if (!st.done) continue;
     if (!best || (hasW ? (st.w || 0) > (best.w || 0) || ((st.w || 0) === (best.w || 0) && (st.r || 0) > (best.r || 0)) : (st.r || 0) > (best.r || 0))) best = st; }
   return best && (hasW ? best.w > 0 : best.r > 0) ? best : null;
 }
@@ -3195,7 +3195,7 @@ function setTagSheet(A, i, j, onDone, isRoutine) {
   const cur = isRoutine ? ((it.tags && it.tags[j]) || '') : ((it.sets[j] && it.sets[j].tag) || '');
   const opts = [
     ['', String(j + 1), L('Normal set', 'Normal set'), L('PR, Est. 1RM aur working sets me gina jayega.', 'Counts toward PR, Est. 1RM and working sets.')],
-    ['w', 'W', L('Warm-up', 'Warm-up'), L('PR, Est. 1RM aur working sets me nahi ginega.', 'Excluded from PR, Est. 1RM and working sets.')],
+    ['w', 'W', L('Warm-up', 'Warm-up'), L('Halka set — body garam karne ke liye.', 'Light prep set to warm up.')],
     ['d', 'D', L('Drop-set', 'Drop-set'), L('Weight kam karke bina rest agla set.', 'Lower the weight and continue immediately.')],
     ['f', 'F', L('Failure', 'Failure'), L('Aakhiri rep tak poori jaan lagayi.', 'Pushed to technical/muscular failure.')]
   ];
@@ -3449,7 +3449,7 @@ function finish() {
   for (const it of A.items) { const b = bests(it.ex, A.start), name = exById(it.ex).name; if (!lastSets(it.ex, A.start)) continue;
     if (exType(exById(it.ex)).k === 'kt') { const rb = runBests(it.ex, A.start), dn = it.sets.filter(s => s.done && s.km && s.r), ls = dn.reduce((a, s) => !a || s.km > a.km ? s : a, null), fs = dn.reduce((a, s) => !a || runPace(s) < runPace(a) ? s : a, null);
       if (ls && ls.km > rb.km) prs.push(L(`${name}: sabse lamba run · ${runTxt(ls)}`, `${name}: longest run · ${runTxt(ls)}`)); if (fs && rb.pace && runPace(fs) < rb.pace - .5) prs.push(L(`${name}: sabse tez pace · ${runTxt(fs)}`, `${name}: fastest pace · ${runTxt(fs)}`)); continue; }
-    const ws = it.sets.filter(s => s.tag !== 'w');
+    const ws = it.sets;
     if (!ws.length) continue;
     const mw = Math.max(...ws.map(s => s.w || 0)), me = Math.max(...ws.map(s => e1rm(s.w || 0, s.r || 0)));
     if (mw > b.w && mw > 0) prs.push(`${name}: PR ${kg(mw)} kg`); else if (me > b.e + .01 && me > 0) prs.push(`${name}: best set (est. 1RM ${kg(me)} kg)`); }
@@ -3587,8 +3587,8 @@ function vDetail() {
     ${(w.prs || []).length ? `<div class="det-prs"><b>🏆 Naye record</b>${w.prs.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
     ${cn ? `<div class="card cn-card"><div class="cn-h">${coachAv('sm')}<span class="sp"><b>${L('Abhinav ka note', 'Note from Abhinav')}</b><span class="small mute">${cn.at ? accDate(cn.at) : ''}</span></span></div><p class="cn-tx" data-noi18n>${esc(cn.text)}</p></div>` : ''}
     <div class="det-list">${(SID = ssInfo(w.items)) && w.items.map((it, k) => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
-      const key = s => setKey(T, s), best = done.filter(x => x.tag !== 'w').reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
-      const workDone = done.filter(x => x.tag !== 'w').length;
+      const key = s => setKey(T, s), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
+      const workDone = done.length;
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
         ${noteStrip(it)}<div class="det-sets">${it.sets.map((s, j) => { const tLabel = s.tag === 'w' ? L('Warm-up', 'Warm-up') : s.tag === 'd' ? L('Drop-set', 'Drop-set') : s.tag === 'f' ? L('Failure', 'Failure') : '';
           return `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n${s.tag ? ' tag-' + s.tag : ''}">${s.tag ? s.tag.toUpperCase() : j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${tLabel ? `<span class="ds-tchip tag-${s.tag}">${tLabel}</span>` : ''}${s === best && workDone > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>
@@ -3681,7 +3681,7 @@ let progEx = null, progTab = 'graph', prShowAll = false;
 function progPicker(used) {
   let q = '', mus = 'All';
   const info = used.map(e => { const ws = S.workouts.filter(w => w.items.some(it => it.ex === e.id)), T = exType(e), hasW = T.k === 'wr' || T.k === 'wd';
-    const top = Math.max(0, ...ws.flatMap(w => w.items.filter(it => it.ex === e.id).flatMap(it => it.sets.filter(s => s.tag !== 'w').map(s => T.k === 'kt' ? s.km || 0 : hasW ? s.w || 0 : s.r || 0))));
+    const top = Math.max(0, ...ws.flatMap(w => w.items.filter(it => it.ex === e.id).flatMap(it => it.sets.map(s => T.k === 'kt' ? s.km || 0 : hasW ? s.w || 0 : s.r || 0))));
     return { e, n: ws.length, last: Math.max(...ws.map(w => w.start)), top: T.k === 'kt' ? kmTxt(top) : hasW ? kg(top) + ' kg' : kg(top) + (T.k === 't' ? ' ' + T.u : T.k === 'd' ? ' m' : ' reps') }; });
   const muscles = MUSCLES.filter(x => used.some(e => e.muscle === x));
   const rows = () => {
@@ -3736,7 +3736,7 @@ function vPRWall(used) {
     for (const wk of S.workouts) {
       let hit = false;
       for (const it of wk.items) if (it.ex === ex.id) for (const s of it.sets) {
-        if (!s.done || s.tag === 'w' || !(s.w > 0)) continue;
+        if (!s.done || !(s.w > 0)) continue;
         hit = true;
         if (!best || s.w > best.w || (s.w === best.w && (s.r || 0) > (best.r || 0))) best = { w: s.w, r: s.r || 0, t: wk.start };
         const e = e1rm(s.w, s.r || 0);
@@ -3773,7 +3773,7 @@ function vProgress() {
   if (!S.workouts.length) { view.innerHTML = `<div class="empty"><p>Progress yahan dikhega jab aap kuch workouts log kar loge.</p></div>`; return; }
   if (progTab === 'pr') return vPRWall(used);
   if (!progEx || !used.find(e => e.id === progEx)) progEx = used[0].id;
-  const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === progEx), ws = it.sets.filter(s => s.tag !== 'w'), ss = ws.length ? ws : it.sets;
+  const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === progEx), ss = it.sets;
     return { t: w.start, mw: Math.max(...ss.map(s => s.w || 0)), mr: Math.max(...ss.map(s => s.r || 0)), e: Math.max(...ss.map(s => e1rm(s.w || 0, s.r || 0))), best: ss.reduce((a, s) => e1rm(s.w || 0, s.r || 0) > e1rm(a.w || 0, a.r || 0) ? s : a) }; });
   if (exType(exById(progEx)).k === 'kt') return vProgressRun(used);
   const b = bests(progEx), bestSet = sess.reduce((a, s) => s.e > a.e ? s : a, sess[0]);
@@ -4008,9 +4008,9 @@ function langCard() {
   return `<div class="card lang-card" data-noi18n><p class="h" style="margin-top:0">${L('Bhasha (Language)', 'Language')}</p><div class="gpick lang-pick" role="radiogroup" aria-label="${L('Bhasha', 'Language')}">${b('en', 'English')}${b('hi', 'Hinglish')}</div></div>`;
 }
 function themeCard() {
-  const th = (window.THEME === 'light' || document.documentElement.dataset.theme === 'light') ? 'light' : 'dark';
+  const th = window.THEME_PREF === 'light' || window.THEME_PREF === 'system' ? window.THEME_PREF : 'dark';
   const b = (v, t) => `<button type="button" role="radio" aria-checked="${th === v}" data-a="theme" data-th="${v}">${t}</button>`;
-  return `<div class="card theme-card"><p class="h" style="margin-top:0">${L('Theme', 'Theme')}</p><div class="gpick lang-pick" role="radiogroup" aria-label="Theme">${b('dark', '🌙 Dark')}${b('light', '☀️ Light')}</div></div>`;
+  return `<div class="card theme-card"><p class="h" style="margin-top:0">${L('Theme', 'Theme')}</p><div class="gpick lang-pick theme-pick" role="radiogroup" aria-label="Theme">${b('dark', '🌙 Dark')}${b('light', '☀️ Light')}${b('system', '📱 System')}</div></div>`;
 }
 function installCard() {
   const inApp = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;

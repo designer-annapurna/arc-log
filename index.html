@@ -7,12 +7,16 @@
 <title>Arc Log</title>
 <meta name="description" content="Personal workout tracker: saved workouts, set logging, rest timer, progress charts and running log. Login karke data online save hota hai. Works offline.">
 <meta name="theme-color" content="#0c0d10">
-<script>/* v108: Light / Dark theme boot (no flash) */(() => {
-  const apply = t => { const v = t === 'light' ? 'light' : 'dark'; window.THEME = v; document.documentElement.dataset.theme = v; document.documentElement.style.colorScheme = v;
+<script>/* v116: Dark / Light / System theme boot (no flash) */(() => {
+  const mq = window.matchMedia && matchMedia('(prefers-color-scheme: light)');
+  const resolve = p => p === 'system' ? (mq && mq.matches ? 'light' : 'dark') : (p === 'light' ? 'light' : 'dark');
+  const apply = p => { const pref = (p === 'light' || p === 'system') ? p : 'dark', v = resolve(pref);
+    window.THEME_PREF = pref; window.THEME = v; document.documentElement.dataset.theme = v; document.documentElement.style.colorScheme = v;
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f4f7f5' : '#0c0d10'; };
-  let cur = 'dark'; try { cur = localStorage.getItem('arclog_theme') === 'light' ? 'light' : 'dark'; } catch (e) { }
+  let cur = 'dark'; try { const s = localStorage.getItem('arclog_theme'); cur = (s === 'light' || s === 'system') ? s : 'dark'; } catch (e) { }
   apply(cur);
-  window.setTheme = t => { const v = t === 'light' ? 'light' : 'dark'; try { localStorage.setItem('arclog_theme', v); } catch (e) { } apply(v); };
+  if (mq) { const onCh = () => { if (window.THEME_PREF === 'system') apply('system'); }; mq.addEventListener ? mq.addEventListener('change', onCh) : mq.addListener && mq.addListener(onCh); }
+  window.setTheme = t => { const p = (t === 'light' || t === 'system') ? t : 'dark'; try { localStorage.setItem('arclog_theme', p); } catch (e) { } apply(p); };
 })();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -465,6 +469,7 @@ button.note-strip:active{background:rgba(255,196,64,.16)}
 .mb-done{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(245,196,81,.2);border:1px solid rgba(245,196,81,.45);color:#ffd875!important;font-weight:800;font-size:10.5px!important;line-height:1.3}
 .pvn{display:grid;gap:12px}.pv-i b{display:block;margin-bottom:3px}.pv-i p{margin:0;color:var(--mute);font-size:14px;line-height:1.5}
 .fine .linkb{font-size:12.5px;padding:4px;min-height:auto;text-decoration:underline}
+.theme-pick{grid-template-columns:repeat(3,1fr)!important}
 </style>
 </head>
 <body>
@@ -1421,15 +1426,16 @@ html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
   .pr-mac{color:#4b5563;font-size:11px}
   .pr-foot{margin-top:16px;padding-top:8px;border-top:1px solid #d1d5db;text-align:center;color:#6b7280;font-size:10.5px}
 }
+.theme-pick{grid-template-columns:repeat(3,1fr)!important}
 </style>
 
-<script src="imgs.js?v=115"></script>
-<script src="howto.js?v=115"></script>
-<script src="howto_en.js?v=115"></script>
-<script src="i18n.js?v=115"></script>
-<script src="pdf.js?v=115"></script>
-<script src="app.js?v=115"></script>
-<script type="module" src="cloud.js?v=115"></script>
+<script src="imgs.js?v=116"></script>
+<script src="howto.js?v=116"></script>
+<script src="howto_en.js?v=116"></script>
+<script src="i18n.js?v=116"></script>
+<script src="pdf.js?v=116"></script>
+<script src="app.js?v=116"></script>
+<script type="module" src="cloud.js?v=116"></script>
 <div id="print-root" hidden></div>
 </body>
 </html>
