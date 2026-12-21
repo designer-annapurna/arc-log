@@ -1930,7 +1930,7 @@ function monthCard() {
   RMON = Math.max(minOff, Math.min(0, RMON));
   const M = monthStats(RMON), P = monthStats(RMON - 1);
   const dl = (x, y, unit = '') => y ? `<i class="${x >= y ? 'ok' : 'bad'}">${x >= y ? '▲' : '▼'} ${L('pichle mahine', 'last month')}: ${y}${unit}</i>` : '';
-  const tile = (v, lab, extra = '') => `<div class="mr-t"><b>${v}</b><span>${lab}</span>${extra}</div>`;
+  const tile = (ic, v, lab, extra = '') => `<div class="mr-t"><div class="mr-th"><span class="mr-tic">${ic}</span><b>${v}</b></div><span>${lab}</span>${extra}</div>`;
   const wch = M.ms && M.pm && M.ms.weightKg != null && M.pm.weightKg != null ? kg1(M.ms.weightKg - M.pm.weightKg) : M.cis.length > 1 ? kg1(M.cis[M.cis.length - 1].weightKg - M.cis[0].weightKg) : null;
   const wst = M.ms && M.pm && M.ms.waistCm != null && M.pm.waistCm != null ? kg1(M.ms.waistCm - M.pm.waistCm) : null;
   const ring = M.score == null ? '' : (() => { const C = 2 * Math.PI * 41, off = C * (1 - Math.max(0, Math.min(100, M.score)) / 100);
@@ -1938,10 +1938,10 @@ function monthCard() {
   return `<div class="card mr-card"><div class="mr-h"><button class="icon-btn sm" data-a="rmPrev" type="button" aria-label="${L('Pichla mahina', 'Previous month')}" ${RMON <= minOff ? 'disabled' : ''}>‹</button>
       <span class="sp"><span class="small mute">${L('Mahine ka report card', 'Monthly report card')}</span><b>${monName(M.id)}${M.cur ? ` <small class="mute">${L('(ab tak)', '(so far)')}</small>` : ''}</b></span>
       <button class="icon-btn sm" data-a="rmNext" type="button" aria-label="${L('Agla mahina', 'Next month')}" ${RMON >= 0 ? 'disabled' : ''}>›</button></div>
-    <div class="mr-top">${ring}<div class="mr-big"><b>${M.days}</b><span>${L('din workout kiya', 'days worked out')}${M.target ? ` · ${L('target', 'target')} ${M.target}` : ''}</span>${dl(M.days, P.days)}</div></div>
-    <div class="mr-grid">${tile(M.sets, 'Sets')}${M.vol ? tile(Math.round(M.vol).toLocaleString('en-IN'), 'kg volume') : ''}${M.km ? tile(kg1(M.km), 'km run') : ''}${tile(M.prs, L('naye PR', 'new PRs'))}
-      ${M.energy != null ? tile(M.energy + '/5', L('avg energy', 'avg energy')) : ''}${M.diet != null ? tile(M.diet + '%', L('diet follow', 'diet followed')) : ''}
-      ${wch != null ? tile((wch > 0 ? '+' : '') + wch + ' kg', L('weight badla', 'weight change')) : ''}${wst != null ? tile((wst > 0 ? '+' : '') + wst + ' cm', L('waist badli', 'waist change')) : ''}</div>
+    <div class="mr-top">${ring}<div class="mr-big"><b>${M.days}</b><span>${L('din workout kiya', 'days worked out')}</span>${M.target ? `<span class="mr-tgt">🎯 ${L('target', 'target')} ${M.target}</span>` : ''}${dl(M.days, P.days)}</div></div>
+    <div class="mr-grid">${tile('💪', M.sets, 'Sets')}${M.vol ? tile('🏋️', Math.round(M.vol).toLocaleString('en-IN'), 'kg volume') : ''}${M.km ? tile('🏃', kg1(M.km), 'km run') : ''}${tile('🏆', M.prs, L('naye PR', 'new PRs'))}
+      ${M.energy != null ? tile('⚡', M.energy + '/5', L('avg energy', 'avg energy')) : ''}${M.diet != null ? tile('🥗', M.diet + '%', L('diet follow', 'diet followed')) : ''}
+      ${wch != null ? tile('⚖️', (wch > 0 ? '+' : '') + wch + ' kg', L('weight badla', 'weight change')) : ''}${wst != null ? tile('📏', (wst > 0 ? '+' : '') + wst + ' cm', L('waist badli', 'waist change')) : ''}</div>
     ${M.n ? '' : `<p class="small mute" style="margin:8px 0 0">${L('Is mahine abhi koi workout nahi.', 'No workouts this month yet.')}</p>`}</div>`;
 }
 
@@ -2239,6 +2239,15 @@ function rListHtml(card) { const list = S.routines.filter(r => rMatch(r, rQuery)
   return list.length ? list.map(card).join('') : `<div class="empty-r">"${esc(rQuery)}" naam ka koi workout nahi mila.</div>`; }
 function hookRSearch(card, after) { const q = $('rQ'); if (!q) return;
   q.oninput = () => { rQuery = q.value.slice(0, 40); $('rcList').innerHTML = rListHtml(card); after && after(); }; }
+/* shared set-type badge chips for saved workout cards & description page */
+function routineTagChips(it, cls = 'rv-tags') {
+  const tot = +it.sets || 0, tgs = Array.isArray(it.tags) ? it.tags.slice(0, tot) : [];
+  const nonNorm = tgs.map((t, idx) => ['w', 'd', 'f'].includes(t) ? [idx + 1, t] : null).filter(Boolean);
+  if (!nonNorm.length) return '';
+  const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['', 'st', 'nd', 'rd'][n % 10] || 'th');
+  const setLab = n => n === 1 ? L('1st set', '1st set') : (tot > 1 && n === tot) ? L('Last set', 'Last set') : `${ord(n)} set`;
+  return `<div class="${cls}">${nonNorm.map(([n, t]) => `<span class="ds-tchip tag-${t}">${setLab(n)} · ${t === 'w' ? L('Warm-up', 'Warm-up') : t === 'd' ? L('Drop-set', 'Drop-set') : L('Failure', 'Failure')}</span>`).join('')}</div>`;
+}
 /* one saved-workout card (Workout page, and the share list in More without the start button) */
 function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it => exById(it.ex)), sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
       const mus = [...new Set(ex.map(e => MH[e.muscle] || e.muscle).filter(Boolean))].slice(0, 3), open = expanded.has(r.id);
@@ -2247,7 +2256,7 @@ function rCard(r, o = { start: true, swipe: true }) { const ex = r.items.map(it 
         <div class="rc-top"><div class="sp"><div class="rc-title"><b class="rc-name">${esc(r.name || 'Bina naam ka workout')}</b>${ssBadge(nSS)}</div><span class="rc-meta">${r.items.length} exercises · ${sets} sets${mus.length ? ' · ' + mus.map(esc).join(', ') : ''}</span></div>
           <button class="icon-btn" data-a="shareR" data-id="${r.id}" type="button" aria-label="${esc(r.name || 'Workout')} share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
         ${ex.length ? (open ? `<ol class="rc-full">${r.items.map((it, k) => { const f = SI[k];
-            return `<li class="${f ? `ss-li${f.first ? '' : ' ss-nt'}${f.last ? '' : ' ss-nb'}` : ''}"${f ? ` style="--ss:${f.col}"` : ''}><span>${esc(exById(it.ex).name)}${f && f.first ? ` <span class="ss-chip on ss-mini">⛓ ${f.label.replace('Superset ', '')}</span>` : ''}${it.note ? `<small class="rc-note">${NOTE_IC}${esc(it.note)}</small>` : ''}</span><b>${it.sets}×</b></li>`; }).join('')}</ol>`
+            return `<li class="${f ? `ss-li${f.first ? '' : ' ss-nt'}${f.last ? '' : ' ss-nb'}` : ''}"${f ? ` style="--ss:${f.col}"` : ''}><span>${esc(exById(it.ex).name)}${f && f.first ? ` <span class="ss-chip on ss-mini">⛓ ${f.label.replace('Superset ', '')}</span>` : ''}${routineTagChips(it, 'rc-ftags')}${it.note ? `<small class="rc-note">${NOTE_IC}${esc(it.note)}</small>` : ''}</span><b>${it.sets}×</b></li>`; }).join('')}</ol>`
           : `<p class="rc-list">${r.items.map((it, k) => { const f = SI[k], n = esc(exById(it.ex).name);
             return (k ? (f && !f.first ? '<span class="ss-plus" style="color:' + f.col + '"> + </span>' : ' · ') : '') + (f ? `<span style="color:${f.col}">${f.first ? '⛓ ' : ''}${n}</span>` : n); }).join('')}</p>`) : '<p class="rc-list mute">Koi exercise nahi</p>'}
         <div class="rc-foot">${ex.length ? `<button class="rc-more" data-a="moreR" data-id="${r.id}" type="button" aria-expanded="${open}">${open ? 'Kam dikhao ▲' : 'Sab dikhao ▼'}</button>` : '<span class="rc-more-sp"></span>'}${madeOn(r) ? `<span class="rc-date">Date created: ${madeOn(r)}</span>` : ''}</div>
@@ -2559,12 +2568,7 @@ function vRoutineView() {
       <p class="rc-meta">${r.items.length} exercises · ${sets} sets${madeOn(r) ? ` · Date created: ${madeOn(r)}` : ''}</p>
       <div class="rv-actions rv-dock"><button class="icon-btn danger" data-a="delV" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="btn alt" data-a="edit" type="button">Edit</button><button class="icon-btn" data-a="share" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="btn wide" data-a="start" type="button">▶ Shuru karo</button></div></div>
     ${r.items.length ? `<ol class="rv-list">${(SIV = ssInfo(normGroups(r.items))) && r.items.map((it, k) => { const e = exById(it.ex);
-      const tgs = Array.isArray(it.tags) ? it.tags.slice(0, +it.sets || 0) : [];
-      const nonNorm = tgs.map((t, idx) => ['w', 'd', 'f'].includes(t) ? [idx + 1, t] : null).filter(Boolean);
-      const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['', 'st', 'nd', 'rd'][n % 10] || 'th');
-      const tot = +it.sets || 0;
-      const setLab = n => n === 1 ? L('1st set', '1st set') : (tot > 1 && n === tot) ? L('Last set', 'Last set') : `${ord(n)} set`;
-      const tagRow = nonNorm.length ? `<div class="rv-tags">${nonNorm.map(([n, t]) => `<span class="ds-tchip tag-${t}">${setLab(n)} - ${t === 'w' ? L('Warm-up', 'Warm-up') : t === 'd' ? L('Drop-set', 'Drop-set') : L('Failure', 'Failure')}</span>`).join('')}</div>` : '';
+      const tagRow = routineTagChips(it, 'rv-tags');
       return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><b class="rv-sets">${it.sets}<small> sets</small></b>${tagRow}${noteStrip(it)}</li>`; }).join('')}</ol>`
       : '<div class="empty-r">Is workout me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
@@ -3366,14 +3370,14 @@ function exportPlanPdf(kind) {
 }
 function exCard(it, i) {
   const ex = exById(it.ex), showPrev = CURMODE === 'active', prev = showPrev ? lastSets(it.ex, CUR && CUR._before || Infinity) : null, T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd', run = T.k === 'kt';
-  const inf = SIA[i]; let wn = 0;
+  const inf = SIA[i];
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>
     ${hasW && isBarEx(ex) ? `<button class="pc-icb" data-a="plates" data-i="${i}" type="button" aria-label="${L('Plate calculator', 'Plate calculator')}">${PLATE_IC}</button>` : ''}${UI().notes ? noteIcon(it, i) : ''}<button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${it.tgt ? `<p class="ex-tgt">🎯 Coach: <b>${esc(it.tgt)}</b></p>` : ''}${noteStrip(it, i)}${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
     <div class="sets ${hasW || run ? '' : 'one'} ${run ? 'run' : ''} ${showPrev ? '' : 'noprev'}"><div class="set-h">${[['set', 'Set'], ...(showPrev ? [['prev', 'Pichhla']] : []), ...(hasW ? [['kg', 'kg']] : run ? [['km', 'km']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
-    ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j); const isW = s.tag === 'w'; if (!isW) wn++;
+    ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}${s.tag ? ' row-' + s.tag : ''}">
-      <button class="n set-tag${s.tag ? ' tag-' + s.tag : ''}" type="button" data-a="stag" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} type">${s.tag ? s.tag.toUpperCase() : wn}</button>${showPrev ? `<div class="pv">${p ? (run ? `${kmTxt(p.km)} · ${fmtDur(p.r || 0)}` : fmtSet(ex, p)) : '–'}</div>` : ''}
+      <button class="n set-tag${s.tag ? ' tag-' + s.tag : ''}" type="button" data-a="stag" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} type">${s.tag ? s.tag.toUpperCase() : j + 1}</button>${showPrev ? `<div class="pv">${p ? (run ? `${kmTxt(p.km)} · ${fmtDur(p.r || 0)}` : fmtSet(ex, p)) : '–'}</div>` : ''}
       ${run ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.01" min="0.05" max="100" value="${s.km ?? ''}" placeholder="${p && p.km != null ? p.km : ''}" data-f="km" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} km"></div>` : ''}
       ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.25" min="0.5" max="500" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
       <div class="${s.done ? 'done' : ''}">${run ? `<button type="button" class="rt-btn${s.r != null && isFinite(s.r) ? '' : ' ph'}" data-a="rt" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} time${s.r ? ': ' + fmtDur(s.r) : ''}, ${L('badalne ke liye dabao', 'tap to change')}">${s.r != null && isFinite(s.r) ? fmtDur(s.r) : p && p.r ? fmtDur(p.r) : L('Time', 'Time')}</button>` : `<input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}">`}</div>
@@ -3585,10 +3589,9 @@ function vDetail() {
     <div class="det-list">${(SID = ssInfo(w.items)) && w.items.map((it, k) => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
       const key = s => setKey(T, s), best = done.filter(x => x.tag !== 'w').reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
       const workDone = done.filter(x => x.tag !== 'w').length;
-      let wn = 0;
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
-        ${noteStrip(it)}<div class="det-sets">${it.sets.map(s => { const isW = s.tag === 'w'; if (!isW) wn++; const tLabel = s.tag === 'w' ? L('Warm-up', 'Warm-up') : s.tag === 'd' ? L('Drop-set', 'Drop-set') : s.tag === 'f' ? L('Failure', 'Failure') : '';
-          return `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n${s.tag ? ' tag-' + s.tag : ''}">${s.tag ? s.tag.toUpperCase() : wn}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${tLabel ? `<span class="ds-tchip tag-${s.tag}">${tLabel}</span>` : ''}${s === best && workDone > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>
+        ${noteStrip(it)}<div class="det-sets">${it.sets.map((s, j) => { const tLabel = s.tag === 'w' ? L('Warm-up', 'Warm-up') : s.tag === 'd' ? L('Drop-set', 'Drop-set') : s.tag === 'f' ? L('Failure', 'Failure') : '';
+          return `<div class="det-set ${s === best ? 'best' : ''} ${s.done ? '' : 'skip'}"><span class="ds-n${s.tag ? ' tag-' + s.tag : ''}">${s.tag ? s.tag.toUpperCase() : j + 1}</span><b>${s.done || s.r ? fmtSet(ex, s) : '–'}</b>${tLabel ? `<span class="ds-tchip tag-${s.tag}">${tLabel}</span>` : ''}${s === best && workDone > 1 ? '<span class="ds-tag">Best</span>' : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>
     ${RO() ? '<p class="small mute ro-note">🔒 Plan khatam: ye workout sirf dekh sakte ho.</p><div class="rv-actions rv-dock"><button class="icon-btn" data-a="hshare" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>' : `<div class="rv-actions rv-dock"><button class="btn wide" data-a="again" type="button">↻ Dobara karo</button><button class="btn alt" data-a="hedit" type="button">Edit</button><button class="icon-btn" data-a="hshare" type="button" aria-label="Share karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="icon-btn danger" data-a="del" type="button" aria-label="Workout delete karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'back') history.back();
@@ -4107,19 +4110,33 @@ function vMore() {
 }
 
 /* ---------- start ---------- */
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+function showVerBar() {
+  if ($('verBar')) return;
+  const b = document.createElement('div'); b.id = 'verBar'; b.className = 'ver-bar'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span class="sp"><b>${L('Naya update aaya hai', 'New update is ready')}</b><span>${L('Aapka data safe rahega.', 'Your data stays safe.')}</span></span><button class="btn sm" type="button">${L('Update karo', 'Update')}</button>`;
+  b.querySelector('button').onclick = () => location.reload();
+  document.body.appendChild(b);
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(reg => {
+  reg.update().catch(() => { });
+  if (reg.waiting && navigator.serviceWorker.controller) showVerBar();
+  reg.addEventListener('updatefound', () => {
+    const nw = reg.installing;
+    if (nw) nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) showVerBar(); });
+  });
+}).catch(() => { });
 /* an app left open for hours keeps its old code: when it comes back to the screen, look for a newer version and offer it */
 const APP_V = +((document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || 0);
 let verT = 0;
 async function verCheck() {
-  if (!APP_V || Date.now() - verT < 60000 || $('verBar')) return; verT = Date.now();
-  try { const t = await (await fetch('index.html?x=' + Date.now(), { cache: 'no-store' })).text(), v = +((t.match(/app\.js\?v=(\d+)/) || [])[1] || 0);
-    if (v > APP_V && !$('verBar')) { const b = document.createElement('div'); b.id = 'verBar'; b.className = 'ver-bar'; b.setAttribute('role', 'status');
-      b.innerHTML = '<span class="sp"><b>Naya update aaya hai</b><span>Aapka data safe rahega.</span></span><button class="btn sm" type="button">Update karo</button>';
-      b.querySelector('button').onclick = () => location.reload(); document.body.appendChild(b); } } catch (e) { }
+  if (!APP_V || Date.now() - verT < 20000 || $('verBar')) return; verT = Date.now();
+  try { const t = await (await fetch('index.html?x=' + Date.now(), { cache: 'reload' })).text(), v = +((t.match(/app\.js\?v=(\d+)/) || [])[1] || 0);
+    if (v > APP_V) showVerBar(); } catch (e) { }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verCheck(); });
-setInterval(verCheck, 15 * 60000); setTimeout(verCheck, 20000);
+addEventListener('focus', verCheck);
+addEventListener('online', verCheck);
+setInterval(verCheck, 15 * 60000); setTimeout(verCheck, 3000);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 /* fast start: show the last account's data from this phone while the cloud connects */
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
