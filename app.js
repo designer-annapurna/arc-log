@@ -2590,18 +2590,23 @@ async function storyOverlayStudio(r) {
     const T = exType(e), bs = dn.reduce((a, s) => !a || setKey(T, s) > setKey(T, a) ? s : a, null);
     return { name: e.name, sets: +it.sets || 0, best: bs ? fmtSet(e, bs) : '' };
   });
-  let mode = 'overlay', style = 'editorial', accent = 'neon', pFilter = 'normal', dim = 0.22;
-  let ox = 0.5, oy = 0.70, oScale = 1, oRot = 0;
+  let mode = 'overlay', style = 'kinetic', accent = 'neon', pFilter = 'normal', dim = 0.20;
+  let ox = 0.5, oy = 0.62, oScale = 1, oRot = 0;
   let px = 0, py = 0, pScale = 1;
   let photo = null, classicImg = null, snapX = false, snapY = false;
+  const musMap = {};
+  r.items.forEach(it => { const e = exById(it.ex), mk = (e.muscle || 'Other').toUpperCase(); musMap[mk] = (musMap[mk] || 0) + (+it.sets || 0); });
+  const musRows = Object.entries(musMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const musMax = musRows[0] ? musRows[0][1] : 1;
+  const topLift = exRows.find(x => x.best) || exRows[0] || null;
   const PAL = {
-    neon: { fg: '#ffffff', sub: 'rgba(255,255,255,.78)', acc: '#8ef14a', accInk: '#0a1206', glass: 'rgba(10,12,18,.58)', bd: 'rgba(255,255,255,.22)', sh: 'rgba(0,0,0,.68)', dot: '#8ef14a' },
-    gold: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#f5c542', accInk: '#141005', glass: 'rgba(12,11,10,.62)', bd: 'rgba(245,197,66,.38)', sh: 'rgba(0,0,0,.72)', dot: '#f5c542' },
-    cyan: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#38d6ff', accInk: '#06141a', glass: 'rgba(8,14,22,.60)', bd: 'rgba(56,214,255,.35)', sh: 'rgba(0,0,0,.70)', dot: '#38d6ff' },
-    dark: { fg: '#0f172a', sub: 'rgba(15,23,42,.68)', acc: '#15803d', accInk: '#ffffff', glass: 'rgba(255,255,255,.78)', bd: 'rgba(15,23,42,.14)', sh: 'rgba(255,255,255,.45)', dot: '#1e293b' }
+    neon: { fg: '#ffffff', sub: 'rgba(255,255,255,.78)', acc: '#8ef14a', accInk: '#081004', glass: 'rgba(10,12,18,.58)', bd: 'rgba(255,255,255,.22)', sh: 'rgba(0,0,0,.72)', dot: '#8ef14a' },
+    gold: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#f5c542', accInk: '#141005', glass: 'rgba(12,11,10,.62)', bd: 'rgba(245,197,66,.38)', sh: 'rgba(0,0,0,.75)', dot: '#f5c542' },
+    cyan: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#38d6ff', accInk: '#06141a', glass: 'rgba(8,14,22,.60)', bd: 'rgba(56,214,255,.35)', sh: 'rgba(0,0,0,.72)', dot: '#38d6ff' },
+    dark: { fg: '#0f172a', sub: 'rgba(15,23,42,.68)', acc: '#15803d', accInk: '#ffffff', glass: 'rgba(255,255,255,.80)', bd: 'rgba(15,23,42,.15)', sh: 'rgba(255,255,255,.45)', dot: '#1e293b' }
   };
   const rr = (g, x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
-  const boxOf = () => style === 'editorial' ? [880, 340] : style === 'hud' ? [920, 220] : style === 'hevy' ? [900, 440] : style === 'ticker' ? [940, 176] : style === 'receipt' ? [840, 260 + exRows.length * 66 + 96] : [880, 380];
+  const boxOf = () => style === 'kinetic' ? [920, 420] : style === 'muscles' ? [880, 220 + musRows.length * 64 + 80] : style === 'film' ? [920, 560] : style === 'tags' ? [880, 400] : style === 'editorial' ? [880, 340] : style === 'hud' ? [920, 220] : style === 'ticker' ? [940, 176] : [840, 260 + exRows.length * 66 + 96];
   const drawChecker = (g, W, H) => {
     const s = Math.max(16, Math.round(W / 24));
     g.fillStyle = '#1d222b'; g.fillRect(0, 0, W, H);
@@ -2662,7 +2667,83 @@ async function storyOverlayStudio(r) {
       ['SETS', String(sets)],
       ...(vol ? [['VOLUME', vol + ' kg']] : [['EXERCISES', String(r.items.length)]])
     ];
-    if (style === 'editorial') {
+    if (style === 'kinetic') {
+      /* Out-of-the-box Nike/Gymshark kinetic poster: giant hollow ghost title behind sharp solid type + crosshairs */
+      g.save();
+      g.textAlign = 'center';
+      let gfs = 178; g.font = `${gfs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > 940 && gfs > 84) { gfs -= 6; g.font = `${gfs}px Anton, Impact, sans-serif`; }
+      g.strokeStyle = accent === 'dark' ? 'rgba(15,23,42,.20)' : 'rgba(255,255,255,.22)'; g.lineWidth = 4;
+      g.strokeText(wName, 0, -40);
+      g.shadowColor = P.sh; g.shadowBlur = 22; g.shadowOffsetY = 5;
+      g.fillStyle = P.acc; g.font = '800 22px "Fira Sans", sans-serif';
+      g.fillText('+   ' + (wDate || 'SESSION') + '   +', 0, -148);
+      let fs = 104; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > 860 && fs > 48) { fs -= 4; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, 0, -6);
+      const inline = stats.map(x => `${x[1]} ${x[0]}`).join('  //  ');
+      let ifs = 34; g.font = `${ifs}px Anton, Impact, sans-serif`;
+      while (g.measureText(inline).width > 880 && ifs > 20) { ifs -= 2; g.font = `${ifs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.acc; g.fillText(inline, 0, 58);
+      brand(0, 122, 34, 'center');
+      g.restore();
+    } else if (style === 'muscles') {
+      /* Out-of-the-box Whoop/Apple lab muscle-group heat bars */
+      const cw = 860, headH = 152, rowH = 62, footH = 88, ch = headH + musRows.length * rowH + footH;
+      rr(g, -cw / 2, -ch / 2, cw, ch, 38); g.fillStyle = P.glass; g.fill();
+      g.strokeStyle = P.bd; g.lineWidth = 2.5; g.stroke();
+      brand(-cw / 2 + 42, -ch / 2 + 58, 32, 'left');
+      g.textAlign = 'right'; g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText('MUSCLE SCAN', cw / 2 - 42, -ch / 2 + 54);
+      g.textAlign = 'left';
+      let fs = 54; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > cw - 84 && fs > 34) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 42, -ch / 2 + 124);
+      musRows.forEach(([mk, ct], idx) => {
+        const y = -ch / 2 + headH + idx * rowH;
+        g.font = '800 20px "Fira Sans", sans-serif'; g.fillStyle = P.fg; g.fillText(mk.slice(0, 14), -cw / 2 + 42, y + 26);
+        g.textAlign = 'right'; g.fillStyle = P.acc; g.fillText(ct + ' sets', cw / 2 - 42, y + 26); g.textAlign = 'left';
+        const bx = -cw / 2 + 42, bw = cw - 84, by = y + 36, bh = 12;
+        rr(g, bx, by, bw, bh, 6); g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
+        rr(g, bx, by, Math.max(24, bw * (ct / musMax)), bh, 6); g.fillStyle = P.acc; g.fill();
+      });
+      const fy = ch / 2 - 34;
+      g.font = '32px Anton, Impact, sans-serif'; g.fillStyle = P.sub;
+      g.fillText(stats.map(x => `${x[1]} ${x[0]}`).join('   ·   '), -cw / 2 + 42, fy);
+    } else if (style === 'film') {
+      /* Out-of-the-box 35mm cinema / Leica viewfinder frame */
+      const fw = 900, fh = 520, L = 58;
+      g.strokeStyle = P.fg; g.lineWidth = 6; g.lineCap = 'square';
+      const br = (x, y, sx, sy) => { g.beginPath(); g.moveTo(x, y + sy * L); g.lineTo(x, y); g.lineTo(x + sx * L, y); g.stroke(); };
+      br(-fw / 2, -fh / 2, 1, 1); br(fw / 2, -fh / 2, -1, 1); br(-fw / 2, fh / 2, 1, -1); br(fw / 2, fh / 2, -1, -1);
+      g.shadowColor = P.sh; g.shadowBlur = 16;
+      g.fillStyle = '#ff3b4e'; g.beginPath(); g.arc(-fw / 2 + 48, -fh / 2 + 46, 11, 0, Math.PI * 2); g.fill();
+      g.textAlign = 'left'; g.fillStyle = P.fg; g.font = '800 24px "Fira Sans", sans-serif';
+      g.fillText('REC  ' + (dur || '00:00'), -fw / 2 + 72, -fh / 2 + 54);
+      brand(fw / 2 - 38, -fh / 2 + 56, 30, 'right');
+      g.textAlign = 'center';
+      let fs = 64; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > fw - 120 && fs > 36) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, 0, fh / 2 - 86);
+      const meta = [vol ? vol + ' KG' : '', sets + ' SETS', r.items.length + ' EX', wDate].filter(Boolean).join('   |   ');
+      g.font = '800 22px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(meta, 0, fh / 2 - 38);
+      g.textAlign = 'left';
+    } else if (style === 'tags') {
+      /* Out-of-the-box asymmetric sticker tag collage */
+      const pill = (txt, x, y, ang, bg, fg, sz = 36, padX = 28, h = 68) => {
+        g.save(); g.translate(x, y); g.rotate(ang);
+        g.font = `${sz}px Anton, Impact, sans-serif`;
+        const w = g.measureText(txt).width + padX * 2;
+        g.shadowColor = 'rgba(0,0,0,.40)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
+        rr(g, -w / 2, -h / 2, w, h, h / 2); g.fillStyle = bg; g.fill();
+        g.shadowBlur = 0; g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, 2);
+        g.restore();
+      };
+      pill(wName.slice(0, 22), 0, -108, -0.045, P.acc, P.accInk, 48, 36, 86);
+      pill(vol ? vol + ' KG' : sets + ' SETS', -155, -8, 0.035, P.fg, accent === 'dark' ? '#ffffff' : '#0b0e14', 44, 30, 76);
+      pill(dur || (r.items.length + ' EX'), 165, 2, -0.03, P.glass, P.fg, 40, 30, 74);
+      if (topLift) pill('★ ' + topLift.name.slice(0, 18).toUpperCase() + (topLift.best ? ' ' + topLift.best : ''), 0, 90, 0.02, P.glass, P.acc, 28, 28, 60);
+      pill('ARC LOG  ·  ' + wDate, 0, 166, -0.015, 'rgba(0,0,0,.55)', '#ffffff', 22, 24, 48);
+    } else if (style === 'editorial') {
       g.shadowColor = P.sh; g.shadowBlur = 22; g.shadowOffsetY = 5;
       brand(0, -138, 36, 'center');
       g.textAlign = 'center';
@@ -2735,17 +2816,22 @@ async function storyOverlayStudio(r) {
       g.strokeStyle = P.bd; g.lineWidth = 2.5; g.stroke();
       rr(g, -cw / 2, -ch / 2, 16, ch, 8); g.fillStyle = P.acc; g.fill();
       g.textAlign = 'left';
-      let nm = wName; g.font = '50px Anton, Impact, sans-serif';
-      while (g.measureText(nm).width > 400 && nm.length > 4) nm = nm.slice(0, -2) + '…';
-      g.fillStyle = P.fg; g.fillText(nm, -cw / 2 + 42, -8);
-      brand(-cw / 2 + 42, 46, 26, 'left');
-      g.font = '700 18px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(' · ' + (muscles || wDate), -cw / 2 + 136, 44);
-      const rs = stats.slice(0, 3), step = 156, baseX = cw / 2 - rs.length * step + 18;
+      const leftMaxW = 360;
+      let nm = wName; g.font = '46px Anton, Impact, sans-serif';
+      while (g.measureText(nm).width > leftMaxW && nm.length > 4) nm = nm.slice(0, -2) + '…';
+      g.fillStyle = P.fg; g.fillText(nm, -cw / 2 + 40, -10);
+      brand(-cw / 2 + 40, 44, 24, 'left');
+      let meta = muscles || wDate; g.font = '700 16px "Fira Sans", sans-serif'; g.fillStyle = P.sub;
+      while (g.measureText('· ' + meta).width > leftMaxW - 96 && meta.length > 4) meta = meta.slice(0, -2) + '…';
+      g.fillText('· ' + meta, -cw / 2 + 128, 42);
+      const rs = stats.slice(0, 3), rightStart = -cw / 2 + 424, rightW = (cw / 2 - 28) - rightStart, colW = rightW / rs.length;
       rs.forEach(([lb, vl], idx) => {
-        const sx = baseX + idx * step;
-        g.strokeStyle = P.bd; g.lineWidth = 2; g.beginPath(); g.moveTo(sx - 18, -46); g.lineTo(sx - 18, 46); g.stroke();
-        g.font = '800 16px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, -18);
-        g.font = '38px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(vl, sx, 30);
+        const sx = rightStart + idx * colW;
+        g.strokeStyle = P.bd; g.lineWidth = 2; g.beginPath(); g.moveTo(sx - 12, -46); g.lineTo(sx - 12, 46); g.stroke();
+        g.font = '800 15px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, -18);
+        let vfs = 36; g.font = `${vfs}px Anton, Impact, sans-serif`;
+        while (g.measureText(vl).width > colW - 22 && vfs > 20) { vfs -= 2; g.font = `${vfs}px Anton, Impact, sans-serif`; }
+        g.fillStyle = P.acc; g.fillText(vl, sx, 28);
       });
     } else if (style === 'receipt') {
       const cw = 840, rowH = 66, headH = 174, footH = 122, ch = headH + exRows.length * rowH + footH;
@@ -2786,37 +2872,32 @@ async function storyOverlayStudio(r) {
     }
     g.restore();
   };
+  const ACCS = ['neon', 'gold', 'cyan', 'dark'];
+  const FILTERS = [['normal', 'RAW'], ['moody', 'MOODY'], ['bw', 'B&W'], ['sticker', 'PNG']];
+  const DIMS = [0, 0.2, 0.4];
   const { m, close } = modal(`<div class="ov-wrap">
-    <div class="ov-bar"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><b>${L('Story Studio', 'Story Studio')}</b>
-      <div class="ov-mode"><button type="button" data-md="overlay" class="on">${L('Overlay', 'Overlay')}</button><button type="button" data-md="classic">${L('Card', 'Card')}</button></div></div>
-    <div class="ov-stage"><canvas id="ovCv" class="ov-cv" width="540" height="960"></canvas><div class="ov-hint" id="ovHint">${L('Drag / Pinch / Rotate · Photo bhi zoom karo', 'Drag / Pinch / Rotate · Zoom photo too')}</div></div>
-    <div class="ov-ctrls">
-      <div id="ovTools">
-        <div class="ov-chips" style="margin-bottom:6px">
-          ${[['editorial', 'Editorial'], ['hud', 'HUD Ring'], ['hevy', 'Glass Pro'], ['ticker', 'Ticker'], ['receipt', 'Session Log'], ['hero', 'PR Hero']].map(([k, lb]) => `<button type="button" class="ov-chip${style === k ? ' on' : ''}" data-st="${k}">${lb}</button>`).join('')}
-        </div>
-        <div class="ov-chips" style="margin-bottom:6px">
-          ${[['normal', 'Original'], ['moody', 'Moody'], ['bw', 'B&W'], ['sticker', 'Sticker PNG']].map(([k, lb]) => `<button type="button" class="ov-chip${pFilter === k ? ' on' : ''}" data-pf="${k}">${lb}</button>`).join('')}
-        </div>
-        <div class="ov-row" style="margin-bottom:7px">
-          <div class="ov-dots">${Object.entries(PAL).map(([k, v]) => `<button type="button" class="ov-dot${accent === k ? ' on' : ''}" data-ac="${k}" style="--dc:${v.dot}" aria-label="${k}"></button>`).join('')}</div>
-          <span>Dim</span><input type="range" id="ovDim" min="0" max="0.55" step="0.05" value="${dim}" aria-label="Background dim">
-          <button type="button" class="ov-mini" data-a="rst">${L('Reset', 'Reset')}</button>
-        </div>
-        <div class="ov-acts-4">
-          <button class="btn alt" data-a="cam" type="button">📷 ${L('Cam', 'Cam')}</button>
-          <button class="btn alt" data-a="gal" type="button">🖼️ ${L('Photo', 'Photo')}</button>
-          <button class="btn alt" data-a="save" type="button">⬇ ${L('Save', 'Save')}</button>
-          <button class="btn" data-a="share" type="button">${L('Share', 'Share')}</button>
-        </div>
-      </div>
-      <div id="ovClassicTools" class="ov-acts" hidden>
-        <button class="btn alt" data-a="save" type="button">⬇ ${L('Save PNG', 'Save PNG')}</button>
-        <button class="btn" data-a="share" type="button">${L('Share', 'Share')}</button>
-      </div>
-      <input type="file" id="ovCamIn" accept="image/*" capture="environment" hidden>
-      <input type="file" id="ovGalIn" accept="image/*" hidden>
-    </div></div>`, null);
+    <div class="ov-stage"><canvas id="ovCv" class="ov-cv" width="540" height="960"></canvas></div>
+    <div class="ov-top">
+      <button class="ov-gbtn" data-a="back" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      <div class="ov-mode"><button type="button" data-md="overlay" class="on">${L('Overlay', 'Overlay')}</button><button type="button" data-md="classic">${L('Card', 'Card')}</button></div>
+      <button class="ov-gbtn" data-a="save" type="button" aria-label="Save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button>
+      <button class="ov-share" data-a="share" type="button">${L('Share', 'Share')}</button>
+    </div>
+    <div class="ov-hint" id="ovHint">${L('Drag · Pinch · Rotate', 'Drag · Pinch · Rotate')}</div>
+    <div class="ov-rail" id="ovRail">
+      <button class="ov-rbtn" data-a="cam" type="button" aria-label="Camera">📷</button>
+      <button class="ov-rbtn" data-a="gal" type="button" aria-label="Gallery">🖼️</button>
+      <button class="ov-rbtn" data-a="cycAcc" type="button" aria-label="Color"><span class="ov-sw" id="ovSw" style="--dc:${PAL[accent].dot}"></span></button>
+      <button class="ov-rbtn" data-a="cycFlt" type="button" aria-label="Filter"><small id="ovFltL">RAW</small></button>
+      <button class="ov-rbtn" data-a="cycDim" type="button" aria-label="Dim"><small id="ovDimL">20%</small></button>
+      <button class="ov-rbtn" data-a="rst" type="button" aria-label="Reset">↺</button>
+    </div>
+    <div class="ov-dock" id="ovDock">
+      ${[['kinetic', 'Kinetic'], ['muscles', 'Muscle Map'], ['film', 'Film HUD'], ['tags', 'Tag Stack'], ['editorial', 'Editorial'], ['hud', 'HUD Ring'], ['ticker', 'Ticker'], ['receipt', 'Session Log']].map(([k, lb]) => `<button type="button" class="ov-chip${style === k ? ' on' : ''}" data-st="${k}">${lb}</button>`).join('')}
+    </div>
+    <input type="file" id="ovCamIn" accept="image/*" capture="environment" hidden>
+    <input type="file" id="ovGalIn" accept="image/*" hidden>
+  </div>`, null);
   m.classList.add('full');
   const cv = m.querySelector('#ovCv'), ctx = cv.getContext('2d'), hint = m.querySelector('#ovHint');
   const paint = () => {
@@ -2826,7 +2907,13 @@ async function storyOverlayStudio(r) {
     drawScene(ctx, cv.width, cv.height, false);
   };
   paint();
-  setTimeout(() => { if (hint) hint.style.opacity = '0.55'; }, 3500);
+  setTimeout(() => { if (hint) hint.style.opacity = '0'; }, 2800);
+  const syncMeta = () => {
+    const sw = m.querySelector('#ovSw'), fl = m.querySelector('#ovFltL'), dm = m.querySelector('#ovDimL');
+    if (sw) sw.style.setProperty('--dc', PAL[accent].dot);
+    if (fl) fl.textContent = (FILTERS.find(x => x[0] === pFilter) || FILTERS[0])[1];
+    if (dm) dm.textContent = Math.round(dim * 100) + '%';
+  };
   const loadFile = async f => {
     if (!f) return;
     try {
@@ -2836,14 +2923,14 @@ async function storyOverlayStudio(r) {
         photo = await new Promise((res, rej) => { const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; });
       }
       px = 0; py = 0; pScale = 1;
-      if (pFilter === 'sticker') { pFilter = 'normal'; m.querySelectorAll('[data-pf]').forEach(x => x.classList.toggle('on', x.dataset.pf === 'normal')); }
-      mode = 'overlay'; syncMode(); paint();
+      if (pFilter === 'sticker') pFilter = 'normal';
+      mode = 'overlay'; syncMode(); syncMeta(); paint();
     } catch (e) { toast(L('Photo load nahi hui, dobara try karo', 'Could not load photo'), 'bad'); }
   };
   const syncMode = () => {
     m.querySelectorAll('[data-md]').forEach(b => b.classList.toggle('on', b.dataset.md === mode));
-    m.querySelector('#ovTools').hidden = mode !== 'overlay';
-    m.querySelector('#ovClassicTools').hidden = mode !== 'classic';
+    m.querySelector('#ovRail').hidden = mode !== 'overlay';
+    m.querySelector('#ovDock').hidden = mode !== 'overlay';
   };
   const makeBlob = async () => {
     if (mode === 'classic') return storyImage(r);
@@ -2855,7 +2942,6 @@ async function storyOverlayStudio(r) {
   const dlBlob = b => { const u = URL.createObjectURL(b), aa = document.createElement('a'); aa.href = u; aa.download = fileName(); aa.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast(pFilter === 'sticker' ? L('Transparent PNG save ho gaya ✓', 'Transparent PNG saved ✓') : L('Story HD image save ho gayi ✓', 'HD Story image saved ✓'), 'ok'); };
   m.querySelector('#ovCamIn').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
   m.querySelector('#ovGalIn').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
-  m.querySelector('#ovDim').oninput = e => { dim = +e.target.value || 0; paint(); };
   /* multi-touch gesture engine: touch on overlay moves/scales/rotates overlay; touch on photo pans/zooms photo */
   const pts = new Map();
   let gest = null;
@@ -2947,9 +3033,10 @@ async function storyOverlayStudio(r) {
       return paint();
     }
     if (b.dataset.st) { style = b.dataset.st; m.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
-    if (b.dataset.pf) { pFilter = b.dataset.pf; m.querySelectorAll('[data-pf]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
-    if (b.dataset.ac) { accent = b.dataset.ac; m.querySelectorAll('[data-ac]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
-    if (b.dataset.a === 'rst') { ox = 0.5; oy = 0.70; oScale = 1; oRot = 0; px = 0; py = 0; pScale = 1; dim = 0.22; m.querySelector('#ovDim').value = '0.22'; return paint(); }
+    if (b.dataset.a === 'cycAcc') { accent = ACCS[(ACCS.indexOf(accent) + 1) % ACCS.length]; syncMeta(); return paint(); }
+    if (b.dataset.a === 'cycFlt') { const i = FILTERS.findIndex(x => x[0] === pFilter); pFilter = FILTERS[(i + 1) % FILTERS.length][0]; syncMeta(); return paint(); }
+    if (b.dataset.a === 'cycDim') { const i = DIMS.indexOf(dim); dim = DIMS[(i + 1) % DIMS.length]; syncMeta(); return paint(); }
+    if (b.dataset.a === 'rst') { ox = 0.5; oy = 0.62; oScale = 1; oRot = 0; px = 0; py = 0; pScale = 1; dim = 0.20; syncMeta(); return paint(); }
     if (b.dataset.a === 'cam') return m.querySelector('#ovCamIn').click();
     if (b.dataset.a === 'gal') return m.querySelector('#ovGalIn').click();
     if (b.dataset.a === 'save' || b.dataset.a === 'share') {
@@ -3341,6 +3428,7 @@ function pickExercises(ctx, restore) {
   /* picker closed without adding (back, tap outside, drag down): forget it */
   new MutationObserver((_, ob) => { if (!m.isConnected) { ob.disconnect(); if (!done) { done = true; pickSave(null); } } }).observe(document.body, { childList: true });
   if (restore) { const qi = m.querySelector('#pkQ'); qi.value = q; m.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mus)); m.querySelector('#pkL').innerHTML = listHtml(); upd(); }
+  else { const qi = m.querySelector('#pkQ'); if (qi) { try { qi.focus({ preventScroll: true }); } catch (e) { qi.focus(); } } }
   keep();
   /* swipe the list left/right to move to the next/previous body part */
   const scr = m.querySelector('#pkScroll'), chips = () => [...m.querySelectorAll('[data-m]')];
