@@ -2574,7 +2574,7 @@ async function storyImage(r) {
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
-/* v133: Story Studio — Undo/Redo, Arc Card overlay, BG presets, Free 2 draggable collage, Exit confirm to Share */
+/* v134: Story Studio — Unlimited borderless Free collage, tap-outside deselect, theme splash, SW update fix */
 async function storyOverlayStudio(r) {
   try { await document.fonts.load('80px Anton'); await document.fonts.load('800 40px "Fira Sans"'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
   const lg = r.log;
@@ -2599,14 +2599,25 @@ async function storyOverlayStudio(r) {
   const topLift = [...exRows].sort((a, b) => b.bestW - a.bestW).find(x => x.bestW > 0) || exRows.find(x => x.best) || exRows[0] || null;
   const exThumbs = {};
   const FREE_W = 540, FREE_H = 680;
-  const mkSlot = (i = 0) => ({
-    photo: null, blurBg: null, px: 0, py: 0, pScale: 1, flip: false,
-    fx: i === 0 ? 0.36 : 0.64, fy: i === 0 ? 0.34 : 0.58,
-    fScale: 1, fRot: i === 0 ? -0.05 : 0.05, z: i + 1
-  });
+  const mkSlot = (i = 0) => {
+    const col = i % 2, row = Math.floor(i / 2) % 3;
+    const fx = Math.max(0.24, Math.min(0.76, (col === 0 ? 0.36 : 0.64) + (i >= 2 ? (i % 2 === 0 ? 0.05 : -0.05) : 0)));
+    const fy = Math.max(0.24, Math.min(0.72, 0.32 + row * 0.17 + (col === 1 ? 0.08 : 0)));
+    const fRot = i % 2 === 0 ? -0.045 : 0.045;
+    return { photo: null, blurBg: null, px: 0, py: 0, pScale: 1, flip: false, fx, fy, fScale: i >= 2 ? 0.88 : 1, fRot, z: i + 1 };
+  };
+  const freeIndices = () => {
+    const withP = [];
+    slots.forEach((s, i) => { if (s && s.photo) withP.push(i); });
+    if (withP.length >= 2) return withP;
+    const res = new Set(withP);
+    if (res.size < 2 && slots[0]) res.add(0);
+    if (res.size < 2 && slots[1]) res.add(1);
+    return [...res];
+  };
   let tab = 'layout', style = 'checklist', accent = 'neon', surface = 'clear', pFilter = 'normal', dim = 0.15, bgPreset = 'midnight';
   let ox = 0.5, oy = 0.62, oScale = 1, oRot = 0;
-  let collage = '1', activeSlot = 0, topZ = 2, slots = [mkSlot(0), mkSlot(1), mkSlot(2), mkSlot(3)];
+  let collage = '1', activeSlot = -1, topZ = 2, slots = [mkSlot(0), mkSlot(1), mkSlot(2), mkSlot(3)];
   let snapX = false, snapY = false, leaving = false;
   const hist = [], redoStack = [];
   const snap = () => ({ style, accent, surface, pFilter, dim, bgPreset, ox, oy, oScale, oRot, collage, activeSlot, topZ, slots: slots.map(s => ({ ...s })) });
@@ -2621,7 +2632,7 @@ async function storyOverlayStudio(r) {
     ['cinema', 'Cinema'], ['widget', 'iOS Widget'], ['pulse', 'Arc Gauge'],
     ['muscles', 'Muscle Map'], ['film', '35mm Film'], ['kinetic', 'Poster']
   ];
-  const COLLAGES = [['1', '1 Photo'], ['2v', '2 Split'], ['2h', '2 Side'], ['free', 'Free 2'], ['3', '3 Grid'], ['4', '4 Grid']];
+  const COLLAGES = [['1', '1 Photo'], ['2v', '2 Split'], ['2h', '2 Side'], ['free', 'Free'], ['3', '3 Grid'], ['4', '4 Grid']];
   const ACCS = [['neon', 'Neon'], ['gold', 'Gold'], ['cyan', 'Cyan'], ['dark', 'Ink']];
   const SURFS = [['clear', 'Transparent'], ['border', 'Border'], ['solid', 'Solid']];
   const BG_PRESETS = [
@@ -2809,10 +2820,12 @@ async function storyOverlayStudio(r) {
       g.font = '700 28px "Fira Sans", sans-serif'; g.fillText(L('Tap to add', 'Tap to add'), 0, 44);
     }
     g.restore();
-    rr(g, x, y, FREE_W, FREE_H, rad);
-    g.strokeStyle = !isExport && idx === activeSlot ? '#8ef14a' : 'rgba(255,255,255,.78)';
-    g.lineWidth = !isExport && idx === activeSlot ? 6 : 4;
-    g.stroke();
+    if (!isExport && idx === activeSlot) {
+      rr(g, x, y, FREE_W, FREE_H, rad);
+      g.strokeStyle = '#8ef14a';
+      g.lineWidth = 6;
+      g.stroke();
+    }
     g.restore();
   };
   const drawScene = (g, W, H, isExport, onlyOverlay = false) => {
@@ -2826,7 +2839,7 @@ async function storyOverlayStudio(r) {
         if (!isExport) drawChecker(g, W, H);
       } else if (collage === 'free') {
         drawBgPreset(g, W, H);
-        [0, 1].sort((a, b) => slots[a].z - slots[b].z).forEach(idx => drawFreeCard(g, slots[idx], W, H, fltCss, isExport, idx));
+        freeIndices().sort((a, b) => slots[a].z - slots[b].z).forEach(idx => drawFreeCard(g, slots[idx], W, H, fltCss, isExport, idx));
         if (dim > 0) { g.fillStyle = `rgba(0,0,0,${dim.toFixed(2)})`; g.fillRect(0, 0, W, H); }
       } else if (collage !== '1' || slots[0].photo) {
         if (collage !== '1') drawBgPreset(g, W, H);
@@ -3167,13 +3180,14 @@ async function storyOverlayStudio(r) {
   const bgSwatches = () => BG_PRESETS.map(([k, lb, css]) => `<button type="button" class="ov-bgsw${bgPreset === k ? ' on' : ''}" data-bg="${k}" style="--bg:${css}" aria-label="${lb}" title="${lb}"></button>`).join('');
   const renderTray = () => {
     m.querySelectorAll('[data-tb]').forEach(b => b.classList.toggle('on', b.dataset.tb === tab));
-    const cur = slots[activeSlot] || slots[0];
+    const cur = (activeSlot >= 0 ? slots[activeSlot] : (collage === '1' ? slots[0] : null)) || { photo: null, flip: false };
     if (tab === 'layout') {
       trayEl.innerHTML = LAYOUTS.map(([k, lb]) => `<button type="button" class="ov-chip${style === k ? ' on' : ''}" data-st="${k}">${lb}</button>`).join('');
     } else if (tab === 'photo') {
       const showBg = (collage === '1' && !slots[0].photo) || collage === 'free';
       trayEl.innerHTML = `<button type="button" class="ov-chip pri" data-a="cam">📷 ${L('Camera', 'Camera')}</button>
         <button type="button" class="ov-chip" data-a="gal">🖼️ ${L('Gallery', 'Gallery')}</button>
+        ${collage === 'free' ? `<button type="button" class="ov-chip" data-a="addFree">+ ${L('Add Photo', 'Add Photo')}</button>` : ''}
         <button type="button" class="ov-chip${cur.flip ? ' on' : ''}" data-a="flip">⇄ ${L('Flip', 'Flip')}</button>
         <button type="button" class="ov-chip" data-a="savePng">✨ ${L('Overlay PNG', 'Overlay PNG')}</button>
         <span class="ov-sep"></span>
@@ -3233,7 +3247,7 @@ async function storyOverlayStudio(r) {
     return nc;
   };
   const loadFiles = async fileList => {
-    const files = [...(fileList || [])].filter(Boolean).slice(0, 4);
+    const files = [...(fileList || [])].filter(Boolean).slice(0, collage === 'free' ? 12 : 4);
     if (!files.length) return;
     const pre = snap();
     setLoading(true, files.length > 1 ? L('Photos load ho rahi hain…', 'Loading photos…') : L('Photo load ho rahi hai…', 'Loading photo…'));
@@ -3242,20 +3256,41 @@ async function storyOverlayStudio(r) {
       const decoded = [];
       for (const f of files) decoded.push(await decodePhoto(f));
       pushHist(pre);
-      if (decoded.length > 1) {
+      if (collage === 'free') {
+        let lastIdx = -1;
+        decoded.forEach((nc, k) => {
+          let targetIdx = -1;
+          if (k === 0 && activeSlot >= 0 && slots[activeSlot] && !slots[activeSlot].photo) targetIdx = activeSlot;
+          else if (slots[0] && !slots[0].photo) targetIdx = 0;
+          else if (slots[1] && !slots[1].photo) targetIdx = 1;
+          if (targetIdx >= 0) {
+            const prev = slots[targetIdx];
+            slots[targetIdx] = { ...prev, photo: nc, blurBg: null, px: 0, py: 0, pScale: 1, flip: false, z: ++topZ };
+            makeBlurBg(slots[targetIdx]);
+            lastIdx = targetIdx;
+          } else {
+            const ns = { ...mkSlot(slots.length), photo: nc, z: ++topZ };
+            makeBlurBg(ns);
+            slots.push(ns);
+            lastIdx = slots.length - 1;
+          }
+        });
+        activeSlot = lastIdx;
+      } else if (decoded.length > 1) {
         if (collage === '1') collage = decoded.length === 2 ? '2v' : decoded.length === 3 ? '3' : '4';
-        const cap = collage === 'free' ? 2 : 4;
-        decoded.slice(0, cap).forEach((nc, i) => {
+        decoded.slice(0, 4).forEach((nc, i) => {
           const prev = slots[i] || mkSlot(i);
           slots[i] = { ...prev, photo: nc, blurBg: null, px: 0, py: 0, pScale: 1, flip: false };
           makeBlurBg(slots[i]);
         });
         activeSlot = 0;
       } else {
-        const prev = slots[activeSlot] || mkSlot(activeSlot);
+        const tIdx = activeSlot >= 0 ? activeSlot : 0;
+        const prev = slots[tIdx] || mkSlot(tIdx);
         const sl = { ...prev, photo: decoded[0], blurBg: null, px: 0, py: 0, pScale: 1, flip: false };
         makeBlurBg(sl);
-        slots[activeSlot] = sl;
+        slots[tIdx] = sl;
+        activeSlot = collage === '1' ? -1 : tIdx;
       }
       if (pFilter === 'sticker') pFilter = 'normal';
       renderTray(); paint();
@@ -3292,7 +3327,7 @@ async function storyOverlayStudio(r) {
     const rect = cv.getBoundingClientRect();
     const x = (clientX - rect.left) / Math.max(1, rect.width) * 1080;
     const y = (clientY - rect.top) / Math.max(1, rect.height) * 1920;
-    const order = [0, 1].sort((a, b) => slots[b].z - slots[a].z);
+    const order = freeIndices().sort((a, b) => slots[b].z - slots[a].z);
     for (const idx of order) {
       const sl = slots[idx];
       const dx = x - sl.fx * 1080, dy = y - sl.fy * 1920;
@@ -3319,11 +3354,16 @@ async function storyOverlayStudio(r) {
     const cy = arr.length === 1 ? arr[0].y : (arr[0].y + arr[1].y) / 2;
     const over = hitOverlay(cx, cy);
     const slIdx = slotAt(cx, cy);
-    let target = 'overlay', slot = activeSlot;
-    if (over) { target = 'overlay'; }
-    else if (collage === 'free' && slIdx >= 0) {
+    let target = 'none', slot = activeSlot;
+    if (over) {
+      target = 'overlay';
+      if (activeSlot !== -1) { activeSlot = -1; renderTray(); paint(); }
+    } else if (collage === 'free' && slIdx >= 0) {
       target = 'free'; slot = slIdx;
       slots[slot].z = ++topZ; activeSlot = slot; renderTray(); paint();
+    } else if (collage === 'free') {
+      target = 'none';
+      if (activeSlot !== -1) { activeSlot = -1; renderTray(); paint(); }
     } else if (collage !== '1' && collage !== 'free' && slIdx >= 0) {
       target = 'photo'; slot = slIdx; activeSlot = slot; renderTray();
     } else if (collage === '1' && slots[0].photo) {
@@ -3352,6 +3392,7 @@ async function storyOverlayStudio(r) {
     if (arr.length === 1 && gest.n === 1) {
       const md = Math.hypot(arr[0].x - gest.x0, arr[0].y - gest.y0);
       if (md > 5) { gest.moved = true; if (!gest.pushed) { pushHist(gest.preSnap); gest.pushed = true; } }
+      if (gest.target === 'none') return;
       const dx = (arr[0].x - gest.x0) / W, dy = (arr[0].y - gest.y0) / H;
       if (gest.target === 'overlay') {
         let nx = gest.ox + dx, ny = gest.oy + dy;
@@ -3376,6 +3417,7 @@ async function storyOverlayStudio(r) {
       const mx = (arr[0].x + arr[1].x) / 2, my = (arr[0].y + arr[1].y) / 2;
       const dist = Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y) || 1;
       const ang = Math.atan2(arr[1].y - arr[0].y, arr[1].x - arr[0].x);
+      if (gest.target === 'none') return;
       if (gest.target === 'overlay') {
         oScale = Math.max(0.45, Math.min(1.85, gest.oScale * (dist / gest.dist)));
         let nr = gest.oRot + (ang - gest.ang);
@@ -3418,6 +3460,8 @@ async function storyOverlayStudio(r) {
     } else startGest();
   };
   cv.addEventListener('pointerup', endPt); cv.addEventListener('pointercancel', endPt);
+  const stageEl = m.querySelector('.ov-stage');
+  if (stageEl) stageEl.addEventListener('pointerdown', e => { if (e.target === stageEl && activeSlot !== -1) { activeSlot = -1; renderTray(); paint(); } });
   m.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.a === 'back') return close();
@@ -3443,29 +3487,39 @@ async function storyOverlayStudio(r) {
     }
     if (b.dataset.dm !== undefined) { pushHist(); dim = parseFloat(b.dataset.dm) || 0; renderTray(); return paint(); }
     if (b.dataset.cg) {
-      pushHist(); collage = b.dataset.cg;
-      const maxSlots = collage === '1' ? 1 : (collage === '2v' || collage === '2h' || collage === 'free') ? 2 : collage === '3' ? 3 : 4;
-      if (activeSlot >= maxSlots) activeSlot = 0;
+      pushHist(); collage = b.dataset.cg; activeSlot = -1;
       renderTray(); return paint();
     }
+    if (b.dataset.a === 'addFree') {
+      activeSlot = -1;
+      return m.querySelector('#ovGalIn').click();
+    }
     if (b.dataset.a === 'flip') {
-      const sl = slots[activeSlot];
+      const fIdx = activeSlot >= 0 ? activeSlot : (collage === '1' ? 0 : -1);
+      if (fIdx < 0) { toast(L('Pehle photo par tap karo', 'Tap a photo first'), 'info'); return; }
+      const sl = slots[fIdx];
       if (!sl || !sl.photo) { toast(L('Pehle photo lagao', 'Add a photo first'), 'info'); return; }
       pushHist(); sl.flip = !sl.flip; renderTray(); return paint();
     }
     if (b.dataset.a === 'rst') {
-      pushHist(); ox = 0.5; oy = 0.62; oScale = 1; oRot = 0; topZ = 2;
+      pushHist(); ox = 0.5; oy = 0.62; oScale = 1; oRot = 0; topZ = slots.length; activeSlot = -1;
       slots.forEach((s, i) => {
+        const d = mkSlot(i);
         s.px = 0; s.py = 0; s.pScale = 1; s.flip = false;
-        s.fx = i === 0 ? 0.36 : 0.64; s.fy = i === 0 ? 0.34 : 0.58;
-        s.fScale = 1; s.fRot = i === 0 ? -0.05 : 0.05; s.z = i + 1;
+        s.fx = d.fx; s.fy = d.fy; s.fScale = d.fScale; s.fRot = d.fRot; s.z = i + 1;
       });
       dim = 0.15; surface = 'clear'; renderTray(); return paint();
     }
     if (b.dataset.a === 'rmPhoto') {
-      pushHist(); const prev = slots[activeSlot] || mkSlot(activeSlot);
-      slots[activeSlot] = { ...mkSlot(activeSlot), fx: prev.fx, fy: prev.fy, fScale: prev.fScale, fRot: prev.fRot, z: prev.z };
-      renderTray(); return paint();
+      const rIdx = activeSlot >= 0 ? activeSlot : (collage === '1' ? 0 : -1);
+      if (rIdx < 0 || !slots[rIdx] || !slots[rIdx].photo) { toast(L('Pehle photo par tap karo', 'Tap a photo first'), 'info'); return; }
+      pushHist();
+      if (collage === 'free' && slots.length > 2) slots.splice(rIdx, 1);
+      else {
+        const prev = slots[rIdx] || mkSlot(rIdx);
+        slots[rIdx] = { ...mkSlot(rIdx), fx: prev.fx, fy: prev.fy, fScale: prev.fScale, fRot: prev.fRot, z: prev.z };
+      }
+      activeSlot = -1; renderTray(); return paint();
     }
     if (b.dataset.a === 'cam') return m.querySelector('#ovCamIn').click();
     if (b.dataset.a === 'gal') return m.querySelector('#ovGalIn').click();
@@ -4512,7 +4566,7 @@ function finish() {
       <p class="small mute" style="margin:4px 0 10px">${L('Saved workout me bhi ye badlav kar do to agli baar waisa hi shuru hoga.', 'Make the same change in the saved workout so it starts that way next time.')}</p>
       <button class="btn wide" data-a="addPlan" type="button">${L('Haan, saved workout update karo', 'Yes, update saved workout')}</button><button class="btn alt wide" data-a="ok" type="button" style="margin-top:8px">${L('Nahi, sirf aaj ke liye', 'No, just for today')}</button></div>`
     : '<button class="btn wide" data-a="ok" type="button" style="margin-top:14px">Badhiya</button>'}
-    <button class="btn alt wide" data-a="shareStory" type="button" style="margin-top:8px">${L('🖼️ Story par share karo', '🖼️ Share to Story')}</button>`, (e, close) => {
+    <button class="btn alt wide" data-a="shareStory" type="button" style="margin-top:8px">${L('📱 Story par share karo', '📱 Share to Story')}</button>`, (e, close) => {
       if (e.target.closest('[data-a=shareStory]')) { close(); setTimeout(() => storyOverlayStudio(histAsPlan(A)), 40); return; }
       if (e.target.closest('[data-a=addPlan]')) { addToPlan(plan, A, added); if (removed.length) { plan.items = normGroups(plan.items.filter(x => !removed.includes(x.ex))); save(); } close(); toast(L('Saved workout update ho gaya ✓', 'Saved workout updated ✓'), 'ok'); return; }
       if (e.target.closest('[data-a=ok]')) close(); });
@@ -5170,8 +5224,9 @@ function showVerBar() {
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = L('Updating…', 'Updating…');
     try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) { }
-    try { if (navigator.serviceWorker) { const r = await navigator.serviceWorker.getRegistration(); if (r && r.waiting) r.waiting.postMessage && r.waiting.postMessage('SKIP_WAITING'); } } catch (e) { }
-    location.replace(location.pathname + location.search + location.hash);
+    try { if (navigator.serviceWorker) { const r = await navigator.serviceWorker.getRegistration(); if (r) { if (r.waiting) r.waiting.postMessage && r.waiting.postMessage('SKIP_WAITING'); await r.update().catch(() => { }); } } } catch (e) { }
+    const nu = new URL(location.href); nu.searchParams.set('_u', Date.now());
+    location.replace(nu.toString());
   };
   document.body.appendChild(b);
 }
@@ -5196,12 +5251,17 @@ addEventListener('focus', verCheck);
 addEventListener('online', verCheck);
 setInterval(verCheck, 15 * 60000); setTimeout(verCheck, 3000);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+/* v134: clean update query param & dismiss theme-matched splash screen */
+try { const cu = new URL(location.href); if (cu.searchParams.has('_u')) { cu.searchParams.delete('_u'); history.replaceState(history.state, '', cu.pathname + cu.search + cu.hash); } } catch (e) { }
+const hideSplash = () => { const sp = $('appSplash'); if (!sp || sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 320); };
+setTimeout(hideSplash, 2500);
 /* fast start: show the last account's data from this phone while the cloud connects */
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
   const d = last && App.local(last.uid);
   if (last) { ACC = accCached(last.uid); if (ACC && ACC.admin) ACC = null; }   /* an old saved 'admin' copy is checked again with the server */
   if (last && d && !LOCKED()) { USER = last; S = normalize(d); accLast = accMode(); showApp(true); render(); setTimeout(pickResume, 400); setTimeout(profileCheck, 1200); }
-  else if (last && ACC) { USER = last; accLast = accMode(); showApp(true); } else { ACC = null; showApp(false); } })();
+  else if (last && ACC) { USER = last; accLast = accMode(); showApp(true); } else { ACC = null; showApp(false); }
+  setTimeout(hideSplash, 180); })();
 addEventListener('cloud-ready', () => setTimeout(openShared, 500));
 /* sticky parts sit right under the top bar */
 (() => { const top = document.querySelector('.top'); if (!top) return; const tabs = $('tabs'), set = () => { document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px'); if (tabs && tabs.offsetHeight) document.documentElement.style.setProperty('--tabh', tabs.offsetHeight + 'px'); }; set(); try { const ro = new ResizeObserver(set); ro.observe(top); tabs && ro.observe(tabs); } catch (e) { addEventListener('resize', set); } })();
