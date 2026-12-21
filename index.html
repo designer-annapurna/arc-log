@@ -136,7 +136,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-title{font-family:Anton,Impact;font-weight:400;font-size:46px;line-height:.95;letter-spacing:.3px;margin:8px 0 12px}
 .pt-hero p{color:var(--mute);margin:0;max-width:36ch;line-height:1.45}
 .pt-hero.slim{padding-bottom:6px}.pt-hero.slim .pt-title{font-size:38px;margin-bottom:6px}
-.pt-tick{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ok);color:#10140c;margin-left:12px;vertical-align:6px;box-shadow:0 0 14px rgba(142,241,74,.35)}.pt-tick svg{width:18px;height:18px}
+.pt-tick{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ok);color:#000;margin-left:12px;vertical-align:6px;box-shadow:0 0 14px rgba(142,241,74,.35)}.pt-tick svg{width:18px;height:18px}
 .pt-on{display:inline-block;color:var(--ok);font-weight:700;font-size:13px;border:1px solid #2f4a1c;background:#16210f;border-radius:999px;padding:3px 10px}
 .pt-steps{list-style:none;margin:0;padding:0;counter-reset:s}
 .pt-steps li{counter-increment:s;position:relative;padding:0 0 14px 40px}
@@ -392,12 +392,22 @@ button.note-strip:active{background:rgba(255,196,64,.16)}
 .ptg .pb-av,.ptg .ph-av{background:linear-gradient(135deg,#ffe08a,var(--gold) 45%,var(--gold2));color:#2a1d00;box-shadow:0 0 0 2px #0c0d10,0 0 0 3.5px var(--gold)}
 .ptg .tabs button[data-tab=pt][aria-current=page]{color:var(--gold)}
 .ptg .pt-title{background:linear-gradient(100deg,#fff2c4,var(--gold) 55%,var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.ptg .pt-tick{color:var(--gold)}
+.ptg .pt-tick{color:#000}
 .pt-gold-chip{display:inline-block;vertical-align:middle;font-size:11px;font-weight:900;letter-spacing:.6px;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,#ffe08a,var(--gold2));color:#2a1d00;margin-left:6px}
 .coach-card{border-color:#5a4718;background:linear-gradient(160deg,#211b0d,var(--card) 55%)}
 .cc-h{display:flex;align-items:center;gap:12px}.cc-h .sp{display:flex;flex-direction:column;min-width:0}.cc-h .sp b{font-size:17px}.cc-h .sp .small{color:var(--gold)}
 .cc-av{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:16px;color:#2a1d00;background:linear-gradient(135deg,#ffe08a,var(--gold) 50%,var(--gold2))}
 .cc-av.sm{width:34px;height:34px;font-size:12.5px}.cc-av.big{width:64px;height:64px;font-size:22px;margin:0 auto}
+/* v107: coach photo, big photo on the Coach page, social links, welcome scroll hint */
+.cc-av.pic{padding:0;overflow:hidden;background:#2a2008}.cc-av.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.cc-av.xl{width:132px;height:132px;font-size:40px;box-shadow:0 0 0 3px #15171c,0 0 0 5px var(--gold),0 10px 30px rgba(245,196,81,.25)}
+.cc-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 0 4px}.cc-hero b{font-size:20px;margin-top:12px}.cc-hero .small{color:var(--gold)}
+.cc-soc{display:flex;gap:8px;margin-top:12px}.cc-so{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:12px;border:1px solid var(--line);background:#121317;color:var(--ink);text-decoration:none;font-size:12px;font-weight:600}
+.cc-so-ic{width:22px;height:22px;display:block}.cc-so-ic svg{width:22px;height:22px;display:block}.cc-so.soc-yt .cc-so-ic{color:#ff3d3d}.cc-so.soc-ig .cc-so-ic{color:#e95caa}.cc-so.soc-fb .cc-so-ic{color:#4c8dff}
+.wel-box{position:relative;margin:0 0 16px}.wel .wel-box .wel-tx{margin:0;max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain}
+.wel-more{position:absolute;left:1px;right:1px;bottom:1px;height:58px;border-radius:0 0 12px 12px;background:linear-gradient(rgba(15,16,19,0),#0f1013 72%);display:flex;align-items:flex-end;justify-content:center;gap:6px;padding-bottom:7px;pointer-events:none;font-size:12.5px;font-weight:700;color:var(--gold)}
+.wel-more[hidden]{display:none}.wel-arr{display:inline-block;animation:welB 1.2s ease-in-out infinite}@keyframes welB{50%{transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.wel-arr{animation:none}}
 .cc-end{margin:12px 0 0;font-size:13.5px;color:var(--mute)}.cc-end b{color:var(--ink)}
 .cc-msg{margin-top:12px;padding:12px;border-radius:12px;background:#0f1013;border:1px solid var(--line)}.cc-msg.new{border-color:var(--gold)}
 .cc-lab{margin:0 0 6px;font-size:12.5px;color:var(--mute)}.cc-lab b{color:var(--ink)}
@@ -1050,11 +1060,11 @@ body.touring{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 </style>
 
-<script src="imgs.js?v=106"></script>
-<script src="howto.js?v=106"></script>
-<script src="howto_en.js?v=106"></script>
-<script src="i18n.js?v=106"></script>
-<script src="app.js?v=106"></script>
-<script type="module" src="cloud.js?v=106"></script>
+<script src="imgs.js?v=107"></script>
+<script src="howto.js?v=107"></script>
+<script src="howto_en.js?v=107"></script>
+<script src="i18n.js?v=107"></script>
+<script src="app.js?v=107"></script>
+<script type="module" src="cloud.js?v=107"></script>
 </body>
 </html>

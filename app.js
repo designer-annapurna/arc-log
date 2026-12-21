@@ -396,6 +396,7 @@ const App = {
   loggedOut() { S = null; USER = null; ACC = null; PT = null; PTD = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
   profileErr: (n, a, g, ph) => profileErr(n, a, g, ph), normPhone: x => normPhone(x),
+  setCoachPic: p => setCoachPic(p),
   toast: m => toast(m), modal: (h, c) => modal(h, c), ask: (t, y, d) => ask(t, y, d), esc: x => esc(x)
 };
 window.App = App;
@@ -1696,8 +1697,8 @@ function ptSecHtml(PTSEC, o) {
     return (dt || `<div class="card pt-empty"><span aria-hidden="true">🍽</span><p class="small mute" style="margin:0">${dfDone() ? L('Abhinav aapka diet plan bana rahe hain. Plan aate hi yahan dikhega.', 'Abhinav is making your diet plan. It shows here as soon as it is ready.') : L('Pehle neeche diet form bharo. Usi se Abhinav aapka diet plan banayenge.', 'First fill the diet form below. Abhinav makes your diet plan from it.')}</p></div>`) + dietFormCardHtml(ro); }
   if (PTSEC === 'prog') return measCard() + monthCard() + msCard();
   if (PTSEC === 'rep') return ptReportCard() + ptCiCard(hist, a) + ptFormCard(a, ro) + (dfDone() ? dietFormCardHtml(ro) : '');
-  /* coach: his card (plan end, welcome, latest note, WhatsApp) */
-  return coachCard();
+  /* coach: his card (big photo, plan end, welcome, latest note, social links, WhatsApp) */
+  return coachCard(true);
 }
 /* PT home: reports Abhinav writes after the form and after each Sunday check-in (newest first) */
 function ptReportCard() {
@@ -1715,7 +1716,7 @@ function ptReportCard() {
       return top.map(one).join('') + (showForm ? one('form', top.length) : '') + (!showForm && old.length ? `<details class="rp-old"><summary>${L(`Purani reports (${old.length})`, `Older reports (${old.length})`)}</summary>${old.map(k => one(k, 1)).join('')}</details>` : ''); })()}</div>`;
 }
 /* ---------- v98: coach touch (E), progress proof (F), plan end date + PT gold look (G), privacy ----------
-   pt/{uid}.welcome = { text, at, by }: the coach's welcome message (admin writes), shown once as a popup and on the coach card.
+   pt/{uid}.welcome = { text, textEn (v107, optional English copy), at, by }: the coach's welcome message (admin writes), shown once as a popup and on the coach card.
    pt/{uid}/cnotes/{workoutId} = { text, at, by }: the coach's note on one finished workout (admin writes; History + coach card).
    pt/{uid}/meas/{YYYY-MM} = { weightKg, waistCm, chestCm, hipsCm, armCm, thighCm, fatPct, note, at, updatedAt }: monthly body measurements (client writes). */
 const ym = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -1768,10 +1769,20 @@ Here is what you get in PT:
 📊 A monthly report card and milestones, so your progress is easy to see
 
 Keep logging your workouts in the app; I'll keep an eye on everything. Any questions, just WhatsApp me. Let's get started! 💪`); };
-function welOf() { const W = PT && PT.doc && PT.doc.welcome; if (W && W.text) return W; if (!isPT() || !PT || lsNum('arclog_nodefwel')) return null; /* arclog_nodefwel: set only by the test harness */ return { text: welDefTxt(), at: (ACC && ACC.ptAt) || 1, def: true }; }
+function welOf() { const W = PT && PT.doc && PT.doc.welcome; if (W && W.text) return window.LANG === 'en' && W.textEn ? { ...W, text: W.textEn } : W;   /* v107: English copy when the coach wrote one */ if (!isPT() || !PT || lsNum('arclog_nodefwel')) return null; /* arclog_nodefwel: set only by the test harness */ return { text: welDefTxt(), at: (ACC && ACC.ptAt) || 1, def: true }; }
 const cnOf = id => (PT && PT.cnotes && PT.cnotes[String(id)]) || null;
 const cnList = () => Object.entries((PT && PT.cnotes) || {}).map(([id, v]) => ({ id, ...v })).filter(x => x.text).sort((a, b) => (b.at || 0) - (a.at || 0));
-function coachCard() {
+/* v107: coach photo (admin app → config/app.coachPic, a small JPEG as a data URL); the AV initials when there is none */
+let COACH_PIC = (() => { try { return localStorage.getItem('arclog_coachpic') || ''; } catch (e) { return ''; } })();
+const picOk = p => typeof p === 'string' && p.length < 400000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p);
+if (!picOk(COACH_PIC)) COACH_PIC = '';
+const coachAv = (cls = '') => `<span class="cc-av${cls ? ' ' + cls : ''}${COACH_PIC ? ' pic' : ''}" aria-hidden="true">${COACH_PIC ? `<img src="${esc(COACH_PIC)}" alt="">` : 'AV'}</span>`;
+function setCoachPic(p) { const v = picOk(p) ? p : ''; if (v === COACH_PIC) return; COACH_PIC = v;
+  try { v ? localStorage.setItem('arclog_coachpic', v) : localStorage.removeItem('arclog_coachpic'); } catch (e) { }
+  if (S && tab === 'pt' && !document.querySelector('.modal') && !TOUR && !ptDirty()) render(); }
+/* v107: the coach's social links, after his message */
+const ccSoc = () => `<div class="cc-soc">${SOCIAL.map(x => `<a class="cc-so soc-${x.k}" href="${x.url}" target="_blank" rel="noopener noreferrer"><span class="cc-so-ic">${x.ic}</span><span>${x.name}</span></a>`).join('')}</div>`;
+function coachCard(big) {
   const W = welOf(), N = cnList(), last = N[0], seenK = 'arclog_cnseen_' + USER.uid, isNew = !!last && last.at > lsNum(seenK);
   if (last) lsPut(seenK, last.at);
   const w = last && S.workouts.find(x => String(x.id) === last.id), end = planEndTxt();
@@ -1780,9 +1791,10 @@ function coachCard() {
       <div class="cc-acts">${w ? `<button class="btn alt sm" data-a="ccW" data-id="${esc(last.id)}" type="button">${L('Workout dekho', 'Open workout')}</button>` : ''}${N.length > 1 ? `<button class="linkb" data-a="ccAll" type="button">${L(`Saare notes (${N.length})`, `All notes (${N.length})`)}</button>` : ''}${W ? `<button class="linkb" data-a="ccWel" type="button">${L('Welcome message', 'Welcome message')}</button>` : ''}</div></div>`
     : W ? `<div class="cc-msg"><p class="cc-lab">👋 ${L('Welcome message', 'Welcome message')}</p><p class="cc-tx" data-noi18n>${esc(W.text)}</p></div>`
     : `<p class="small mute cc-empty">${L('Abhinav aapke workouts dekhte rahenge aur yahan notes likhenge.', 'Abhinav will look at your workouts and leave notes here.')}</p>`;
-  return `<div class="card coach-card"><div class="cc-h"><span class="cc-av" aria-hidden="true">AV</span><span class="sp"><b>Abhinav Vyas</b><span class="small">${L('Aapke coach', 'Your coach')}</span></span><span class="pt-gold-chip">PT</span></div>
+  return `<div class="card coach-card${big ? ' cc-big' : ''}">${big ? `<div class="cc-hero">${coachAv('xl')}<b>Abhinav Vyas</b><span class="small">${L('Aapke coach', 'Your coach')} · <span class="pt-gold-chip">PT</span></span></div>`
+      : `<div class="cc-h">${coachAv()}<span class="sp"><b>Abhinav Vyas</b><span class="small">${L('Aapke coach', 'Your coach')}</span></span><span class="pt-gold-chip">PT</span></div>`}
     ${end ? `<p class="cc-end">📅 ${L('Aapka plan', 'Your plan')}: <b>${esc(end)}</b></p>` : ''}
-    ${msg}${waBtn('coach', 'alt cc-wa')}</div>`;
+    ${msg}${ccSoc()}${waBtn('coach', 'alt cc-wa')}</div>`;
 }
 function cnSheet() {
   const N = cnList();
@@ -1793,8 +1805,12 @@ function cnSheet() {
 }
 function welcomeSheet() {
   const W = welOf(); if (!W) return;
-  modal(`<div class="wel"><span class="cc-av big" aria-hidden="true">AV</span><p class="h" style="margin:10px 0 2px">${L('Abhinav ka message', 'A message from Abhinav')}</p><p class="small mute" style="margin:0 0 12px">${L('Aapke coach', 'Your coach')}${W.at && !W.def ? ' · ' + accDate(W.at) : ''}</p>
-    <p class="wel-tx" data-noi18n>${esc(W.text)}</p><button class="btn wide" data-a="ok" type="button">${L('Chalo shuru karein 💪', "Let's start 💪")}</button></div>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
+  const { m } = modal(`<div class="wel">${coachAv('big')}<p class="h" style="margin:10px 0 2px">${L('Abhinav ka message', 'A message from Abhinav')}</p><p class="small mute" style="margin:0 0 12px">${L('Aapke coach', 'Your coach')}${W.at && !W.def ? ' · ' + accDate(W.at) : ''}</p>
+    <div class="wel-box"><p class="wel-tx" data-noi18n tabindex="0">${esc(W.text)}</p><span class="wel-more" hidden>${L('Neeche scroll karo', 'Scroll down')} <span class="wel-arr" aria-hidden="true">↓</span></span></div>
+    <button class="btn wide" data-a="ok" type="button">${L('Chalo shuru karein 💪', "Let's start 💪")}</button></div>`, (e, close) => { if (e.target.closest('[data-a=ok]')) close(); });
+  /* v107: a long message scrolls inside its box; the hint shows until the end is reached */
+  const tx = m.querySelector('.wel-tx'), hint = m.querySelector('.wel-more'), upd = () => { hint.hidden = tx.scrollHeight - tx.scrollTop - tx.clientHeight < 8; };
+  tx.addEventListener('scroll', upd, { passive: true }); requestAnimationFrame(upd); setTimeout(upd, 400);
 }
 /* the welcome message pops up once when it arrives (and again only if the coach changes it) */
 function welcomeCheck() {
@@ -3299,7 +3315,7 @@ function vDetail() {
       <div class="det-stats"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(w)}</b><span>💪 Sets</span></div><div><b>${bigStat(w)[0]}</b><span>${bigStat(w)[2]} ${bigStat(w)[1]}</span></div></div>
     </section>
     ${(w.prs || []).length ? `<div class="det-prs"><b>🏆 Naye record</b>${w.prs.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
-    ${cn ? `<div class="card cn-card"><div class="cn-h"><span class="cc-av sm" aria-hidden="true">AV</span><span class="sp"><b>${L('Abhinav ka note', 'Note from Abhinav')}</b><span class="small mute">${cn.at ? accDate(cn.at) : ''}</span></span></div><p class="cn-tx" data-noi18n>${esc(cn.text)}</p></div>` : ''}
+    ${cn ? `<div class="card cn-card"><div class="cn-h">${coachAv('sm')}<span class="sp"><b>${L('Abhinav ka note', 'Note from Abhinav')}</b><span class="small mute">${cn.at ? accDate(cn.at) : ''}</span></span></div><p class="cn-tx" data-noi18n>${esc(cn.text)}</p></div>` : ''}
     <div class="det-list">${(SID = ssInfo(w.items)) && w.items.map((it, k) => { const ex = exById(it.ex), done = it.sets.filter(x => x.done), T = exType(ex);
       const key = s => setKey(T, s), best = done.reduce((a, s) => !a || key(s) > key(a) ? s : a, null);
       return `<div class="card det-ex${SID[k] && !SID[k].last ? ' ss-join' : ''}${ssCls(SID[k])}"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>${SID[k] ? ' ' + ssChip(SID[k], k, false) : ''}<br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)} · ${done.length}/${it.sets.length} sets</span></span></div>
@@ -3702,8 +3718,6 @@ function vMore() {
       <button class="btn alt wide" data-a="tour" type="button">${L('▶ Tour dekho', '▶ Watch the tour')}</button>${isPT() ? `<button class="btn alt wide" data-a="ptTourM" type="button" style="margin-top:8px">${L('▶ PT tour dekho', '▶ Watch the PT tour')}</button>` : ''}</div>
     <div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 10px">Workout chal raha ho tab bhi apne saved workouts yahan se share kar sakte ho.</p>
       <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>`}
-    <div class="card"><p class="h" style="margin-top:0">Account</p><p class="small mute" style="margin:0 0 10px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
-      <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>
     ${ACC && ACC.adminLink ? `<div class="card"><p class="h" style="margin-top:0">🛠 Admin app</p><p class="small mute" style="margin:0 0 10px">Clients approve karna, plan dena aur exercises badalna. Ise alag app ki tarah install bhi kar sakte ho.</p>
       <a class="btn alt wide" href="https://admin.theabhinavarc.com/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Admin app kholo</a></div>` : ''}
     ${socialCard()}
@@ -3711,7 +3725,9 @@ function vMore() {
       <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
     <div class="card"><p class="h" style="margin-top:0">${L('Privacy', 'Privacy')}</p><p class="small mute" style="margin:0 0 10px">${L('Aapka data kaun dekh sakta hai, kya save hota hai aur use kaise mitayein.', 'Who can see your data, what is saved and how to delete it.')}</p>
       <button class="btn alt wide" data-a="privacy" type="button">🔒 ${L('Privacy note padho', 'Read the privacy note')}</button></div>
-    ${installCard()}`;
+    ${installCard()}
+    <div class="card more-acc"><p class="h" style="margin-top:0">Account</p><p class="small mute" style="margin:0 0 10px;word-break:break-all">${esc(USER ? USER.email : '')}</p>
+      <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>`;   /* v107: Logout is the last thing on More (owner) */
   view.onclick = e => { const b = e.target.closest('[data-rest],[data-a],[data-os]'); if (!b) return;
     if (b.dataset.a === 'privacy') return go('more', 'privacy');
     if (b.dataset.a === 'lang') { if (b.dataset.l !== LANG) window.setLang(b.dataset.l); return; }
@@ -3727,7 +3743,12 @@ function vMore() {
     if (b.dataset.rest) { S.settings.rest = +b.dataset.rest; save(); render(); }
     if (b.dataset.a === 'exp') { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `arc-log-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
-    if (b.dataset.a === 'logout') ask('Logout karna hai? Data account me safe rahega.', () => window.cloudLogout && window.cloudLogout());
+    if (b.dataset.a === 'logout') {   /* v107: logout also clears this phone's copy (cloud.js), so say what that means */
+      let drafts = false; try { drafts = Object.keys(localStorage).some(k => k.startsWith('arclog_ptd_' + USER.uid)); } catch (e) { }
+      const msg = window.cloudUnsaved && window.cloudUnsaved() ? 'Logout karna hai? Kuch badlav abhi account me nahi gaye. Pehle internet on karke thoda ruko, warna wo badlav kho sakte hain.'
+        : drafts ? 'Logout karna hai? Data account me safe hai, par adhoore PT form drafts is phone se hat jayenge.'
+        : 'Logout karna hai? Data account me safe hai. Is phone se aapki copy hata di jayegi.';
+      ask(msg, () => window.cloudLogout && window.cloudLogout(), !!(window.cloudUnsaved && window.cloudUnsaved())); }
     if (b.dataset.a === 'delAcc') window.cloudDelete && window.cloudDelete();
     if (b.dataset.a === 'reset') ask('Saari history aur saved workouts hamesha ke liye mit jayenge. Pakka?', () => { S = fresh(); save(); render(); toast('Data mita diya'); }, true); };
   if ($('restOn')) $('restOn').onchange = e => { S.settings.restOn = e.target.checked; if (!e.target.checked) stopRest(); save(); render(); };

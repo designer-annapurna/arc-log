@@ -7,7 +7,7 @@ const FB = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(FB + 'firebase-app.js');
 const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } = await import(FB + 'firebase-auth.js');
-const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, getDocFromServer, writeBatch, setDoc, updateDoc, increment, onSnapshot, serverTimestamp, query, where, documentId } = await import(FB + 'firebase-firestore.js');
+const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, getDocFromServer, writeBatch, setDoc, updateDoc, increment, onSnapshot, serverTimestamp, query, where, documentId, terminate, clearIndexedDbPersistence } = await import(FB + 'firebase-firestore.js');
 const ADMIN = 'adv12rocks@gmail.com';
 
 const app = initializeApp({
@@ -136,6 +136,7 @@ async function load(user) {
   else {
     const cur = App.getS(), same = cur && JSON.stringify([cur.workouts, cur.runs]) === JSON.stringify([workouts, runs]) && metaOf(cur) === synced.meta;
     if (!same) App.setS(cloud, !!cur); loaded = true;
+    if (!timer && !pending) lsSet(DIRTYK(uid), null);   /* v107: the phone now holds exactly the account's copy */
   }
   if (ckFix && App.accMode() === 'full' && !timer) timer = setTimeout(push, 1500);   /* write the counts / hashes the next load checks */
   showStatus();
@@ -153,7 +154,8 @@ const isAdminUser = u => (u.email || '').toLowerCase() === ADMIN && u.emailVerif
    it only gets a link to the admin app on the More page. The admin work itself happens in the admin app. */
 const adminLink = () => !!auth.currentUser && isAdminUser(auth.currentUser);
 const accFrom = d => ({ adminLink: adminLink(), status: d.status || 'pending', pt: !!d.isPTClient, ptAt: d.ptAt && d.ptAt.toMillis ? d.ptAt.toMillis() : +d.ptAt || 0, unlimited: !!d.unlimited, exp: d.expiresAt || null, name: d.name || '', phone: d.phone || '', phoneAt: +d.phoneAt || 0, age: d.age || null, gender: d.gender || '', wa: WA });
-async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app')); WA = (c.exists() && String(c.data().wa || '').replace(/\D/g, '')) || WA_DEFAULT; } catch (e) { } }
+async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app')); WA = (c.exists() && String(c.data().wa || '').replace(/\D/g, '')) || WA_DEFAULT;
+  App.setCoachPic(c.exists() ? c.data().coachPic || '' : ''); } catch (e) { } }   /* v107: coach photo from the admin app */
 function afterAccess(user) {
   const m = App.accMode(), canRead = m === 'full' || m === 'ro';
   if (canRead && !readOk) { readOk = true; load(user); }
@@ -260,7 +262,7 @@ window.cloudPT = {
     const [cn, ms] = await Promise.all([getDocs(collection(db, 'pt', u.uid, 'cnotes')).catch(() => null), getDocs(collection(db, 'pt', u.uid, 'meas')).catch(() => null)]);
     const x = d.exists() ? d.data() : null;
     return { doc: x ? { a: x.a || null, submittedAt: msOf(x.submittedAt), updatedAt: msOf(x.updatedAt), requestAt: msOf(x.requestAt), requestNote: x.requestNote || '',
-        welcome: x.welcome && x.welcome.text ? { text: String(x.welcome.text).slice(0, 1500), at: msOf(x.welcome.at) } : null } : null,
+        welcome: x.welcome && x.welcome.text ? { text: String(x.welcome.text).slice(0, 1500), textEn: x.welcome.textEn ? String(x.welcome.textEn).slice(0, 1500) : '', at: msOf(x.welcome.at) } : null } : null,
       cnotes: cn ? Object.fromEntries(cn.docs.map(r => { const v = r.data(); return [r.id, { text: String(v.text || '').slice(0, 1000), at: msOf(v.at) }]; }).filter(([, v]) => v.text)) : undefined,
       meas: ms ? ms.docs.map(r => { const v = r.data(); return { ...v, id: r.id, at: msOf(v.at), updatedAt: msOf(v.updatedAt) }; }).sort((a, b) => a.id < b.id ? -1 : 1) : undefined,
       checks: cs.docs.map(c => { const v = c.data(); return { ...v, id: c.id, at: msOf(v.at), updatedAt: msOf(v.updatedAt) }; }).sort((a, b) => a.id < b.id ? -1 : 1),
@@ -312,9 +314,26 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && auth.currentUser && readOk && loaded && !timer && !pending && navigator.onLine && !(App.busy && App.busy())) load(auth.currentUser);
 });
 
-window.cloudLogout = async () => { clearTimeout(timer); if (timer) push(); timer = null; if (accUnsub) { accUnsub(); accUnsub = null; }
-  const u = auth.currentUser; if (u) try { localStorage.removeItem(SID(u.uid)); } catch (e) { }
-  await signOut(auth); };
+/* v107: Logout also removes this account's copy from the phone (a shared phone must not show the last person's workouts or health forms).
+   Only when everything already reached the account: if changes are still waiting (no internet) nothing is removed, and the logout question warns about it. */
+window.cloudUnsaved = () => !!(timer || pending || (uidNow && lsGet(DIRTYK(uidNow))));
+const wipeLocal = uid => {
+  try { const ls = [], ss = [];   /* list the keys first: removing while walking key(i) can skip keys */
+    for (let i = 0; i < localStorage.length; i++) ls.push(localStorage.key(i));
+    for (let i = 0; i < sessionStorage.length; i++) ss.push(sessionStorage.key(i));
+    ls.filter(k => k && (k.includes(uid) || k === 'arclog_pending_profile' || k === 'arclog_last')).forEach(k => localStorage.removeItem(k));
+    ss.filter(k => k && k.startsWith('arc_') && k !== 'arc_kicked').forEach(k => sessionStorage.removeItem(k)); } catch (e) { }
+};
+window.cloudLogout = async () => { const had = !!timer; clearTimeout(timer); timer = null; if (had) push();
+  for (let i = 0; i < 60 && pending; i++) await new Promise(r => setTimeout(r, 100));     /* up to 6 s for the last save to finish */
+  if (accUnsub) { accUnsub(); accUnsub = null; }
+  const u = auth.currentUser, uid = u && u.uid, clean = !!uid && !pending && !lsGet(DIRTYK(uid));
+  if (uid) try { localStorage.removeItem(SID(uid)); } catch (e) { }
+  await signOut(auth);
+  if (!clean) return;
+  wipeLocal(uid);
+  try { await terminate(db); await clearIndexedDbPersistence(db); } catch (e) { }       /* Firestore's own offline copy */
+  location.reload(); };
 
 /* ---------- account delete ---------- */
 window.cloudDelete = () => {

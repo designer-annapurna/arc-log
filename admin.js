@@ -48,7 +48,7 @@ function routeFromState(st) {
 }
 
 /* the built-in exercise list is read straight out of the app's own code, so both always match */
-const src = await (await fetch('app.js?v=106', { cache: 'no-cache' })).text();
+const src = await (await fetch('app.js?v=107', { cache: 'no-cache' })).text();
 const a = src.indexOf('const MUSCLES'), b = src.indexOf('/* end of library */');
 const { MUSCLES, LIB: LIB0 } = new Function(src.slice(a, b) + '\nreturn { MUSCLES, LIB };')();
 const LIB = LIB0.filter(e => !e.hidden);
@@ -92,6 +92,7 @@ function render() {
    A new user creates their own "pending" record on first login. Days are counted from the approval moment.
    The Firestore rules let a client read their data only while status is active, and write only till expiresAt. */
 const WA_DEFAULT = '916375996245';
+let COACH_PIC = '';   /* v107: coach photo for the clients' coach card (config/app.coachPic) */
 let CL = [], CLOG = [], NOTES = new Map(), WA = WA_DEFAULT, ctab = 'pending', cq = '', clErr = '', PAGE = null;
 const WCACHE = new Map();   /* uid → { ws, runs, custom } workouts read for the client page */
 const tsMs = x => !x ? null : typeof x === 'number' ? x : x.toMillis ? x.toMillis() : x.seconds != null ? x.seconds * 1000 : null;
@@ -131,7 +132,7 @@ async function loadCl() {
       getDoc(doc(db, 'config', 'app')).catch(() => null), getDocs(collection(db, 'admin_notes')).catch(() => null), loadPT().catch(() => { PTM = new Map(); }), loadPay()]);
     CL = a.docs.map(d => { const x = d.data(); return { id: d.id, ...x, exp: tsMs(x.expiresAt), req: tsMs(x.requestedAt), upd: tsMs(x.updatedAt), del: tsMs(x.deletedAt), from: tsMs(x.planFrom) || tsMs(x.approvedAt) }; });
     CLOG = l ? l.docs.map(d => ({ id: d.id, ...d.data() })) : [];
-    WA = (c && c.exists() && String(c.data().wa || '')) || WA_DEFAULT;
+    WA = (c && c.exists() && String(c.data().wa || '')) || WA_DEFAULT; COACH_PIC = (c && c.exists() && c.data().coachPic) || '';
     NOTES = new Map(n ? n.docs.map(d => [d.id, d.data()]) : []);
   } catch (x) { CL = []; clErr = x && x.code === 'permission-denied' ? 'Clients padhne ki permission nahi mili. Firebase console me naye rules publish karo.' : 'Clients load nahi hue. Internet check karke ↻ dabao.'; }
   freezeNames();
@@ -277,6 +278,7 @@ function vMore() {
       <button class="mrow" type="button" data-go="ex"><span class="mic">${svg('<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>')}</span><span class="sp"><b>Exercise library</b><span class="meta">${all.filter(r => r.status !== 'deleted').length} exercises · nayi jodo, naam ya photo badlo</span></span>${I.chev}</button>
       <button class="mrow" type="button" data-go="rec"><span class="mic">${svg('<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/>')}</span><span class="sp"><b>Exercise badlav ka record</b><span class="meta">${LOG.length} entries</span></span>${I.chev}</button>
       <button class="mrow" type="button" data-wa><span class="mic">${I.wa}</span><span class="sp"><b>Clients ke liye WhatsApp number</b><span class="meta">${WA ? '+' + esc(WA) : 'Set nahi hai'}</span></span>${I.chev}</button>
+      <button class="mrow" type="button" data-cp><span class="mic cp-mic">${COACH_PIC ? `<img src="${esc(COACH_PIC)}" alt="">` : svg('<circle cx="12" cy="9" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')}</span><span class="sp"><b>Coach photo</b><span class="meta">${COACH_PIC ? 'Lagi hai · clients ke coach card par dikhti hai' : 'Nahi lagi · abhi AV dikhta hai'}</span></span>${I.chev}</button>
       <button class="mrow" type="button" data-logout><span class="mic out">${svg('<path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/>')}</span><span class="sp"><b>Logout</b><span class="meta brk">${esc((USER && USER.email) || '')}</span></span></button>
     </div>`;
 }
@@ -400,19 +402,22 @@ Workouts app mein log karte rehna, main sab dekhta rahunga. Koi bhi sawaal ho to
 function welSheet(c, after) {
   const P = ptDoc(c), W = P && P.welcome && P.welcome.text ? P.welcome : null;
   const { m, close } = sheet(`<h2>Welcome message</h2><p class="meta">${W ? 'Badloge to client ko dobara popup me dikhega.' : 'Abhi client ko ye default message dikh raha hai. Badal ke save karoge to naya message ek baar popup me dikhega, phir coach card par rahega.'}</p>
-    <textarea class="in rp-in" maxlength="1500" rows="10" aria-label="Welcome message">${esc(W ? W.text : WEL_DEF(c))}</textarea>
-    <p class="meta rp-n"></p><p class="err" role="alert"></p>
+    <label class="l" for="welHi">Hinglish message</label><textarea class="in rp-in" id="welHi" maxlength="1500" rows="9" aria-label="Welcome message (Hinglish)">${esc(W ? W.text : WEL_DEF(c))}</textarea>
+    <p class="meta rp-n"></p>
+    <label class="l" for="welEn" style="margin-top:10px">English message <span class="meta">(zaroori nahi)</span></label><textarea class="in rp-in" id="welEn" maxlength="1500" rows="6" aria-label="Welcome message (English)" placeholder="Jo client app English me chalate hain, unhe ye dikhega. Khaali chhodo to unhe bhi Hinglish wala dikhega.">${esc(W && W.textEn ? W.textEn : '')}</textarea>
+    <p class="err" role="alert"></p>
     <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok>Save karo</button></div>
     ${W ? '<button class="btn alt wide" type="button" data-del style="margin-top:8px">Default message wapas lagao</button>' : ''}`);
-  const ta = m.querySelector('textarea'), n = m.querySelector('.rp-n'), err = m.querySelector('.err'); const cnt = () => { n.textContent = `${ta.value.length}/1500`; }; cnt(); ta.oninput = () => { cnt(); err.textContent = ''; };
+  const ta = m.querySelector('#welHi'), en = m.querySelector('#welEn'), n = m.querySelector('.rp-n'), err = m.querySelector('.err'); const cnt = () => { n.textContent = `${ta.value.length}/1500`; }; cnt(); ta.oninput = () => { cnt(); err.textContent = ''; }; en.oninput = () => { err.textContent = ''; };
   m.addEventListener('click', async e => {
     const ok = e.target.closest('[data-ok]'), del = e.target.closest('[data-del]'); if (!ok && !del) return;
-    const text = del ? '' : ta.value.trim(); if (!del && text.length < 5) { err.textContent = 'Message me kuch likho (kam se kam 5 akshar).'; return; }
-    if (!del && !W && text === WEL_DEF(c).trim()) { close(); return toast('Default message hi chal raha hai'); }
+    const text = del ? '' : ta.value.trim(), textEn = del ? '' : en.value.trim(); if (!del && text.length < 5) { err.textContent = 'Message me kuch likho (kam se kam 5 akshar).'; return; }
+    if (!del && textEn && textEn.length < 5) { err.textContent = 'English message bahut chhota hai (kam se kam 5 akshar), ya khaali chhodo.'; return; }
+    if (!del && !W && text === WEL_DEF(c).trim() && !textEn) { close(); return toast('Default message hi chal raha hai'); }
     (ok || del).disabled = true;
-    try { const welcome = text ? { text, at: serverTimestamp(), by: USER.email } : null;
+    try { const welcome = text ? { text, textEn: textEn || null, at: serverTimestamp(), by: USER.email } : null;   /* textEn: null clears an old English copy (merge keeps map keys) */
       await setDoc(doc(db, 'pt', c.id), { welcome }, { merge: true });
-      PTM.set(c.id, { ...(ptDoc(c) || {}), welcome: text ? { text, at: now() } : null });
+      PTM.set(c.id, { ...(ptDoc(c) || {}), welcome: text ? { text, ...(textEn ? { textEn } : {}), at: now() } : null });
       toast(text ? 'Welcome message save ho gaya ✓ Client ko popup me dikhega.' : 'Default welcome message wapas laga diya'); close(); if (after) after(); else ptRe(c); }
     catch (x) { (ok || del).disabled = false; err.textContent = x && x.code === 'permission-denied' ? 'Permission nahi mili: naye Firestore rules publish karo.' : 'Save nahi hua. Internet check karke dobara try karo.'; } });
 }
@@ -1532,6 +1537,37 @@ function waSheet() {
     try { await setDoc(doc(db, 'config', 'app'), { wa: n }, { merge: true }); WA = n || WA_DEFAULT; close(); toast(n ? 'Number save ho gaya ✓' : 'Default number wapas laga diya'); render(); }
     catch (x) { ok.disabled = false; $('waErr').textContent = 'Save nahi hua. Rules publish hue? Internet check karo.'; } });
 }
+/* v107: coach photo. Cut to a square, 360 px, JPEG (about 20-40 KB) and kept in config/app.coachPic, so it needs no file storage. */
+function picFrom(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onerror = () => rej(new Error('read'));
+    r.onload = () => { const img = new Image(); img.onerror = () => rej(new Error('img'));
+      img.onload = () => { const S = 360, k = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = S;
+        const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+        g.drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, S, S); res(c.toDataURL('image/jpeg', 0.85)); };
+      img.src = r.result; };
+    r.readAsDataURL(file); });
+}
+function cpSheet() {
+  let pic = COACH_PIC;
+  const { m, close } = sheet(`<h2>Coach photo</h2><p class="meta">Clients ke PT tab me coach card par, Coach page par (badi) aur welcome message me dikhegi. Chehra beech me ho to sabse achha.</p>
+    <div class="cp-prev"><span class="cp-av">${pic ? `<img src="${esc(pic)}" alt="Coach photo">` : 'AV'}</span></div>
+    <label class="btn alt wide cp-pick">📷 Photo chuno<input type="file" id="cpF" accept="image/*" hidden></label>
+    <p class="err" id="cpErr" role="alert"></p>
+    <div class="two"><button class="btn alt" type="button" data-x>Band karo</button><button class="btn" type="button" data-ok disabled>Save karo</button></div>
+    ${COACH_PIC ? '<button class="btn alt wide" type="button" data-del style="margin-top:8px">Photo hatao</button>' : ''}`);
+  const ok = m.querySelector('[data-ok]'), err = t => { $('cpErr').textContent = t; };
+  $('cpF').onchange = async () => { const f = $('cpF').files[0]; err(''); if (!f) return;
+    if (!/^image\//.test(f.type)) return err('Sirf photo (JPG / PNG) chuno.');
+    if (f.size > 20 * 1024 * 1024) return err('Photo bahut badi hai (20 MB se kam chuno).');
+    try { pic = await picFrom(f); m.querySelector('.cp-av').innerHTML = `<img src="${esc(pic)}" alt="Coach photo">`; ok.disabled = pic === COACH_PIC; }
+    catch (x) { err('Ye photo khul nahi payi. Doosri photo chuno.'); } };
+  m.addEventListener('click', async e => {
+    const del = e.target.closest('[data-del]'); if (!del && !e.target.closest('[data-ok]')) return;
+    const v = del ? '' : pic; (del || ok).disabled = true;
+    try { await setDoc(doc(db, 'config', 'app'), { coachPic: v, coachPicAt: now() }, { merge: true }); COACH_PIC = v; close();
+      toast(v ? 'Coach photo lag gayi ✓ Clients ko agli baar app kholne par dikhegi.' : 'Photo hata di'); render(); }
+    catch (x) { (del || ok).disabled = false; err(x && x.code === 'permission-denied' ? 'Permission nahi mili.' : 'Save nahi hua. Internet check karke dobara try karo.'); } });
+}
 function vEx() {
   const all = rows(), ws = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = all.filter(r => (mus === 'All' || r.muscle === mus) && ws.every(w => (r.name + ' ' + r.equip).toLowerCase().includes(w)))
@@ -1608,7 +1644,7 @@ main.addEventListener('click', async e => {
   if (e.target.closest('[data-gopay]')) { tab = 'pay'; payMonth = null; render(); return scrollTo(0, 0); }
   if (tab === 'pay') { const pm = e.target.closest('[data-pm]'); if (pm && !pm.disabled) { payMonth = new Date(payMonth.getFullYear(), payMonth.getMonth() + +pm.dataset.pm, 1); return vPay(); }
     const r = e.target.closest('[data-pay]'); if (r) { const p = PAY.find(x => x.id === r.dataset.pay); if (p) paySheet(p, null); } return; }
-  if (tab === 'more') { if (e.target.closest('[data-wa]')) return waSheet(); if (e.target.closest('[data-logout]')) return $('out').click(); return; }
+  if (tab === 'more') { if (e.target.closest('[data-wa]')) return waSheet(); if (e.target.closest('[data-cp]')) return cpSheet(); if (e.target.closest('[data-logout]')) return $('out').click(); return; }
   if (tab === 'cl') { const t = e.target.closest('[data-ct]'); if (t) { ctab = t.dataset.ct; vCl(); return scrollTo(0, 0); }
     const r = e.target.closest('[data-c]'); if (r) return openClient(r.dataset.c);
     if (e.target.closest('[data-wa]')) return waSheet();
