@@ -2574,162 +2574,234 @@ async function storyImage(r) {
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
-/* v127: 100% client-side Workout Photo + Stats Overlay Studio (1080×1920 PNG export) */
+/* v128: Pro client-side Story Overlay Studio (6 paid-app-grade overlays, multi-touch pinch/rotate/drag on both photo & overlay, transparent sticker PNG export) */
 async function storyOverlayStudio(r) {
-  try { await document.fonts.load('80px Anton'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
+  try { await document.fonts.load('80px Anton'); await document.fonts.load('800 40px "Fira Sans"'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
   const lg = r.log;
   const wName = String(r.name || 'Workout').trim().toUpperCase();
   const wDate = lg ? new Date(lg.start).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase() : '';
   const sets = r.items.reduce((a, it) => a + (+it.sets || 0), 0);
   const dur = lg ? fmtDur((lg.end - lg.start) / 1000) : '';
-  const vol = lg && volOf(lg) ? kg(volOf(lg)) : '';
+  const volNum = lg ? volOf(lg) : 0;
+  const vol = volNum ? kg(volNum) : '';
+  const muscles = [...new Set(r.items.map(it => exById(it.ex).muscle).filter(Boolean))].slice(0, 3).join(' · ').toUpperCase();
   const exRows = r.items.slice(0, 5).map(it => {
     const e = exById(it.ex), li = lg && lg.items.find(x => x.ex === it.ex), dn = li ? li.sets.filter(x => x.done) : [];
     const T = exType(e), bs = dn.reduce((a, s) => !a || setKey(T, s) > setKey(T, a) ? s : a, null);
     return { name: e.name, sets: +it.sets || 0, best: bs ? fmtSet(e, bs) : '' };
   });
-  let mode = 'overlay', style = 'minimal', theme = 'light', scale = 1, ox = 0.5, oy = 0.72, photo = null, classicImg = null;
+  let mode = 'overlay', style = 'editorial', accent = 'neon', pFilter = 'normal', dim = 0.22;
+  let ox = 0.5, oy = 0.70, oScale = 1, oRot = 0;
+  let px = 0, py = 0, pScale = 1;
+  let photo = null, classicImg = null, snapX = false, snapY = false;
+  const PAL = {
+    neon: { fg: '#ffffff', sub: 'rgba(255,255,255,.78)', acc: '#8ef14a', accInk: '#0a1206', glass: 'rgba(10,12,18,.58)', bd: 'rgba(255,255,255,.22)', sh: 'rgba(0,0,0,.68)', dot: '#8ef14a' },
+    gold: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#f5c542', accInk: '#141005', glass: 'rgba(12,11,10,.62)', bd: 'rgba(245,197,66,.38)', sh: 'rgba(0,0,0,.72)', dot: '#f5c542' },
+    cyan: { fg: '#ffffff', sub: 'rgba(255,255,255,.80)', acc: '#38d6ff', accInk: '#06141a', glass: 'rgba(8,14,22,.60)', bd: 'rgba(56,214,255,.35)', sh: 'rgba(0,0,0,.70)', dot: '#38d6ff' },
+    dark: { fg: '#0f172a', sub: 'rgba(15,23,42,.68)', acc: '#15803d', accInk: '#ffffff', glass: 'rgba(255,255,255,.78)', bd: 'rgba(15,23,42,.14)', sh: 'rgba(255,255,255,.45)', dot: '#1e293b' }
+  };
   const rr = (g, x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
-  const pal = () => theme === 'dark'
-    ? { fg: '#0f172a', sub: 'rgba(15,23,42,.72)', acc: '#15803d', bg: 'rgba(255,255,255,.82)', bd: 'rgba(15,23,42,.16)', sh: 'rgba(255,255,255,.35)' }
-    : theme === 'gold'
-      ? { fg: '#ffffff', sub: 'rgba(255,255,255,.82)', acc: '#f5c542', bg: 'rgba(12,13,16,.70)', bd: 'rgba(245,197,66,.42)', sh: 'rgba(0,0,0,.62)' }
-      : { fg: '#ffffff', sub: 'rgba(255,255,255,.82)', acc: '#8ef14a', bg: 'rgba(12,13,16,.66)', bd: 'rgba(255,255,255,.22)', sh: 'rgba(0,0,0,.62)' };
-  const drawOverlay = (g, W, H, preview) => {
-    const P = pal(), k = (W / 1080) * scale;
-    g.save();
-    if (preview && photo) {
-      const iw = photo.width || photo.naturalWidth, ih = photo.height || photo.naturalHeight;
-      const sc = Math.max(W / iw, H / ih), dw = iw * sc, dh = ih * sc;
-      g.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  const boxOf = () => style === 'editorial' ? [880, 340] : style === 'hud' ? [920, 220] : style === 'hevy' ? [900, 440] : style === 'ticker' ? [940, 176] : style === 'receipt' ? [840, 260 + exRows.length * 66 + 96] : [880, 380];
+  const drawChecker = (g, W, H) => {
+    const s = Math.max(16, Math.round(W / 24));
+    g.fillStyle = '#1d222b'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#29303c';
+    for (let y = 0; y < H; y += s) for (let x = (Math.floor(y / s) % 2) * s; x < W; x += s * 2) g.fillRect(x, y, s, s);
+  };
+  const drawScene = (g, W, H, isExport) => {
+    const P = PAL[accent], k = (W / 1080) * oScale;
+    g.clearRect(0, 0, W, H);
+    if (pFilter === 'sticker') {
+      if (!isExport) drawChecker(g, W, H);
     } else if (photo) {
+      g.save();
+      if (pFilter === 'bw') g.filter = 'grayscale(1) contrast(1.18)';
+      else if (pFilter === 'moody') g.filter = 'contrast(1.10) saturate(0.86) brightness(0.92)';
       const iw = photo.width || photo.naturalWidth, ih = photo.height || photo.naturalHeight;
-      const sc = Math.max(W / iw, H / ih), dw = iw * sc, dh = ih * sc;
-      g.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      const baseSc = Math.max(W / iw, H / ih), sc = baseSc * pScale, dw = iw * sc, dh = ih * sc;
+      g.drawImage(photo, (W - dw) / 2 + px * W, (H - dh) / 2 + py * H, dw, dh);
+      g.restore();
+      if (dim > 0) {
+        g.fillStyle = `rgba(0,0,0,${dim.toFixed(2)})`;
+        g.fillRect(0, 0, W, H);
+      }
+      if (pFilter === 'moody') {
+        const vig = g.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, H * 0.72);
+        vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.42)');
+        g.fillStyle = vig; g.fillRect(0, 0, W, H);
+      }
     } else {
-      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0f172a'); gr.addColorStop(0.55, '#111827'); gr.addColorStop(1, '#0c0d10');
+      const gr = g.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, '#0f172a'); gr.addColorStop(0.5, '#111827'); gr.addColorStop(1, '#090b0f');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      const gl = g.createRadialGradient(W * 0.25, H * 0.22, 0, W * 0.25, H * 0.22, W * 0.75); gl.addColorStop(0, 'rgba(142,241,74,.18)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
-      g.fillStyle = 'rgba(255,255,255,.32)'; g.font = `600 ${Math.round(30 * (W / 1080))}px "Fira Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(L('📷 Camera ya Gallery se photo lo', '📷 Take or pick a photo'), W / 2, H * 0.36);
+      const gl = g.createRadialGradient(W * 0.22, H * 0.2, 0, W * 0.22, H * 0.2, W * 0.8);
+      gl.addColorStop(0, accent === 'gold' ? 'rgba(245,197,66,.20)' : accent === 'cyan' ? 'rgba(56,214,255,.20)' : 'rgba(142,241,74,.20)');
+      gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+      if (!isExport) {
+        g.fillStyle = 'rgba(255,255,255,.42)'; g.font = `700 ${Math.round(28 * (W / 1080))}px "Fira Sans", sans-serif`;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(L('📷 Neeche se Cam ya Photo chuno', '📷 Tap Cam or Photo below'), W / 2, H * 0.34);
+      }
+    }
+    if (!isExport && (snapX || snapY)) {
+      g.save(); g.strokeStyle = 'rgba(142,241,74,.75)'; g.lineWidth = 2; g.setLineDash([8, 6]);
+      if (snapX) { g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); }
+      if (snapY) { g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke(); }
+      g.restore();
     }
     const cx = ox * W, cy = oy * H;
-    g.translate(cx, cy);
-    g.scale(k, k);
-    g.textBaseline = 'alphabetic';
-    const brand = (x, y, size, align = 'left') => {
-      g.textAlign = align; g.font = `${size}px Anton, Impact, sans-serif`;
-      if (align === 'center') {
-        const w1 = g.measureText('ARC ').width, w2 = g.measureText('LOG').width, sx = x - (w1 + w2) / 2;
-        g.textAlign = 'left'; g.fillStyle = P.fg; g.fillText('ARC ', sx, y); g.fillStyle = P.acc; g.fillText('LOG', sx + w1, y);
-      } else {
-        g.fillStyle = P.fg; g.fillText('ARC ', x, y); g.fillStyle = P.acc; g.fillText('LOG', x + g.measureText('ARC ').width, y);
-      }
-      g.textAlign = 'left';
+    g.save(); g.translate(cx, cy); g.rotate(oRot); g.scale(k, k); g.textBaseline = 'alphabetic';
+    const brand = (x, y, sz, align = 'left') => {
+      g.font = `${sz}px Anton, Impact, sans-serif`;
+      const w1 = g.measureText('ARC ').width, w2 = g.measureText('LOG').width;
+      const sx = align === 'center' ? x - (w1 + w2) / 2 : align === 'right' ? x - (w1 + w2) : x;
+      g.textAlign = 'left'; g.fillStyle = P.fg; g.fillText('ARC ', sx, y); g.fillStyle = P.acc; g.fillText('LOG', sx + w1, y);
     };
     const stats = [
-      ...(dur ? [[L('TIME', 'TIME'), dur]] : []),
-      [L('SETS', 'SETS'), String(sets)],
-      ...(vol ? [[L('VOLUME', 'VOLUME'), vol + ' kg']] : [[L('EXERCISES', 'EXERCISES'), String(r.items.length)]])
+      ...(dur ? [['TIME', dur]] : []),
+      ['SETS', String(sets)],
+      ...(vol ? [['VOLUME', vol + ' kg']] : [['EXERCISES', String(r.items.length)]])
     ];
-    if (style === 'minimal') {
-      g.shadowColor = P.sh; g.shadowBlur = 18; g.shadowOffsetY = 4;
-      brand(0, -142, 42, 'center');
+    if (style === 'editorial') {
+      g.shadowColor = P.sh; g.shadowBlur = 22; g.shadowOffsetY = 5;
+      brand(0, -138, 36, 'center');
       g.textAlign = 'center';
-      let fs = 76; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > 860 && fs > 42) { fs -= 4; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, 0, -56);
-      g.font = '600 26px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, 0, -18);
-      const step = 280, startX = -((stats.length - 1) * step) / 2;
+      let fs = 96; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > 860 && fs > 48) { fs -= 4; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, 0, -40);
+      g.font = '700 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText([wDate, muscles].filter(Boolean).join('  ·  '), 0, -2);
+      g.shadowBlur = 0; g.fillStyle = P.acc; rr(g, -64, 18, 128, 6, 3); g.fill();
+      g.shadowBlur = 20;
+      const step = 285, sx0 = -((stats.length - 1) * step) / 2;
       stats.forEach(([lb, vl], idx) => {
-        const sx = startX + idx * step;
-        g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, 46);
-        g.font = '62px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(vl, sx, 114);
+        const sx = sx0 + idx * step;
+        g.font = '700 20px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, 68);
+        g.font = '68px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(vl, sx, 138);
       });
-    } else if (style === 'glass') {
-      const cw = 900, ch = 360;
-      rr(g, -cw / 2, -ch / 2, cw, ch, 40); g.fillStyle = P.bg; g.fill();
+    } else if (style === 'hud') {
+      const cw = 920, ch = 220;
+      rr(g, -cw / 2, -ch / 2, cw, ch, 44); g.fillStyle = P.glass; g.fill();
       g.strokeStyle = P.bd; g.lineWidth = 3; g.stroke();
-      brand(-cw / 2 + 44, -ch / 2 + 64, 38, 'left');
-      g.textAlign = 'right'; g.font = '600 24px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, cw / 2 - 44, -ch / 2 + 60);
+      const rx = -cw / 2 + 104, ry = 0, rad = 64;
+      g.strokeStyle = P.bd; g.lineWidth = 12; g.beginPath(); g.arc(rx, ry, rad, 0, Math.PI * 2); g.stroke();
+      const frac = Math.min(1, sets / 20);
+      g.strokeStyle = P.acc; g.lineCap = 'round'; g.beginPath(); g.arc(rx, ry, rad, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.stroke();
+      g.textAlign = 'center'; g.fillStyle = P.fg; g.font = '48px Anton, Impact, sans-serif'; g.fillText(String(sets), rx, 10);
+      g.fillStyle = P.sub; g.font = '800 16px "Fira Sans", sans-serif'; g.fillText('SETS', rx, 34);
       g.textAlign = 'left';
-      let fs = 64; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > cw - 88 && fs > 38) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 44, -ch / 2 + 148);
-      g.strokeStyle = P.bd; g.lineWidth = 2; g.beginPath(); g.moveTo(-cw / 2 + 44, -ch / 2 + 186); g.lineTo(cw / 2 - 44, -ch / 2 + 186); g.stroke();
-      const colW = (cw - 88) / stats.length;
-      stats.forEach(([lb, vl], idx) => {
-        const sx = -cw / 2 + 44 + colW * idx;
-        g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, -ch / 2 + 236);
-        g.font = '56px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(vl, sx, -ch / 2 + 306);
+      let nm = wName; g.font = '46px Anton, Impact, sans-serif';
+      while (g.measureText(nm).width > 470 && nm.length > 4) nm = nm.slice(0, -2) + '…';
+      g.fillStyle = P.fg; g.fillText(nm, -cw / 2 + 200, -26);
+      g.font = '700 20px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, -cw / 2 + 200, 6);
+      brand(cw / 2 - 42, -32, 28, 'right');
+      const cols = stats.slice(0, 3), step = 215;
+      cols.forEach(([lb, vl], idx) => {
+        const sx = -cw / 2 + 200 + idx * step;
+        g.font = '800 16px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(lb, sx, 46);
+        g.font = '38px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(vl, sx, 84);
       });
-    } else if (style === 'strip') {
-      const cw = 940, ch = 168;
-      rr(g, -cw / 2, -ch / 2, cw, ch, 28); g.fillStyle = P.bg; g.fill();
-      g.strokeStyle = P.bd; g.lineWidth = 2; g.stroke();
+    } else if (style === 'hevy') {
+      const cw = 900, ch = 440;
+      rr(g, -cw / 2, -ch / 2, cw, ch, 42); g.fillStyle = P.glass; g.fill();
+      g.strokeStyle = P.bd; g.lineWidth = 3; g.stroke();
+      const spec = g.createLinearGradient(0, -ch / 2, 0, -ch / 2 + 90);
+      spec.addColorStop(0, 'rgba(255,255,255,.16)'); spec.addColorStop(1, 'rgba(255,255,255,0)');
+      rr(g, -cw / 2 + 2, -ch / 2 + 2, cw - 4, 90, 40); g.fillStyle = spec; g.fill();
+      brand(-cw / 2 + 42, -ch / 2 + 64, 34, 'left');
+      rr(g, cw / 2 - 230, -ch / 2 + 30, 188, 42, 21); g.fillStyle = P.acc; g.fill();
+      g.textAlign = 'center'; g.fillStyle = P.accInk; g.font = '800 20px "Fira Sans", sans-serif'; g.fillText(wDate || 'WORKOUT', cw / 2 - 136, -ch / 2 + 58);
+      g.textAlign = 'left';
+      let fs = 66; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > cw - 84 && fs > 38) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 42, -ch / 2 + 150);
+      const sw = (cw - 84 - 24) / stats.length;
+      stats.forEach(([lb, vl], idx) => {
+        const sx = -cw / 2 + 42 + idx * (sw + 12), sy = -ch / 2 + 184;
+        rr(g, sx, sy, sw, 118, 22); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); g.strokeStyle = P.bd; g.lineWidth = 1.5; g.stroke();
+        g.font = '800 18px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx + 22, sy + 40);
+        g.font = '48px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(vl, sx + 22, sy + 94);
+      });
+      const top3 = exRows.slice(0, 3);
+      top3.forEach((er, idx) => {
+        const y = -ch / 2 + 332 + idx * 32;
+        g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.fg;
+        let tn = er.name; while (g.measureText(tn).width > 540 && tn.length > 4) tn = tn.slice(0, -2) + '…';
+        g.fillText('•  ' + tn, -cw / 2 + 44, y + 18);
+        g.textAlign = 'right'; g.fillStyle = P.sub; g.fillText(er.best || er.sets + ' sets', cw / 2 - 44, y + 18); g.textAlign = 'left';
+      });
+    } else if (style === 'ticker') {
+      const cw = 940, ch = 176;
+      rr(g, -cw / 2, -ch / 2, cw, ch, 26); g.fillStyle = P.glass; g.fill();
+      g.strokeStyle = P.bd; g.lineWidth = 2.5; g.stroke();
       rr(g, -cw / 2, -ch / 2, 16, ch, 8); g.fillStyle = P.acc; g.fill();
       g.textAlign = 'left';
-      let nm = wName; g.font = '48px Anton, Impact, sans-serif';
-      while (g.measureText(nm).width > 430 && nm.length > 4) nm = nm.slice(0, -2) + '…';
-      g.fillStyle = P.fg; g.fillText(nm, -cw / 2 + 40, -10);
-      brand(-cw / 2 + 40, 44, 28, 'left');
-      g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(' · ' + wDate, -cw / 2 + 148, 42);
-      g.textAlign = 'right';
-      const rightTxt = stats.map(x => x[1]).join('  ·  ');
-      g.font = '40px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(rightTxt, cw / 2 - 36, 14);
-      g.textAlign = 'left';
-    } else if (style === 'list') {
-      const cw = 880, rowH = 66, headH = 168, footH = 88, ch = headH + exRows.length * rowH + footH;
-      rr(g, -cw / 2, -ch / 2, cw, ch, 36); g.fillStyle = P.bg; g.fill();
+      let nm = wName; g.font = '50px Anton, Impact, sans-serif';
+      while (g.measureText(nm).width > 400 && nm.length > 4) nm = nm.slice(0, -2) + '…';
+      g.fillStyle = P.fg; g.fillText(nm, -cw / 2 + 42, -8);
+      brand(-cw / 2 + 42, 46, 26, 'left');
+      g.font = '700 18px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(' · ' + (muscles || wDate), -cw / 2 + 136, 44);
+      const rs = stats.slice(0, 3), step = 156, baseX = cw / 2 - rs.length * step + 18;
+      rs.forEach(([lb, vl], idx) => {
+        const sx = baseX + idx * step;
+        g.strokeStyle = P.bd; g.lineWidth = 2; g.beginPath(); g.moveTo(sx - 18, -46); g.lineTo(sx - 18, 46); g.stroke();
+        g.font = '800 16px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(lb, sx, -18);
+        g.font = '38px Anton, Impact, sans-serif'; g.fillStyle = P.acc; g.fillText(vl, sx, 30);
+      });
+    } else if (style === 'receipt') {
+      const cw = 840, rowH = 66, headH = 174, footH = 122, ch = headH + exRows.length * rowH + footH;
+      rr(g, -cw / 2, -ch / 2, cw, ch, 36); g.fillStyle = P.glass; g.fill();
       g.strokeStyle = P.bd; g.lineWidth = 3; g.stroke();
-      brand(-cw / 2 + 40, -ch / 2 + 60, 36, 'left');
-      g.textAlign = 'right'; g.font = '600 22px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wDate, cw / 2 - 40, -ch / 2 + 56);
+      brand(-cw / 2 + 44, -ch / 2 + 64, 36, 'left');
+      g.textAlign = 'right'; g.font = '800 19px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText('SESSION // ' + wDate, cw / 2 - 44, -ch / 2 + 58);
       g.textAlign = 'left';
-      let fs = 54; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > cw - 80 && fs > 34) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 40, -ch / 2 + 130);
+      let fs = 58; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > cw - 88 && fs > 34) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, -cw / 2 + 44, -ch / 2 + 138);
       exRows.forEach((er, idx) => {
         const y = -ch / 2 + headH + idx * rowH;
-        g.strokeStyle = P.bd; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-cw / 2 + 40, y); g.lineTo(cw / 2 - 40, y); g.stroke();
-        let tn = er.name; g.font = '600 30px "Fira Sans", sans-serif';
+        g.strokeStyle = P.bd; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-cw / 2 + 44, y); g.lineTo(cw / 2 - 44, y); g.stroke();
+        let tn = er.name; g.font = '600 28px "Fira Sans", sans-serif';
         while (g.measureText(tn).width > 470 && tn.length > 4) tn = tn.slice(0, -2) + '…';
-        g.fillStyle = P.fg; g.fillText(tn, -cw / 2 + 40, y + 44);
-        g.textAlign = 'right'; g.font = '600 28px "Fira Sans", sans-serif'; g.fillStyle = P.acc;
-        g.fillText(er.best ? er.best : er.sets + ' sets', cw / 2 - 40, y + 44); g.textAlign = 'left';
+        g.fillStyle = P.fg; g.fillText(tn, -cw / 2 + 44, y + 43);
+        g.textAlign = 'right'; g.font = '800 26px "Fira Sans", sans-serif'; g.fillStyle = P.acc;
+        g.fillText(er.best || er.sets + ' sets', cw / 2 - 44, y + 43); g.textAlign = 'left';
       });
-      const fy = ch / 2 - 34;
-      g.font = '32px Anton, Impact, sans-serif'; g.fillStyle = P.acc;
-      g.fillText(stats.map(x => `${x[1]}`).join('  ·  '), -cw / 2 + 40, fy);
-    } else if (style === 'stamp') {
-      g.shadowColor = P.sh; g.shadowBlur = 22; g.shadowOffsetY = 5;
+      const fy = ch / 2 - 64;
+      g.strokeStyle = P.acc; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-cw / 2 + 44, fy - 34); g.lineTo(cw / 2 - 44, fy - 34); g.stroke();
+      g.font = '34px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(stats.map(x => x[1]).join('  ·  '), -cw / 2 + 44, fy + 10);
+      g.fillStyle = P.sub;
+      for (let bx = 0; bx < 18; bx++) { const bw = bx % 3 === 0 ? 5 : 2; g.fillRect(cw / 2 - 150 + bx * 6.2, fy - 18, bw, 34); }
+    } else if (style === 'hero') {
+      g.shadowColor = P.sh; g.shadowBlur = 24; g.shadowOffsetY = 6;
       const heroVal = vol ? vol + ' KG' : dur || (sets + ' SETS');
-      const heroLbl = vol ? L('TOTAL VOLUME', 'TOTAL VOLUME') : dur ? L('DURATION', 'DURATION') : L('TOTAL SETS', 'TOTAL SETS');
+      const heroLbl = vol ? 'TOTAL VOLUME LIFTED' : dur ? 'SESSION DURATION' : 'SETS COMPLETED';
       g.textAlign = 'center';
-      rr(g, -180, -178, 360, 50, 25); g.fillStyle = P.acc; g.fill();
-      g.shadowBlur = 0; g.fillStyle = theme === 'dark' ? '#ffffff' : '#0b1207';
-      g.font = '800 24px "Fira Sans", sans-serif'; g.fillText(L('WORKOUT DONE', 'WORKOUT DONE'), 0, -145);
-      g.shadowBlur = 22;
-      g.font = '128px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(heroVal, 0, -12);
-      g.font = '600 26px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(heroLbl + '  ·  ' + wName, 0, 38);
-      brand(0, 96, 36, 'center');
+      rr(g, -172, -182, 344, 48, 24); g.fillStyle = P.acc; g.fill();
+      g.shadowBlur = 0; g.fillStyle = P.accInk; g.font = '800 21px "Fira Sans", sans-serif'; g.fillText('WORKOUT COMPLETED', 0, -151);
+      g.shadowBlur = 26;
+      g.font = '144px Anton, Impact, sans-serif'; g.fillStyle = P.fg; g.fillText(heroVal, 0, 2);
+      g.font = '800 24px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(heroLbl, 0, 50);
+      g.font = '600 24px "Fira Sans", sans-serif'; g.fillStyle = P.sub; g.fillText(wName + (dur && vol ? '  ·  ' + dur : ''), 0, 92);
+      brand(0, 148, 36, 'center');
     }
     g.restore();
   };
   const { m, close } = modal(`<div class="ov-wrap">
     <div class="ov-bar"><button class="icon-btn" data-a="back" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><b>${L('Story Studio', 'Story Studio')}</b>
       <div class="ov-mode"><button type="button" data-md="overlay" class="on">${L('Overlay', 'Overlay')}</button><button type="button" data-md="classic">${L('Card', 'Card')}</button></div></div>
-    <div class="ov-stage"><canvas id="ovCv" class="ov-cv" width="540" height="960"></canvas></div>
+    <div class="ov-stage"><canvas id="ovCv" class="ov-cv" width="540" height="960"></canvas><div class="ov-hint" id="ovHint">${L('Drag / Pinch / Rotate · Photo bhi zoom karo', 'Drag / Pinch / Rotate · Zoom photo too')}</div></div>
     <div class="ov-ctrls">
       <div id="ovTools">
         <div class="ov-chips" style="margin-bottom:6px">
-          ${[['minimal', 'Minimal'], ['glass', 'Glass Card'], ['strip', 'Neon Strip'], ['list', 'Workout List'], ['stamp', 'Big Stamp']].map(([k, lb]) => `<button type="button" class="ov-chip${style === k ? ' on' : ''}" data-st="${k}">${lb}</button>`).join('')}
+          ${[['editorial', 'Editorial'], ['hud', 'HUD Ring'], ['hevy', 'Glass Pro'], ['ticker', 'Ticker'], ['receipt', 'Session Log'], ['hero', 'PR Hero']].map(([k, lb]) => `<button type="button" class="ov-chip${style === k ? ' on' : ''}" data-st="${k}">${lb}</button>`).join('')}
         </div>
-        <div class="ov-row" style="margin-bottom:6px">
-          <button type="button" class="ov-chip${theme === 'light' ? ' on' : ''}" data-th="light">White</button>
-          <button type="button" class="ov-chip${theme === 'gold' ? ' on' : ''}" data-th="gold">Gold</button>
-          <button type="button" class="ov-chip${theme === 'dark' ? ' on' : ''}" data-th="dark">Dark</button>
-          <input type="range" id="ovSz" min="0.65" max="1.35" step="0.05" value="1" aria-label="Overlay size">
-          <button type="button" class="ov-mini" data-a="rst">Reset</button>
+        <div class="ov-chips" style="margin-bottom:6px">
+          ${[['normal', 'Original'], ['moody', 'Moody'], ['bw', 'B&W'], ['sticker', 'Sticker PNG']].map(([k, lb]) => `<button type="button" class="ov-chip${pFilter === k ? ' on' : ''}" data-pf="${k}">${lb}</button>`).join('')}
+        </div>
+        <div class="ov-row" style="margin-bottom:7px">
+          <div class="ov-dots">${Object.entries(PAL).map(([k, v]) => `<button type="button" class="ov-dot${accent === k ? ' on' : ''}" data-ac="${k}" style="--dc:${v.dot}" aria-label="${k}"></button>`).join('')}</div>
+          <span>Dim</span><input type="range" id="ovDim" min="0" max="0.55" step="0.05" value="${dim}" aria-label="Background dim">
+          <button type="button" class="ov-mini" data-a="rst">${L('Reset', 'Reset')}</button>
         </div>
         <div class="ov-acts-4">
           <button class="btn alt" data-a="cam" type="button">📷 ${L('Cam', 'Cam')}</button>
@@ -2746,16 +2818,15 @@ async function storyOverlayStudio(r) {
       <input type="file" id="ovGalIn" accept="image/*" hidden>
     </div></div>`, null);
   m.classList.add('full');
-  const cv = m.querySelector('#ovCv'), ctx = cv.getContext('2d');
+  const cv = m.querySelector('#ovCv'), ctx = cv.getContext('2d'), hint = m.querySelector('#ovHint');
   const paint = () => {
     cv.classList.toggle('classic', mode === 'classic');
-    if (mode === 'classic') {
-      if (classicImg) ctx.drawImage(classicImg, 0, 0, cv.width, cv.height);
-      return;
-    }
-    drawOverlay(ctx, cv.width, cv.height, true);
+    hint.hidden = mode === 'classic';
+    if (mode === 'classic') { if (classicImg) ctx.drawImage(classicImg, 0, 0, cv.width, cv.height); return; }
+    drawScene(ctx, cv.width, cv.height, false);
   };
   paint();
+  setTimeout(() => { if (hint) hint.style.opacity = '0.55'; }, 3500);
   const loadFile = async f => {
     if (!f) return;
     try {
@@ -2764,6 +2835,8 @@ async function storyOverlayStudio(r) {
         const u = URL.createObjectURL(f);
         photo = await new Promise((res, rej) => { const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; });
       }
+      px = 0; py = 0; pScale = 1;
+      if (pFilter === 'sticker') { pFilter = 'normal'; m.querySelectorAll('[data-pf]').forEach(x => x.classList.toggle('on', x.dataset.pf === 'normal')); }
       mode = 'overlay'; syncMode(); paint();
     } catch (e) { toast(L('Photo load nahi hui, dobara try karo', 'Could not load photo'), 'bad'); }
   };
@@ -2775,28 +2848,92 @@ async function storyOverlayStudio(r) {
   const makeBlob = async () => {
     if (mode === 'classic') return storyImage(r);
     const out = document.createElement('canvas'); out.width = 1080; out.height = 1920;
-    drawOverlay(out.getContext('2d'), 1080, 1920, false);
+    drawScene(out.getContext('2d'), 1080, 1920, true);
     return new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
   };
-  const fnBase = (r.name || 'workout').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-') + (mode === 'classic' ? '-arc-log.png' : '-overlay-arc-log.png');
-  const dlBlob = b => { const u = URL.createObjectURL(b), aa = document.createElement('a'); aa.href = u; aa.download = fnBase; aa.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast(L('Image phone me save ho gayi ✓', 'Image saved to device ✓'), 'ok'); };
+  const fileName = () => (r.name || 'workout').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-') + (mode === 'classic' ? '-arc-log.png' : pFilter === 'sticker' ? '-sticker-arc-log.png' : '-story-arc-log.png');
+  const dlBlob = b => { const u = URL.createObjectURL(b), aa = document.createElement('a'); aa.href = u; aa.download = fileName(); aa.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast(pFilter === 'sticker' ? L('Transparent PNG save ho gaya ✓', 'Transparent PNG saved ✓') : L('Story HD image save ho gayi ✓', 'HD Story image saved ✓'), 'ok'); };
   m.querySelector('#ovCamIn').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
   m.querySelector('#ovGalIn').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
-  m.querySelector('#ovSz').oninput = e => { scale = +e.target.value || 1; paint(); };
-  let drag = null;
-  cv.addEventListener('pointerdown', e => { if (mode !== 'overlay') return; drag = { x: e.clientX, y: e.clientY, ox, oy }; cv.classList.add('drag'); cv.setPointerCapture && cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', e => {
-    if (!drag) return;
+  m.querySelector('#ovDim').oninput = e => { dim = +e.target.value || 0; paint(); };
+  /* multi-touch gesture engine: touch on overlay moves/scales/rotates overlay; touch on photo pans/zooms photo */
+  const pts = new Map();
+  let gest = null;
+  const hitOverlay = (clientX, clientY) => {
     const rect = cv.getBoundingClientRect();
-    let nx = drag.ox + (e.clientX - drag.x) / Math.max(1, rect.width);
-    let ny = drag.oy + (e.clientY - drag.y) / Math.max(1, rect.height);
-    if (Math.abs(nx - 0.5) < 0.025) nx = 0.5;
-    ox = Math.max(0.12, Math.min(0.88, nx));
-    oy = Math.max(0.10, Math.min(0.90, ny));
-    paint();
+    const x = (clientX - rect.left) / Math.max(1, rect.width) * 1080;
+    const y = (clientY - rect.top) / Math.max(1, rect.height) * 1920;
+    const dx = x - ox * 1080, dy = y - oy * 1920;
+    const cos = Math.cos(-oRot), sin = Math.sin(-oRot);
+    const lx = (dx * cos - dy * sin) / oScale, ly = (dx * sin + dy * cos) / oScale;
+    const [bw, bh] = boxOf();
+    return Math.abs(lx) <= bw * 0.56 && Math.abs(ly) <= bh * 0.62;
+  };
+  const startGest = () => {
+    const arr = [...pts.values()];
+    if (!arr.length) { gest = null; snapX = snapY = false; return; }
+    if (arr.length === 1) {
+      const target = !photo || hitOverlay(arr[0].x, arr[0].y) ? 'overlay' : 'photo';
+      gest = { n: 1, target, x0: arr[0].x, y0: arr[0].y, ox, oy, px, py };
+    } else {
+      const mx = (arr[0].x + arr[1].x) / 2, my = (arr[0].y + arr[1].y) / 2;
+      const dist = Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y) || 1;
+      const ang = Math.atan2(arr[1].y - arr[0].y, arr[1].x - arr[0].x);
+      const target = !photo || hitOverlay(mx, my) ? 'overlay' : 'photo';
+      gest = { n: 2, target, mx, my, dist, ang, ox, oy, oScale, oRot, px, py, pScale };
+    }
+  };
+  cv.addEventListener('pointerdown', e => {
+    if (mode !== 'overlay') return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+    cv.classList.add('drag');
+    startGest();
   });
-  const endDrag = () => { drag = null; cv.classList.remove('drag'); };
-  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('pointermove', e => {
+    if (mode !== 'overlay' || !pts.has(e.pointerId) || !gest) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const rect = cv.getBoundingClientRect(), W = Math.max(1, rect.width), H = Math.max(1, rect.height);
+    const arr = [...pts.values()];
+    if (arr.length === 1 && gest.n === 1) {
+      const dx = (arr[0].x - gest.x0) / W, dy = (arr[0].y - gest.y0) / H;
+      if (gest.target === 'overlay') {
+        let nx = gest.ox + dx, ny = gest.oy + dy;
+        snapX = Math.abs(nx - 0.5) < 0.025; if (snapX) nx = 0.5;
+        snapY = Math.abs(ny - 0.5) < 0.025; if (snapY) ny = 0.5;
+        ox = Math.max(0.08, Math.min(0.92, nx)); oy = Math.max(0.08, Math.min(0.92, ny));
+      } else {
+        px = Math.max(-0.5, Math.min(0.5, gest.px + dx));
+        py = Math.max(-0.5, Math.min(0.5, gest.py + dy));
+      }
+      paint();
+    } else if (arr.length >= 2 && gest.n === 2) {
+      const mx = (arr[0].x + arr[1].x) / 2, my = (arr[0].y + arr[1].y) / 2;
+      const dist = Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y) || 1;
+      const ang = Math.atan2(arr[1].y - arr[0].y, arr[1].x - arr[0].x);
+      if (gest.target === 'overlay') {
+        oScale = Math.max(0.45, Math.min(1.85, gest.oScale * (dist / gest.dist)));
+        let nr = gest.oRot + (ang - gest.ang);
+        if (Math.abs(nr) < 0.055) nr = 0;
+        oRot = Math.max(-0.78, Math.min(0.78, nr));
+        let nx = gest.ox + (mx - gest.mx) / W, ny = gest.oy + (my - gest.my) / H;
+        snapX = Math.abs(nx - 0.5) < 0.025; if (snapX) nx = 0.5;
+        snapY = Math.abs(ny - 0.5) < 0.025; if (snapY) ny = 0.5;
+        ox = Math.max(0.08, Math.min(0.92, nx)); oy = Math.max(0.08, Math.min(0.92, ny));
+      } else {
+        pScale = Math.max(1, Math.min(3.2, gest.pScale * (dist / gest.dist)));
+        px = Math.max(-0.6, Math.min(0.6, gest.px + (mx - gest.mx) / W));
+        py = Math.max(-0.6, Math.min(0.6, gest.py + (my - gest.my) / H));
+      }
+      paint();
+    }
+  });
+  const endPt = e => {
+    pts.delete(e.pointerId);
+    if (!pts.size) { gest = null; snapX = snapY = false; cv.classList.remove('drag'); paint(); }
+    else startGest();
+  };
+  cv.addEventListener('pointerup', endPt); cv.addEventListener('pointercancel', endPt);
   m.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.a === 'back') return close();
@@ -2810,8 +2947,9 @@ async function storyOverlayStudio(r) {
       return paint();
     }
     if (b.dataset.st) { style = b.dataset.st; m.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
-    if (b.dataset.th) { theme = b.dataset.th; m.querySelectorAll('[data-th]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
-    if (b.dataset.a === 'rst') { ox = 0.5; oy = 0.72; scale = 1; m.querySelector('#ovSz').value = '1'; return paint(); }
+    if (b.dataset.pf) { pFilter = b.dataset.pf; m.querySelectorAll('[data-pf]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
+    if (b.dataset.ac) { accent = b.dataset.ac; m.querySelectorAll('[data-ac]').forEach(x => x.classList.toggle('on', x === b)); return paint(); }
+    if (b.dataset.a === 'rst') { ox = 0.5; oy = 0.70; oScale = 1; oRot = 0; px = 0; py = 0; pScale = 1; dim = 0.22; m.querySelector('#ovDim').value = '0.22'; return paint(); }
     if (b.dataset.a === 'cam') return m.querySelector('#ovCamIn').click();
     if (b.dataset.a === 'gal') return m.querySelector('#ovGalIn').click();
     if (b.dataset.a === 'save' || b.dataset.a === 'share') {
@@ -2820,7 +2958,7 @@ async function storyOverlayStudio(r) {
         const blob = await makeBlob();
         if (b.dataset.a === 'save') dlBlob(blob);
         else {
-          const file = new File([blob], fnBase, { type: 'image/png' });
+          const file = new File([blob], fileName(), { type: 'image/png' });
           if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: r.name }).catch(() => { });
           else dlBlob(blob);
         }
