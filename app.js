@@ -590,8 +590,10 @@ function waLangPick(why) {
   const en = (enMap[why] || enMap.coach) + suf;
   modal(`<p class="h" style="margin-top:0">${L('WhatsApp message ki language chuno', 'Choose WhatsApp message language')}</p>
     <p class="small mute" style="margin:-4px 0 12px">${L('Abhinav ko kis language me message bhejna hai?', 'Which language would you like to send the message in?')}</p>
-    <a class="btn wide wa-btn" data-wa-go="1" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(hi)}" target="_blank" rel="noopener">${WA_SVG}Hinglish</a>
-    <a class="btn alt wide wa-btn" data-wa-go="1" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(en)}" target="_blank" rel="noopener" style="margin-top:8px">${WA_SVG}English</a>
+    <div class="wa-lang-grid">
+      <a class="btn wa-btn" data-wa-go="1" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(hi)}" target="_blank" rel="noopener">${WA_SVG}Hinglish</a>
+      <a class="btn wa-btn" data-wa-go="1" href="https://wa.me/${esc(n)}?text=${encodeURIComponent(en)}" target="_blank" rel="noopener">${WA_SVG}English</a>
+    </div>
     <button class="btn alt wide" data-a="cancel" type="button" style="margin-top:8px">${L('Cancel', 'Cancel')}</button>`, (e, close) => {
     if (e.target.closest('[data-wa-go]') || e.target.closest('[data-a=cancel]')) setTimeout(close, 40);
   });
@@ -1665,10 +1667,10 @@ function vPTOpt() {
   view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
       <p>Abhinav aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
     <div class="card"><p class="h" style="margin-top:0">${L('PT me kya milega', "What's included in PT")}</p><div class="pt-feats">
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 7c0-1.5 1-2.5 1-3M12 7c0-1.5 1-2.5 1-3M16 7c0-1.5 1-2.5 1-3"/></svg></span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2.5"/><path d="M9 4V2.5h6V4M8.5 12.5l2.5 2.5 4.5-5"/></svg></span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi f1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi f2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 7c0-1.5 1-2.5 1-3M12 7c0-1.5 1-2.5 1-3M16 7c0-1.5 1-2.5 1-3"/></svg></span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi f3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2.5"/><path d="M9 4V2.5h6V4M8.5 12.5l2.5 2.5 4.5-5"/></svg></span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi f4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
       <div class="pt-feat"><span class="pt-fi${COACH_PIC ? ' pic' : ''}">${COACH_PIC ? `<img src="${COACH_PIC}" alt="Abhinav">` : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'}</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
@@ -2609,7 +2611,7 @@ async function storyImage(r) {
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
-/* v136: Story Studio — Free tap rounded/sharp toggle, 1-photo 2-finger rotation */
+/* v137: Story Studio — Free mode 1st tap selects, 2nd tap toggles rounded/sharp edges */
 async function storyOverlayStudio(r) {
   try { await document.fonts.load('80px Anton'); await document.fonts.load('800 40px "Fira Sans"'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
   const lg = r.log;
@@ -3420,12 +3422,12 @@ async function storyOverlayStudio(r) {
     const cy = arr.length === 1 ? arr[0].y : (arr[0].y + arr[1].y) / 2;
     const over = hitOverlay(cx, cy);
     const slIdx = slotAt(cx, cy);
-    let target = 'none', slot = activeSlot;
+    let target = 'none', slot = activeSlot, wasActive = false;
     if (over) {
       target = 'overlay';
       if (activeSlot !== -1) { activeSlot = -1; renderTray(); paint(); }
     } else if (collage === 'free' && slIdx >= 0) {
-      target = 'free'; slot = slIdx;
+      target = 'free'; slot = slIdx; wasActive = (activeSlot === slot);
       slots[slot].z = ++topZ; activeSlot = slot; renderTray(); paint();
     } else if (collage === 'free') {
       target = 'none';
@@ -3437,7 +3439,7 @@ async function storyOverlayStudio(r) {
     }
     const sl = slots[slot] || slots[0];
     if (arr.length === 1) {
-      gest = { n: 1, target, slot, x0: arr[0].x, y0: arr[0].y, ox, oy, px: sl.px, py: sl.py, fx: sl.fx, fy: sl.fy, moved: false, pushed: false, preSnap: snap() };
+      gest = { n: 1, target, slot, wasActive, x0: arr[0].x, y0: arr[0].y, ox, oy, px: sl.px, py: sl.py, fx: sl.fx, fy: sl.fy, moved: false, pushed: false, preSnap: snap() };
     } else {
       const dist = Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y) || 1;
       const ang = Math.atan2(arr[1].y - arr[0].y, arr[1].x - arr[0].x);
@@ -3527,7 +3529,7 @@ async function storyOverlayStudio(r) {
         m.querySelector('#ovGalIn').click();
         return;
       }
-      if (prev && prev.n === 1 && !prev.moved && prev.target === 'free' && slots[prev.slot] && slots[prev.slot].photo) {
+      if (prev && prev.n === 1 && !prev.moved && prev.wasActive && prev.target === 'free' && slots[prev.slot] && slots[prev.slot].photo) {
         pushHist();
         slots[prev.slot].sharp = !slots[prev.slot].sharp;
         paint();
