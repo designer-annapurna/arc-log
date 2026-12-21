@@ -182,6 +182,7 @@
     "Is hafte":"This week",
     "(Sunday se)":"(from Sunday)",
     "/ {} din workout{}":"/ {} workout days{}",
+    "Mera assessment form":"My assessment form",
     "Mera form":"My form",
     "{} din / hafta, {} min":"{} days / week, {} min",
     "Form edit karo":"Edit the form",
