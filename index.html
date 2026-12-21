@@ -166,13 +166,10 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-feat{display:flex;align-items:flex-start;gap:11px;padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
 .pt-fi{flex:none;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;padding:0;background:rgba(142,241,74,.12)}
 .pt-fi.pic{padding:0;overflow:hidden}.pt-fi.pic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
-.pt-fi svg{width:22px;height:22px;color:var(--ok);display:block}
-.pt-fi.f1,.pt-fi.f2,.pt-fi.f3,.pt-fi.f4{border:0;box-shadow:0 6px 16px rgba(0,0,0,.22)}
-.pt-fi.f1{background:linear-gradient(135deg,#10b981,#047857)}
-.pt-fi.f2{background:linear-gradient(135deg,#06b6d4,#0e7490)}
-.pt-fi.f3{background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
-.pt-fi.f4{background:linear-gradient(135deg,#f59e0b,#b45309)}
-.pt-fi.f1 svg,.pt-fi.f2 svg,.pt-fi.f3 svg,.pt-fi.f4 svg{color:#ffffff;width:21px;height:21px}
+.pt-coach-mini{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;margin-bottom:12px;background:linear-gradient(155deg,rgba(245,196,81,.12),var(--card) 68%);border:1px solid rgba(245,196,81,.35)}
+.pt-cm-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.pt-cm-top b{font-size:16px;line-height:1.2}
+.pt-cm-badge{font-size:10px;font-weight:800;letter-spacing:.6px;padding:2px 7px;border-radius:999px;background:rgba(245,196,81,.2);color:var(--yel);border:1px solid rgba(245,196,81,.4)}
 .wa-lang-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pt-feat b{display:block;font-size:14.5px;line-height:1.25}
 .pt-feat div span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px;line-height:1.35}
@@ -1043,7 +1040,7 @@ button.hd:focus-visible{outline:none;color:var(--ink)}
 .tr-res{width:38px;height:38px;border-radius:12px;border:1px solid #4f8a2a;background:#1b2117;color:var(--ok);font-size:19px;font-weight:900}
 .tr-empty{border:1px dashed var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--mute);font-size:13px}
 .tr-banner{background:#3a1519;border:1px solid #a33a44;color:#ffd6d9;border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;margin:6px 0 12px}
-.ver-bar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:80;max-width:700px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#18230f;border:1px solid #3b5a22;box-shadow:0 10px 26px rgba(0,0,0,.55)}.ver-bar b{display:block}.ver-bar .sp span{font-size:13px;opacity:.75}
+.ver-bar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:80;max-width:700px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#18230f;border:1px solid #3b5a22;box-shadow:0 10px 26px rgba(0,0,0,.55);touch-action:none;user-select:none;-webkit-user-select:none}.ver-bar b{display:block}.ver-bar .sp span{font-size:13px;opacity:.75}
 
 /* v91: tips, info sheets, steps, exit sheet, tour */
 .exn{cursor:pointer;-webkit-tap-highlight-color:transparent}.exn:active{color:var(--ok)}
@@ -1305,7 +1302,9 @@ html[data-theme="light"] .set-tag.tag-f,html[data-theme="light"] .ds-n.tag-f,htm
 html[data-theme="light"] .pc-addbtn{background:#ffffff;border-color:#c3d0c7;color:#0f172a}
 html[data-theme="light"] .srow.ghost.lift .swipe-card{background:#ffffff;border-color:#16a34a;box-shadow:0 16px 36px rgba(15,23,42,.18),0 0 0 1px rgba(22,163,74,.4)}
 html[data-theme="light"] .pt-feat{background:#f8fafc;border-color:#e2e8f0}
-html[data-theme="light"] .pt-fi:not(.f1):not(.f2):not(.f3):not(.f4){background:#dcfce7}
+html[data-theme="light"] .pt-fi{background:#dcfce7}
+html[data-theme="light"] .pt-coach-mini{background:linear-gradient(155deg,#fffbeb,#ffffff 72%);border-color:#e5c56b;box-shadow:0 4px 14px rgba(180,123,0,.09)}
+html[data-theme="light"] .pt-cm-badge{background:#fef3c7;color:#92400e;border-color:#fcd34d}
 html[data-theme="light"] .pt-steps li::before{background:#dcfce7;border-color:#86efac;color:#15803d}
 html[data-theme="light"] .pt-steps li:not(:last-child)::after{background:#bbf7d0}
 .ov-wrap{position:relative;height:100%;width:100%;background:#06080c;color:#f3f4f6;overflow:hidden;display:flex;flex-direction:column;overscroll-behavior:none}
@@ -1510,6 +1509,8 @@ html[data-theme="light"] .ptt-s.s-rep .ptt-sib{background:#bae6fd}
 html[data-theme="light"] .ptt-s.s-coach{background:linear-gradient(160deg,#fef3c7,#ffffff 75%)!important;border-color:#fcd34d!important}
 html[data-theme="light"] .ptt-s.s-coach .ptt-sib{background:#fde68a}
 html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
+html[data-theme="light"] .ptt-big .ptt-wk{background:linear-gradient(160deg,#ecfdf5,#ffffff 70%)!important;border-color:#86efac!important;box-shadow:0 4px 14px rgba(22,163,74,.10)}
+html[data-theme="light"] .ptt-big .ptt-diet{background:linear-gradient(160deg,#e0f2fe,#ffffff 70%)!important;border-color:#7dd3fc!important;box-shadow:0 4px 14px rgba(2,132,199,.10)}
 @media print{
   @page{size:A4;margin:12mm}
   html,body{background:#fff!important;color:#111!important;padding:0!important;margin:0!important}
@@ -1553,13 +1554,13 @@ html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
 html[data-theme="light"] .sp-mark{background:#ffffff;border-color:#d3ddd6;box-shadow:0 14px 32px rgba(15,23,42,.10)}
 </style>
 
-<script src="imgs.js?v=138"></script>
-<script src="howto.js?v=138"></script>
-<script src="howto_en.js?v=138"></script>
-<script src="i18n.js?v=138"></script>
-<script src="pdf.js?v=138"></script>
-<script src="app.js?v=138"></script>
-<script type="module" src="cloud.js?v=138"></script>
+<script src="imgs.js?v=139"></script>
+<script src="howto.js?v=139"></script>
+<script src="howto_en.js?v=139"></script>
+<script src="i18n.js?v=139"></script>
+<script src="pdf.js?v=139"></script>
+<script src="app.js?v=139"></script>
+<script type="module" src="cloud.js?v=139"></script>
 <div id="print-root" hidden></div>
 </body>
 </html>

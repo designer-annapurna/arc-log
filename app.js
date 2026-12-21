@@ -1666,12 +1666,13 @@ function vPTOpt() {
   if (!admin && !PT) return ptLoading();
   view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
       <p>Abhinav aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
+    <div class="card pt-coach-mini">${coachAv('sm')}<div class="sp"><div class="pt-cm-top"><b>Abhinav Vyas</b><span class="pt-cm-badge">COACH</span></div><span class="small mute">${L('Personal Trainer · Weekly plans aur Sunday check-ins', 'Personal Trainer · Weekly plans & Sunday check-ins')}</span></div></div>
     <div class="card"><p class="h" style="margin-top:0">${L('PT me kya milega', "What's included in PT")}</p><div class="pt-feats">
-      <div class="pt-feat"><span class="pt-fi f1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi f2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 7c0-1.5 1-2.5 1-3M12 7c0-1.5 1-2.5 1-3M16 7c0-1.5 1-2.5 1-3"/></svg></span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi f3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2.5"/><path d="M9 4V2.5h6V4M8.5 12.5l2.5 2.5 4.5-5"/></svg></span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi f4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi${COACH_PIC ? ' pic' : ''}">${COACH_PIC ? `<img src="${COACH_PIC}" alt="Abhinav">` : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'}</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">🏋️</span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">💬</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
@@ -5295,8 +5296,9 @@ function vMore() {
 }
 
 /* ---------- start ---------- */
+let verDismissed = false;
 function showVerBar() {
-  if ($('verBar')) return;
+  if ($('verBar') || verDismissed) return;
   const b = document.createElement('div'); b.id = 'verBar'; b.className = 'ver-bar'; b.setAttribute('role', 'status');
   b.innerHTML = `<span class="sp"><b>${L('Naya update aaya hai', 'New update is ready')}</b><span>${L('Aapka data safe rahega.', 'Your data stays safe.')}</span></span><button class="btn sm" type="button">${L('Update karo', 'Update')}</button>`;
   const btn = b.querySelector('button');
@@ -5307,6 +5309,39 @@ function showVerBar() {
     const nu = new URL(location.href); nu.searchParams.set('_u', Date.now());
     location.replace(nu.toString());
   };
+  let sx = 0, sy = 0, dx = 0, dy = 0, drag = false;
+  b.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    drag = true; sx = e.clientX; sy = e.clientY; dx = 0; dy = 0;
+    b.style.transition = 'none';
+    b.setPointerCapture && b.setPointerCapture(e.pointerId);
+  });
+  b.addEventListener('pointermove', e => {
+    if (!drag) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    const ty = Math.min(0, dy);
+    const fade = Math.max(0.2, 1 - Math.max(Math.abs(dx) / 140, Math.abs(ty) / 70));
+    b.style.transform = `translate(${dx}px,${ty}px)`;
+    b.style.opacity = String(fade);
+  });
+  const endSw = () => {
+    if (!drag) return;
+    drag = false;
+    b.style.transition = 'transform .22s ease, opacity .22s ease';
+    if (Math.abs(dx) > 65 || dy < -32) {
+      verDismissed = true;
+      const tx = Math.abs(dx) > 65 ? (dx > 0 ? 120 : -120) + '%' : '0';
+      const ty = dy < -32 ? '-120%' : '0';
+      b.style.transform = `translate(${tx},${ty})`;
+      b.style.opacity = '0';
+      setTimeout(() => b.remove(), 220);
+    } else {
+      b.style.transform = '';
+      b.style.opacity = '';
+    }
+  };
+  b.addEventListener('pointerup', endSw);
+  b.addEventListener('pointercancel', endSw);
   document.body.appendChild(b);
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(reg => {
@@ -5321,7 +5356,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 const APP_V = +((document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || 0);
 let verT = 0;
 async function verCheck(force = false) {
-  if (!APP_V || (!force && Date.now() - verT < 20000) || $('verBar')) return; verT = Date.now();
+  if (!APP_V || verDismissed || (!force && Date.now() - verT < 20000) || $('verBar')) return; verT = Date.now();
   try { const t = await (await fetch('index.html?x=' + Date.now(), { cache: 'reload' })).text(), v = +((t.match(/app\.js\?v=(\d+)/) || [])[1] || 0);
     if (v > APP_V) showVerBar(); } catch (e) { }
 }
