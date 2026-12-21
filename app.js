@@ -1666,13 +1666,13 @@ function vPTOpt() {
   if (!admin && !PT) return ptLoading();
   view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
       <p>Abhinav aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
-    <div class="card pt-coach-mini">${coachAv('sm')}<div class="sp"><div class="pt-cm-top"><b>Abhinav Vyas</b><span class="pt-cm-badge">COACH</span></div><span class="small mute">${L('Personal Trainer · Weekly plans aur Sunday check-ins', 'Personal Trainer · Weekly plans & Sunday check-ins')}</span></div></div>
+    <div class="card pt-coach-mini">${coachAv('sm')}<div class="sp"><div class="pt-cm-top"><b>Abhinav Vyas</b><span class="pt-cm-badge">COACH</span></div><span class="pt-cm-sub">${L('Personal Trainer · Arc Log', 'Personal Trainer · Arc Log')}</span><span class="pt-cm-meta">${L('Weekly custom plans · Sunday check-ins', 'Weekly custom plans · Sunday check-ins')}</span></div></div>
     <div class="card"><p class="h" style="margin-top:0">${L('PT me kya milega', "What's included in PT")}</p><div class="pt-feats">
       <div class="pt-feat"><span class="pt-fi">🏋️</span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
       <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
       <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
       <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">💬</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi"><svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true"><path d="M9 18v-2a9 9 0 0 1 18 0v2" fill="none" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round"/><rect x="6" y="16" width="4.5" height="8" rx="2.2" fill="#334155"/><rect x="25.5" y="16" width="4.5" height="8" rx="2.2" fill="#334155"/><circle cx="18" cy="18.5" r="8.2" fill="#f7c8a0"/><path d="M10.2 15.8c0-5 3.6-8.4 7.8-8.4s7.8 3.4 7.8 8.4c-2.2-1.9-5-2.6-7.8-2.6s-5.6.7-7.8 2.6z" fill="#2c1d13"/><circle cx="15" cy="18.6" r="1.15" fill="#1e293b"/><circle cx="21" cy="18.6" r="1.15" fill="#1e293b"/><path d="M15.2 22.1c1.6 1.5 4 1.5 5.6 0" fill="none" stroke="#8a4b2a" stroke-width="1.5" stroke-linecap="round"/><path d="M27.5 23.2c0 2.5-2.6 3.8-6.4 3.8" fill="none" stroke="#334155" stroke-width="1.9" stroke-linecap="round"/><circle cx="20.6" cy="27" r="1.6" fill="#0f172a"/><path d="M10 33.5c.8-4 4-6.2 8-6.2s7.2 2.2 8 6.2z" fill="#16a34a"/></svg></span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
@@ -2612,7 +2612,7 @@ async function storyImage(r) {
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
-/* v138: Story Studio — Exit opens workout history detail directly; PT-only gold graph & streak */
+/* v140: Story Studio — Portrait 35mm Film overlay (760x1140) with viewfinder crosshair */
 async function storyOverlayStudio(r) {
   try { await document.fonts.load('80px Anton'); await document.fonts.load('800 40px "Fira Sans"'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
   const lg = r.log;
@@ -2768,7 +2768,7 @@ async function storyOverlayStudio(r) {
     g.restore(); return true;
   };
   const cardRowsCount = Math.max(1, exRows.length);
-  const boxOf = () => style === 'card' ? [860, 290 + cardRowsCount * 116 + 100] : style === 'strava' ? [580, 560] : style === 'side' ? [680, 440] : style === 'cinema' ? [920, 210] : style === 'widget' ? [760, 420] : style === 'pulse' ? [660, 420] : style === 'checklist' ? [820, 200 + Math.min(5, exRows.length) * 60 + 80] : style === 'muscles' ? [840, 200 + musRows.length * 60 + 80] : style === 'film' ? [900, 520] : [920, 380];
+  const boxOf = () => style === 'card' ? [860, 290 + cardRowsCount * 116 + 100] : style === 'strava' ? [580, 560] : style === 'side' ? [680, 440] : style === 'cinema' ? [920, 210] : style === 'widget' ? [760, 420] : style === 'pulse' ? [660, 420] : style === 'checklist' ? [820, 200 + Math.min(5, exRows.length) * 60 + 80] : style === 'muscles' ? [840, 200 + musRows.length * 60 + 80] : style === 'film' ? [760, 1140] : [920, 380];
   const drawChecker = (g, W, H) => {
     const s = Math.max(24, Math.round(W / 24));
     g.fillStyle = '#1b2029'; g.fillRect(0, 0, W, H);
@@ -3138,22 +3138,24 @@ async function storyOverlayStudio(r) {
       g.font = '28px Anton, Impact, sans-serif'; g.fillStyle = P.sub;
       g.fillText(stats.map(x => `${x[1]} ${x[0]}`).join('   ·   '), -cw / 2 + 40, ch / 2 - 30);
     } else if (style === 'film') {
-      const fw = 900, fh = 520, L = 58;
-      if (surface === 'solid') drawBox(g, -fw / 2, -fh / 2, fw, fh, 28, P);
+      const fw = 760, fh = 1140, L = 66;
+      if (surface === 'solid') drawBox(g, -fw / 2, -fh / 2, fw, fh, 30, P);
       g.strokeStyle = P.fg; g.lineWidth = 6; g.lineCap = 'square';
       const br = (x, y, sx, sy) => { g.beginPath(); g.moveTo(x, y + sy * L); g.lineTo(x, y); g.lineTo(x + sx * L, y); g.stroke(); };
       br(-fw / 2, -fh / 2, 1, 1); br(fw / 2, -fh / 2, -1, 1); br(-fw / 2, fh / 2, 1, -1); br(fw / 2, fh / 2, -1, -1);
+      g.save(); g.strokeStyle = accent === 'dark' ? 'rgba(15,23,42,.35)' : 'rgba(255,255,255,.32)'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(-22, 0); g.lineTo(22, 0); g.moveTo(0, -22); g.lineTo(0, 22); g.stroke(); g.restore();
       setSh(16);
-      g.fillStyle = '#ff3b4e'; g.beginPath(); g.arc(-fw / 2 + 48, -fh / 2 + 46, 11, 0, Math.PI * 2); g.fill();
-      g.textAlign = 'left'; g.fillStyle = P.fg; g.font = '800 24px "Fira Sans", sans-serif';
-      g.fillText('REC  ' + (dur || '00:00'), -fw / 2 + 72, -fh / 2 + 54);
-      brand(fw / 2 - 38, -fh / 2 + 56, 30, 'right');
+      g.fillStyle = '#ff3b4e'; g.beginPath(); g.arc(-fw / 2 + 52, -fh / 2 + 52, 11, 0, Math.PI * 2); g.fill();
+      g.textAlign = 'left'; g.fillStyle = P.fg; g.font = '800 25px "Fira Sans", sans-serif';
+      g.fillText('REC  ' + (dur || '00:00'), -fw / 2 + 76, -fh / 2 + 60);
+      brand(fw / 2 - 42, -fh / 2 + 62, 32, 'right');
       g.textAlign = 'center';
-      let fs = 64; g.font = `${fs}px Anton, Impact, sans-serif`;
-      while (g.measureText(wName).width > fw - 120 && fs > 36) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
-      g.fillStyle = P.fg; g.fillText(wName, 0, fh / 2 - 86);
+      let fs = 66; g.font = `${fs}px Anton, Impact, sans-serif`;
+      while (g.measureText(wName).width > fw - 96 && fs > 36) { fs -= 3; g.font = `${fs}px Anton, Impact, sans-serif`; }
+      g.fillStyle = P.fg; g.fillText(wName, 0, fh / 2 - 96);
       const meta = (isRun ? [runDistStr.toUpperCase(), runPaceStr.toUpperCase(), runTimeStr, wDate] : [vol ? vol + ' KG' : '', sets + ' SETS', r.items.length + ' EX', wDate]).filter(Boolean).join('   |   ');
-      g.font = '800 22px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(meta, 0, fh / 2 - 38);
+      g.font = '800 22px "Fira Sans", sans-serif'; g.fillStyle = P.acc; g.fillText(meta, 0, fh / 2 - 44);
       g.textAlign = 'left';
     } else if (style === 'kinetic') {
       const cw = 920, ch = 360;
@@ -3556,7 +3558,7 @@ async function storyOverlayStudio(r) {
       return restore(redoStack.pop());
     }
     if (b.dataset.tb) { tab = b.dataset.tb; return renderTray(); }
-    if (b.dataset.st) { pushHist(); style = b.dataset.st; renderTray(); return paint(); }
+    if (b.dataset.st) { pushHist(); style = b.dataset.st; if (style === 'film') oy = 0.50; renderTray(); return paint(); }
     if (b.dataset.sf) { pushHist(); surface = b.dataset.sf; renderTray(); return paint(); }
     if (b.dataset.ac) { pushHist(); accent = b.dataset.ac; renderTray(); return paint(); }
     if (b.dataset.bg) { pushHist(); bgPreset = b.dataset.bg; renderTray(); return paint(); }
