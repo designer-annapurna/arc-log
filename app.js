@@ -732,7 +732,7 @@ function ssInfo(items) {
 }
 const ssChip = (inf, i, act = true) => inf ? `<${act ? 'button type="button" data-a="ss"' : 'span'} class="ss-chip on" data-i="${i}" style="--ss:${inf.col}">⛓ ${inf.label}</${act ? 'button' : 'span'}>`
   : act ? `<button type="button" class="ss-chip" data-a="ss" data-i="${i}">⛓ Superset</button>` : '';
-const ssBadge = n => n ? `<span class="ss-badge" title="Is workout me ${n} superset">⛓ ${n > 1 ? n + ' Supersets' : 'Superset'}</span>` : '';
+const ssBadge = n => n ? `<span class="ss-badge" title="Is workout me ${n} superset">${L('Superset', 'Superset')}</span>` : '';
 const ssCls = inf => inf ? ` ss-card${inf.first ? '' : ' ss-nt'}${inf.last ? '' : ' ss-nb'}" style="--ss:${inf.col}` : '';
 /* tap the chip: join another exercise as a superset, or leave the superset */
 function ssMenu(items, i, done) {
@@ -1274,7 +1274,7 @@ function ptDraft(kind) {
   let v;
   if (kind === 'form') { const a = (PT && PT.doc && PT.doc.a) || {}, p = S.profile || {};
     v = { name: a.name || p.name || '', age: a.age || p.age || '', gender: a.gender || p.gender || '', hUnit: a.hUnit || 'cm', heightCm: a.heightCm || '', ft: a.heightCm ? ftIn(a.heightCm)[0] : '', inch: a.heightCm ? ftIn(a.heightCm)[1] : '',
-      weightKg: a.weightKg || '', targetKg: a.targetKg || '', train: a.train || '', goals: a.goals || (a.goal ? [a.goal] : []), level: a.train === 'run' && !a.runLevel ? '' : a.level || '', runLevel: a.runLevel || (a.train === 'run' ? a.level || '' : ''), daysPerWeek: a.daysPerWeek || 0, sessionMin: a.sessionMin || 0, setup: a.setup || '',
+      weightKg: a.weightKg || '', targetKg: a.targetKg || '', train: a.train || '', goals: a.goals || (a.goal ? [a.goal] : []), level: a.train === 'run' && !a.runLevel ? '' : a.level || '', runLevel: a.runLevel || (a.train === 'run' ? a.level || '' : ''), daysPerWeek: a.daysPerWeek || (+S.settings.goal || 0), sessionMin: a.sessionMin || 0, setup: a.setup || '',
       injuries: a.injuries || [], injuryNote: a.injuryNote || '', conditions: a.conditions || [], conditionNote: a.conditionNote || '', diet: a.diet || '', sleepHrs: a.sleepHrs || '', job: a.job || '', smoke: a.smoke || '', alcohol: a.alcohol || '', tobacco: a.tobacco || '', habitNote: a.habitNote || '' }; }
   else if (kind === 'diet') { const f = (PT && PT.dietForm && PT.dietForm.f) || {}, a = (PT && PT.doc && PT.doc.a) || {};
     v = { diet: f.diet || a.diet || '', meals: f.meals || 0, dayFood: f.dayFood || '', likes: f.likes || '', avoid: f.avoid || [], avoidNote: f.avoidNote || '', wake: f.wake || '', sleep: f.sleep || '', trainTime: f.trainTime || '',
@@ -1285,7 +1285,7 @@ function ptDraft(kind) {
     v.note = c ? c.note || '' : ''; }
   else { const c = ptThisCi(), lastW = PT && PT.checks.length ? PT.checks[PT.checks.length - 1].weightKg : PT && PT.doc && PT.doc.a ? PT.doc.a.weightKg : '';
     v = c ? { weightKg: c.weightKg, energy: c.energy, pain: c.pain, painNote: c.painNote || '', feedback: c.feedback, feedbackNote: c.feedbackNote || '', nextDays: c.nextDays, nextNote: c.nextNote || '' }
-      : { weightKg: lastW || '', energy: 0, pain: null, painNote: '', feedback: '', feedbackNote: '', nextDays: PT && PT.doc && PT.doc.a ? PT.doc.a.daysPerWeek : null, nextNote: '' }; }
+      : { weightKg: lastW || '', energy: 0, pain: null, painNote: '', feedback: '', feedbackNote: '', nextDays: (+S.settings.goal || ptLatestGoal(PT)) || null, nextNote: '' }; }
   const snap = JSON.stringify(v), kept = ptDraftGet(kind);
   if (kept) v = { ...v, ...kept.v };
   PTD = { kind, week: pdWeek(kind), v, snap, base: JSON.parse(snap), open: JSON.stringify(v), err: {}, kept: !!kept };
@@ -1637,7 +1637,7 @@ function ptCtx() {
   const ro = RO(), a = PT.doc.a, sun = sundayOf(), next = new Date(sun); next.setDate(sun.getDate() + 7);
   const mine = ptThisCi(), due = ciDue(), first = PT.doc.submittedAt >= sun.getTime();
   const wk = S.workouts.filter(w => w.start >= sun.getTime()), runs = S.runs.filter(r => r.date >= ymd(sun)), km = runs.reduce((s, r) => s + (+r.km || 0), 0);
-  const tgt = a.daysPerWeek || 0, done = new Set(wk.map(w => ymd(new Date(w.start)))).size;
+  const tgt = weekGoal(), done = new Set(wk.map(w => ymd(new Date(w.start)))).size;
   const ciCard = due ? `<div class="card pt-ci due"><p class="h" style="margin-top:0">Is hafte ka check-in baaki</p><p class="small mute" style="margin:0 0 10px">Sunday ${ptDay(ymd(sun))} ka. Weight, energy aur feedback, 2 minute.</p>${ptDraftSign('ci')}<button class="btn wide" data-a="go-ci" type="button">${ptDraftGet('ci') ? L('Check-in poora karke bhejo', 'Finish and send the check-in') : 'Check-in bharo'}</button></div>`
     : mine ? `<div class="card pt-ci"><div class="row" style="align-items:center"><span class="sp"><b>✓ Is Sunday ka check-in ho gaya</b><br><span class="small mute">Agla check-in: Sunday, ${ptDay(ymd(next))}</span></span>${ro ? '' : `<button class="btn alt sm" data-a="go-ci" type="button">${ptBtnTxt('ci', 'Edit')}</button>`}</div>${ro ? '' : ptDraftSign('ci')}</div>`
     : `<div class="card pt-ci"><b>Agla check-in: Sunday, ${ptDay(ymd(first ? next : sun))}</b><p class="small mute" style="margin:4px 0 0">${first ? 'Form isi hafte bhara hai, pehla check-in agle Sunday.' : ''}</p></div>`;
@@ -2194,7 +2194,7 @@ async function ptSave(noNav) {
         conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job, smoke: v.smoke, alcohol: v.alcohol, ...(v.tobacco ? { tobacco: v.tobacco } : {}), habitNote: clip(v.habitNote, 500) };
       const r = await window.cloudPT.saveA(a, first);
       PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null; ptDraftDrop('form');
-      if (a.daysPerWeek) { S.settings.goal = +a.daysPerWeek; save(); }
+      if (a.daysPerWeek) syncWeeklyGoal(a.daysPerWeek, 'form');
       toast(r === 'queued' ? 'Phone me save hua, net aate hi Abhinav ko chala jayega' : first ? 'Form Abhinav ko chala gaya ✓' : 'Form save ho gaya ✓');
     } else if (PTD.kind === 'diet') {
       const first = !dfDone(), f = { diet: v.diet, meals: +v.meals, dayFood: clip(v.dayFood, 800), likes: clip(v.likes, 300), avoid: v.avoid.slice(0, 8), avoidNote: clip(v.avoidNote, 300), wake: v.wake, sleep: v.sleep, trainTime: v.trainTime,
@@ -2215,7 +2215,7 @@ async function ptSave(noNav) {
       const dw = dietForCi(id); if (dw) Object.assign(c, { dietPct: dw.pct, dietDone: dw.done, dietTot: dw.tot });
       const r = await window.cloudPT.checkin(id, c, !old);
       PT.checks = [...PT.checks.filter(x => x.id !== id), { ...c, id, at: old ? old.at : Date.now(), updatedAt: Date.now() }].sort((x, y) => x.id < y.id ? -1 : 1); ptKeep(); PTD = null; ptDraftDrop('ci');
-      if (c.nextDays > 0) { S.settings.goal = +c.nextDays; save(); }
+      if (c.nextDays > 0) syncWeeklyGoal(c.nextDays, 'ci');
       toast(r === 'queued' ? 'Phone me save hua, net aate hi chala jayega' : old ? 'Check-in save ho gaya ✓' : 'Check-in Abhinav ko chala gaya ✓');
     }
     if (!noNav && tab === 'pt' && PTSUB(sub)) history.back();
@@ -2232,12 +2232,29 @@ const expanded = new Set(); let viewing = null;
 const DEL = '<button class="swipe-del" data-a="delR" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button>';
 /* search saved workouts by name (same forgiving matching as exercises: "pushday" finds "Push day") */
 let rQuery = '', rSearchOn = false;
-const rMatch = (r, q) => { const w = String(q || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); if (!w.length) return true;
-  const n = squash(r.name || ''), ex = squash(r.items.map(it => exById(it.ex).name).join(' ')); const full = squash(q);
-  return n.includes(full) || w.every(x => n.includes(x)) || (full.length >= 3 && ex.includes(full)); };
+function rRank(r, q) {
+  const w = String(q || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (!w.length) return 1;
+  const full = squash(q), n = squash(r.name || '');
+  if (full && n.startsWith(full)) return 4;
+  if (n.includes(full) || w.every(x => n.includes(x))) return 3;
+  if (full.length >= 3) {
+    const names = r.items.map(it => squash(exById(it.ex).name));
+    if (names.some(nm => nm.startsWith(full))) return 2;
+    const ex = names.join(' ');
+    if (ex.includes(full) || w.every(x => ex.includes(x))) return 1;
+  }
+  return 0;
+}
+const rMatch = (r, q) => rRank(r, q) > 0;
 const rSearchBox = () => `<div class="r-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="in" id="rQ" type="search" placeholder="Workout ka naam search karo…" autocomplete="off" maxlength="40" value="${esc(rQuery)}" aria-label="Saved workout search"></div>`;
-function rListHtml(card) { const list = S.routines.filter(r => rMatch(r, rQuery));
-  return list.length ? list.map(card).join('') : `<div class="empty-r">"${esc(rQuery)}" naam ka koi workout nahi mila.</div>`; }
+function rListHtml(card) {
+  const hasQ = !!String(rQuery || '').trim();
+  const list = hasQ
+    ? S.routines.map((r, i) => [r, rRank(r, rQuery), i]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0])
+    : S.routines;
+  return list.length ? list.map(card).join('') : `<div class="empty-r">"${esc(rQuery)}" naam ka koi workout nahi mila.</div>`;
+}
 function hookRSearch(card, after) { const q = $('rQ'); if (!q) return;
   q.oninput = () => { rQuery = q.value.slice(0, 40); $('rcList').innerHTML = rListHtml(card); after && after(); }; }
 /* compact header badges for non-warmup set types (Drop-set / Failure-set) beside Superset badge */
@@ -2280,6 +2297,33 @@ function weekGoal() {
   let d = +S.settings.goal || ptLatestGoal(PT);
   if (!d && USER) try { d = ptLatestGoal(JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null')); } catch (e) { }
   return Math.max(1, Math.min(7, d || 4));
+}
+/* keep weekly workout days identical across main screen ring, PT assessment form, and weekly check-in */
+function syncWeeklyGoal(n, src) {
+  const g = Math.max(1, Math.min(7, +n || 0));
+  if (!g) return;
+  S.settings.goal = g; save();
+  if (!(isPT() && PT)) return;
+  let dirty = false;
+  if (src !== 'form' && PT.doc && PT.doc.a && +PT.doc.a.daysPerWeek !== g) {
+    PT.doc.a.daysPerWeek = g; PT.doc.updatedAt = Date.now(); dirty = true;
+    if (window.cloudPT && window.cloudPT.saveA) Promise.resolve(window.cloudPT.saveA(PT.doc.a, false)).catch(() => { });
+  }
+  if (src !== 'ci') {
+    const ci = ptThisCi();
+    if (ci && +ci.nextDays !== g) {
+      ci.nextDays = g; ci.updatedAt = Date.now(); dirty = true;
+      if (window.cloudPT && window.cloudPT.checkin) Promise.resolve(window.cloudPT.checkin(ci.id, { nextDays: g }, false)).catch(() => { });
+    }
+  }
+  if (dirty) ptKeep();
+  [['form', 'daysPerWeek'], ['ci', 'nextDays']].forEach(([k, f]) => {
+    if (k === src) return;
+    try {
+      const dk = ptDraftKey(k), raw = dk && localStorage.getItem(dk);
+      if (raw) { const d = JSON.parse(raw); if (d && d.v) { d.v[f] = g; localStorage.setItem(dk, JSON.stringify(d)); } }
+    } catch (e) { }
+  });
 }
 function vStart() {
   const last = S.workouts.reduce((a, w) => !a || w.start > a.start ? w : a, null), wk = weekStats();
@@ -2334,11 +2378,7 @@ function vStart() {
     if (a === 'goal') { const cur = weekGoal();
       return modal(`<p class="h" style="margin:0">${L('Hafte ka goal', 'Weekly goal')}</p><p class="small mute" style="margin:4px 0 12px">${L('Hafte me kitne din workout karna hai? Ring isi se bharti hai.', 'How many days a week do you want to work out? The ring fills up toward this.')}</p>
         <div class="goal-pick">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" data-g="${n}" class="${n === cur ? 'on' : ''}">${n}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0;text-align:center">${L('din / hafta', 'days / week')}</p>`,
-        (e, close) => { const g = e.target.closest('[data-g]'); if (!g) return; const n = +g.dataset.g; S.settings.goal = n; save();
-          if (isPT() && PT && PT.doc && PT.doc.a && +PT.doc.a.daysPerWeek !== n) {
-            PT.doc.a.daysPerWeek = n; PT.doc.updatedAt = Date.now(); ptKeep();
-            if (window.cloudPT && window.cloudPT.saveA) Promise.resolve(window.cloudPT.saveA(PT.doc.a, false)).catch(() => { });
-          }
+        (e, close) => { const g = e.target.closest('[data-g]'); if (!g) return; const n = +g.dataset.g; syncWeeklyGoal(n, 'home');
           close(); render(); toast(L(`Goal: hafte me ${n} din ✓`, `Goal: ${n} days a week ✓`), 'ok'); }); }
     if (a === 'rSearch') { rSearchOn = !rSearchOn; if (!rSearchOn) rQuery = ''; render(); if (rSearchOn) setTimeout(() => { const q = $('rQ'); q && q.focus(); }, 30); } };
   view.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rcard')) { e.preventDefault(); viewing = e.target.dataset.id; go('workout', 'rview'); }
