@@ -2611,7 +2611,7 @@ async function storyImage(r) {
   g.font = '600 30px "Fira Sans", sans-serif'; g.fillText('app.theabhinavarc.com', W / 2, H - 118); g.textAlign = 'left';
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
 }
-/* v137: Story Studio — Free mode 1st tap selects, 2nd tap toggles rounded/sharp edges */
+/* v138: Story Studio — Exit opens workout history detail directly; PT-only gold graph & streak */
 async function storyOverlayStudio(r) {
   try { await document.fonts.load('80px Anton'); await document.fonts.load('800 40px "Fira Sans"'); await document.fonts.load('600 40px "Fira Sans"'); } catch (x) { }
   const lg = r.log;
@@ -3219,7 +3219,7 @@ async function storyOverlayStudio(r) {
       <button class="btn alt wide" data-a="stay" type="button" style="margin-top:8px">${L('Nahi, yahi raho', 'No, stay')}</button>`, (e, c2) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       c2();
-      if (b.dataset.a === 'leave') { leaving = true; proceed(); setTimeout(() => shareRoutine(r), 80); }
+      if (b.dataset.a === 'leave') { leaving = true; proceed(); if (r && r.log && r.log.id) { const d = new Date(r.log.start); histMonth = new Date(d.getFullYear(), d.getMonth(), 1); setTimeout(() => go('history', r.log.id), 40); } }
     }, true);
     am.classList.add('ov-ask', 'nohist');
     return true;
@@ -4972,7 +4972,7 @@ function vProgress() {
       <p class="small mute" style="margin:0 0 6px">Jab bhi ye exercise ki, us din ka sabse zyada ${hasW ? 'weight' : unit}. Abhi: <b style="color:var(--ink)">${kg(lastTop)} ${unit}</b> · Best: <b style="color:var(--ok)">${kg(bestTop)} ${unit}</b></p>
       <div class="fig" id="e1Fig"><svg></svg></div>
     ${hasW ? `<p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} reps · ${fmtDate(bestSet.t)}.</p>` : ''}</div>`;
-  lineChart($('e1Fig'), top, unit, document.documentElement.dataset.theme === 'light' ? '#b47b00' : '#f5c451', true);
+  { const isPt = document.body.classList.contains('ptg'); lineChart($('e1Fig'), top, unit, document.documentElement.dataset.theme === 'light' ? (isPt ? '#b47b00' : '#16a34a') : (isPt ? '#f5c451' : '#8ef14a'), true); }
   $('progSel').onclick = () => progPicker(used);
   view.onclick = e => { const pt = e.target.closest('[data-ptab]'); if (pt) { progTab = pt.dataset.ptab; return render(); } };
   view.querySelectorAll('[data-pst]').forEach(x => x.onclick = () => pstInfo(x.dataset.pst, exById(progEx), b, sess));
@@ -4994,7 +4994,7 @@ function vProgressRun(used) {
     <div class="card run-rec" style="margin-top:10px"><p class="h" style="margin:0 0 8px;font-size:15px">${L('Records', 'Records')}</p>
       ${[['📏', L('Sabse lamba run', 'Longest run'), rb.long], ['⚡', L('Sabse tez pace', 'Fastest pace'), rb.fast]].map(([ic, t, x]) => `<div class="rr"><span class="rr-ic" aria-hidden="true">${ic}</span><span class="sp"><span class="small mute">${t}${x ? ' · ' + fmtDate(new Date(x.t)) : ''}</span>
         <span class="rr-v">${x ? `<b>${kmTxt(x.km)}</b><i>·</i><b>${fmtDur(x.r)}</b><i>·</i><b class="ok">${paceTxt(runPace(x))}</b>` : '–'}</span></span></div>`).join('')}</div>`;
-  lineChart($('e1Fig'), top, 'km', document.documentElement.dataset.theme === 'light' ? '#b47b00' : '#f5c451', true);
+  { const isPt = document.body.classList.contains('ptg'); lineChart($('e1Fig'), top, 'km', document.documentElement.dataset.theme === 'light' ? (isPt ? '#b47b00' : '#16a34a') : (isPt ? '#f5c451' : '#8ef14a'), true); }
   $('progSel').onclick = () => progPicker(used);
   view.onclick = e => { const pt = e.target.closest('[data-ptab]'); if (pt) { progTab = pt.dataset.ptab; return render(); } };
   view.querySelectorAll('[data-pst]').forEach(x => x.onclick = () => runInfo(x.dataset.pst, rb, sess));
