@@ -542,7 +542,7 @@ button.note-strip:active{background:rgba(255,196,64,.16)}
 body.resting{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .rest .t{font-family:Anton,Impact;font-size:30px;color:var(--cy);min-width:84px}
 .rest .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--cy);border-radius:0 0 0 16px}
-.modal{position:fixed;inset:0;z-index:20;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center}
+.modal{position:fixed;inset:0;z-index:20;background:var(--scrim);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px);display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--card);border:1px solid var(--line);border-radius:20px 20px 0 0;width:100%;max-width:720px;max-height:88vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .pick{display:flex;align-items:center;gap:10px;padding:12px 6px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;min-height:52px}
 .pick .m{font-size:13px;color:var(--mute)}
@@ -626,8 +626,8 @@ input.in.bad{border-color:var(--bad);box-shadow:0 0 0 3px rgba(255,90,100,.18)}
 .info-back{width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--ink);display:grid;place-items:center}
 .info-back svg{width:24px;height:24px}.info-back:active{background:var(--card2)}
 .info-bt{flex:1;text-align:center;font-weight:700;color:var(--mute);font-size:15px}
-.info-hero{margin:14px 14px 0;border-radius:22px;overflow:hidden;aspect-ratio:1/1;max-height:52vh;display:grid;place-items:center;background:radial-gradient(circle at 30% 20%,#23272f,#121418);box-shadow:0 12px 40px rgba(0,0,0,.45)}
-.info-hero.photo{background:#fff}
+.info-hero{width:min(240px,70vw);height:min(240px,70vw);margin:16px auto 0;border-radius:20px;overflow:hidden;display:grid;place-items:center;background:#181b21;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.info-hero.photo{background:#ffffff;padding:8px}
 .info-hero img,.info-hero svg{width:100%;height:100%;object-fit:contain;display:block}
 .info-body{max-width:640px;margin:0 auto;padding:0 18px}
 .info-title{font-size:30px;margin:18px 0 10px;line-height:1.05}
@@ -1100,8 +1100,9 @@ body.touring{overflow:hidden}
 /* v112: Plate Calculator (empty start, focused added plates, visible bar settings) */
 .pc-seg{margin:0 0 12px}
 .pc-seg button[aria-selected=true]{background:var(--ok);color:#0c0d10}
-.pc-stage{min-height:268px;display:flex;flex-direction:column}
-.pc-pane{margin-top:10px;flex:1}
+.pc-wrap{display:flex;flex-direction:column;min-height:690px}
+.pc-stage{display:flex;flex-direction:column}
+.pc-pane{margin-top:10px}
 .pc-lbl{margin:0 0 7px;font-size:12.5px;font-weight:700;color:var(--mute)}
 .pc-added{margin:0 0 12px;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--line);background:var(--card2);min-height:48px;display:flex;flex-direction:column;justify-content:center;gap:7px}
 .pc-added.has{border-style:solid;border-color:rgba(142,241,74,.45);background:rgba(142,241,74,.07)}
@@ -1272,6 +1273,17 @@ html[data-theme="light"] .hero2 .h2-stack .thumb.sm{border-color:#fff}
 html[data-theme="light"] .note-strip,html[data-theme="light"] .note-sw .note-strip{background:#fef9e7;color:#78350f}
 html[data-theme="light"] .pt-draft,html[data-theme="light"] .pt-dsign{background:#fef9e7;border-color:#f59e0b;color:#78350f}
 html[data-theme="light"] #view .pt-draft .pt-ddrop{color:#92400e}
+html[data-theme="light"] .pt-draft b{color:#92400e}
+html[data-theme="light"] .pt-dpill{background:#fde68a;color:#78350f}
+html[data-theme="light"] .rc-list{color:#1e293b}
+html[data-theme="light"] .modal.full .sheet{background:var(--bg)}
+html[data-theme="light"] .info-bar{background:rgba(244,247,245,.95);border-bottom-color:#d3ddd6}
+html[data-theme="light"] .info-bt{color:#0f172a}
+html[data-theme="light"] .info-hero{border-color:#d3ddd6;box-shadow:0 4px 16px rgba(15,23,42,.08)}
+html[data-theme="light"] .tag.mus{color:#ffffff}
+html[data-theme="light"] ol.steps .num{background:#dcfce7;border-color:#86efac;color:#15803d}
+html[data-theme="light"] ol.steps li:not(:last-child)::after{background:#bbf7d0}
+html[data-theme="light"] .st-tx{color:#334155}
 html[data-theme="light"] .mr-ring .mr-trk{stroke:#e2e8f0}
 html[data-theme="light"] .mr-ring .mr-arc{filter:none}
 html[data-theme="light"] .ptg .mr-ring .mr-arc{stroke:#d97706;filter:none}
@@ -1297,7 +1309,7 @@ html[data-theme="light"] .cc-av.xl{box-shadow:0 0 0 3px #ffffff,0 0 0 5px var(--
 /* v112: Light Mode fixes for update bar, popups/scrim, target ring, plate calculator & reports */
 html[data-theme="light"] .ver-bar{background:#ecfdf5;border-color:#16a34a;color:#0f172a;box-shadow:0 10px 26px rgba(15,23,42,.14)}
 html[data-theme="light"] .ver-bar .sp span{color:#334155;opacity:1}
-html[data-theme="light"] .modal{background:var(--scrim);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html[data-theme="light"] .modal{background:var(--scrim)}
 html[data-theme="light"] .modal-ghost{background:var(--scrim)}
 html[data-theme="light"] .modal-ghost.out{background:rgba(17,24,39,0)}
 html[data-theme="light"] .modal .sheet{background:#ffffff;border-color:#e2e8f0;box-shadow:0 -14px 40px rgba(17,24,39,.16)}
@@ -1346,7 +1358,7 @@ html[data-theme="light"] .tips,html[data-theme="light"] .wk-hint{background:#eff
 html[data-theme="light"] .tips b,html[data-theme="light"] .wk-hint b{color:#0f172a!important}
 
 /* v108: Branded PDF Export (@media print) */
-.pdf-btn{flex:0 0 auto;min-height:34px!important;padding:5px 11px!important;font-size:12.5px!important;border-radius:10px!important;display:inline-flex!important;align-items:center;gap:5px}
+.pdf-btn{flex:0 0 auto;min-height:34px!important;padding:6px 14px!important;margin-right:4px;font-size:12.5px!important;border-radius:10px!important;display:inline-flex!important;align-items:center;gap:5px}
 .pdf-dl{width:15px;height:15px;flex:none}
 /* v110: Upgraded PT Progress / Reports / Coach cards */
 .ptt-s{gap:3px;padding:12px 6px 10px!important;border-radius:16px!important}
@@ -1400,13 +1412,13 @@ html[data-theme="light"] .ptt-s.has-new small{color:#a16207}
 }
 </style>
 
-<script src="imgs.js?v=113"></script>
-<script src="howto.js?v=113"></script>
-<script src="howto_en.js?v=113"></script>
-<script src="i18n.js?v=113"></script>
-<script src="pdf.js?v=113"></script>
-<script src="app.js?v=113"></script>
-<script type="module" src="cloud.js?v=113"></script>
+<script src="imgs.js?v=114"></script>
+<script src="howto.js?v=114"></script>
+<script src="howto_en.js?v=114"></script>
+<script src="i18n.js?v=114"></script>
+<script src="pdf.js?v=114"></script>
+<script src="app.js?v=114"></script>
+<script type="module" src="cloud.js?v=114"></script>
 <div id="print-root" hidden></div>
 </body>
 </html>

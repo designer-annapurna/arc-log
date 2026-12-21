@@ -1427,7 +1427,7 @@ function planCardHtml() {
   const isToday = di === n.di && !n.before && !n.over;
   const list = day.rest ? `<div class="pl-rest"><span aria-hidden="true">😴</span><span><b>${L('Rest day', 'Rest day')}</b><br><span class="small mute">${esc(day.note || L('Body ko recover hone do: halki walk, stretching aur achhi neend.', 'Let your body recover: an easy walk, some stretching and good sleep.'))}</span></span></div>`
     : `${day.note ? `<p class="pl-note">💬 ${esc(day.note)}</p>` : ''}<ol class="pl-list">${day.items.map((x, k) => { const e = (x.ex && allEx().find(z => z.id === x.ex)) || matchEx(x.name) || { id: 'x' + k, name: x.name, muscle: x.muscle || '', equip: '' };
-      return `<li>${thumb(e)}<span class="sp"><b>${esc(e.name || x.name)}</b><span class="small pl-tgt">🎯 ${esc(planTgt({ ...x, k: e.id && exType(e).k === 'kt' ? 'kt' : x.k }))}</span>${x.note ? `<span class="small mute">${esc(x.note)}</span>` : ''}</span></li>`; }).join('')}</ol>
+      return `<li>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name || x.name)}</b><span class="small pl-tgt">🎯 ${esc(planTgt({ ...x, k: e.id && exType(e).k === 'kt' ? 'kt' : x.k }))}</span>${x.note ? `<span class="small mute">${esc(x.note)}</span>` : ''}</span></li>`; }).join('')}</ol>
       ${n.over || RO() ? '' : planDone(ymd(dateOf(di))) && isToday ? `<p class="small" style="margin:10px 0 0;color:var(--ok)">✓ ${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</p>` : `<button class="btn wide" data-a="plStart" data-di="${di}" type="button" style="margin-top:12px">${isToday ? L('Aaj ka workout shuru karo', 'Start today\'s workout') : L(`${DOW()[di]} wala workout abhi karo`, `Do ${DOW()[di]}'s workout now`)}</button>`}`;
   const pct = Math.round(Math.max(0, Math.min(n.weeks * 7, n.n + 1)) / (n.weeks * 7) * 100);
   return `<div class="card pl-card"><div class="pl-h"><span class="sp"><span class="small mute">${L('Training plan', 'Training plan')}</span><b class="pl-name">${esc(n.P.name || L('Coach ka plan', 'Coach plan'))}</b></span>
@@ -2562,7 +2562,9 @@ function vRoutineView() {
       const tgs = Array.isArray(it.tags) ? it.tags.slice(0, +it.sets || 0) : [];
       const nonNorm = tgs.map((t, idx) => ['w', 'd', 'f'].includes(t) ? [idx + 1, t] : null).filter(Boolean);
       const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['', 'st', 'nd', 'rd'][n % 10] || 'th');
-      const tagRow = nonNorm.length ? `<div class="rv-tags">${nonNorm.map(([n, t]) => `<span class="ds-tchip tag-${t}">${ord(n)} set - ${t === 'w' ? L('Warm-up', 'Warm-up') : t === 'd' ? L('Drop-set', 'Drop-set') : L('Failure', 'Failure')}</span>`).join('')}</div>` : '';
+      const tot = +it.sets || 0;
+      const setLab = n => n === 1 ? L('1st set', '1st set') : (tot > 1 && n === tot) ? L('Last set', 'Last set') : `${ord(n)} set`;
+      const tagRow = nonNorm.length ? `<div class="rv-tags">${nonNorm.map(([n, t]) => `<span class="ds-tchip tag-${t}">${setLab(n)} - ${t === 'w' ? L('Warm-up', 'Warm-up') : t === 'd' ? L('Drop-set', 'Drop-set') : L('Failure', 'Failure')}</span>`).join('')}</div>` : '';
       return `<li class="card rv-row${SIV[k] && !SIV[k].last ? ' ss-join' : ''}${ssCls(SIV[k])}"><span class="rv-n">${k + 1}</span>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name)}</b>${SIV[k] ? ' ' + ssChip(SIV[k], k, false) : ''}<br><span class="small mute">${esc(MH[e.muscle] || e.muscle)} · ${esc(e.equip)}</span></span><b class="rv-sets">${it.sets}<small> sets</small></b>${tagRow}${noteStrip(it)}</li>`; }).join('')}</ol>`
       : '<div class="empty-r">Is workout me abhi koi exercise nahi. Edit dabakar jodo.</div>'}`;
   view.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return;
@@ -2975,8 +2977,7 @@ function exMenu(i) {
 }
 /* exercise cards shared by the running workout and History edit: same look, same actions */
 function wkCardsHtml(A) { const hasWAny = A.items.some(it => { const k = exType(exById(it.ex)).k; return k === 'wr' || k === 'wd'; });
-  let tipsOpen = false; try { tipsOpen = localStorage.getItem('arclog_wktips') === '1'; } catch (e) { }
-  return `${A.items.length ? `<details class="wk-tips"${tipsOpen ? ' open' : ''}><summary><span class="wk-tips-ic">💡</span><span>${L('Tips aur controls', 'Tips & controls')}</span><span class="wk-tips-chev" aria-hidden="true">▸</span></summary>${tips([...(UI().move ? [['grip', L('<b>⠿</b> pakad kar order badlo', 'Hold <b>⠿</b> to change the order')]] : []), ...(UI().notes ? [['note', L('<b>Note</b> se exercise ka note likho', 'Tap <b>Note</b> to write a note')]] : []),
+  return `${A.items.length ? `<details class="wk-tips"><summary><span class="wk-tips-ic">💡</span><span>${L('Tips aur controls', 'Tips & controls')}</span><span class="wk-tips-chev" aria-hidden="true">▸</span></summary>${tips([...(UI().move ? [['grip', L('<b>⠿</b> pakad kar order badlo', 'Hold <b>⠿</b> to change the order')]] : []), ...(UI().notes ? [['note', L('<b>Note</b> se exercise ka note likho', 'Tap <b>Note</b> to write a note')]] : []),
     ['tag', L('Set number (<b>1, 2</b>) dabao: <b>W / D / F</b> set type', 'Tap set number (<b>1, 2</b>): <b>W / D / F</b> set type')],
     ...(hasWAny ? [['plates', L('Barbell icon dabao: <b>Plate calculator</b>', 'Tap barbell icon: <b>Plate calculator</b>')]] : []),
     ['swipe', L('Set ya note hatane ke liye <b>left swipe</b> karo', '<b>Swipe left</b> on a set or note to remove it')], ['more', L('<b>⋮</b> se note, order aur superset', '<b>⋮</b> for note, order and superset')], ['tap', L('Photo ya naam dabao: kaise karein', 'Tap the photo or name: how to do it')]], 'wk-hint')}</details>` : ''}
@@ -3023,8 +3024,6 @@ function wkBind(A, extraClick) {
       w.classList.add('gone'); setTimeout(() => { it.sets.splice(j, 1); save(); render(); toast(`Set ${j + 1} hata diya ✓`); }, 180); }, true, shut); }));
   sortable($('exList'), (from, to) => { const [m] = A.items.splice(from, 1); A.items.splice(to, 0, m); normGroups(A.items); save(); render(); }, '.ex-wrap');
   noteSwipes(A.items, () => { save(); render(); });
-  const wt = view.querySelector('.wk-tips');
-  if (wt) wt.ontoggle = () => { try { localStorage.setItem('arclog_wktips', wt.open ? '1' : '0'); } catch (e) { } };
 }
 /* every set must be filled and ticked: list the open ones and point at them */
 function openSetsBlock(A, verb) {
@@ -3258,7 +3257,7 @@ function plateSheet(initKg, ex) {
     if (ex && ex.id) { S.settings.exBar = S.settings.exBar || {}; S.settings.exBar[ex.id] = bar; }
     save();
   };
-  const { m } = modal(`<p class="h" style="margin:0 0 10px">🏋️ ${L('Plate calculator', 'Plate calculator')}</p>
+  const { m } = modal(`<div class="pc-wrap"><p class="h" style="margin:0 0 10px">🏋️ ${L('Plate calculator', 'Plate calculator')}</p>
     <div class="seg pc-seg" role="tablist"><button type="button" role="tab" data-pm="rev" aria-selected="true">${L('Plates → Weight', 'Plates → Weight')}</button><button type="button" role="tab" data-pm="fwd" aria-selected="false">${L('Weight → Plates', 'Weight → Plates')}</button></div>
     <div class="pc-vis" id="pcVis"></div>
     <p class="pc-res" id="pcRes"></p>
@@ -3281,7 +3280,7 @@ function plateSheet(initKg, ex) {
       <p class="pc-lbl">${L('Bar ka weight', 'Bar weight')}${ex ? ` <span class="mute">(${L('default', 'default')} ${kg(defBar)} kg)</span>` : ''}</p>
       <div class="pc-chips" id="pcBar">${BAR_LIST.map(b => `<button type="button" class="chip-b${bar === b ? ' on' : ''}" data-bar="${b}">${b} kg</button>`).join('')}</div>
       <div class="pc-bar-row"><label class="small mute" for="pcBarC">${L('Custom bar (kg)', 'Custom bar (kg)')}</label><input class="in pc-bcustom" id="pcBarC" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="${bar}" placeholder="kg"></div>
-    </div>`,
+    </div></div>`,
     (e) => {
       const pm = e.target.closest('[data-pm]');
       if (pm) { mode = pm.dataset.pm; m.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-selected', x === pm));
