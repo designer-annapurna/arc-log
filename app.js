@@ -2863,7 +2863,7 @@ function pickExercises(ctx, restore) {
       }
       matched.sort((a, b) => a[0].name.localeCompare(b[0].name));
       for (const [e] of matched) {
-        if (pinned.has(e.id)) continue;
+        if (pinned.has(e.id) && sel.includes(e.id)) continue;
         const idxs = [];
         for (let idx = 0; idx < sel.length; idx++) if (sel[idx] === e.id) idxs.push(idx);
         if (idxs.length) idxs.forEach(idx => out.push(rowHtml(e, idx)));
@@ -2879,10 +2879,10 @@ function pickExercises(ctx, restore) {
     <div class="pk-add" id="pkAdd" hidden><button class="btn wide" data-a="ok" type="button" id="pkOk">Jodo</button></div>`,
     (e, close) => { const inf = e.target.closest('[data-info]'), p = !inf && e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
       if (inf) { exInfo(exById(inf.dataset.info)); return; }
-      if (p) { if (p.dataset.si != null) sel.splice(+p.dataset.si, 1); else sel.push(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); upd(); keep(); }
+      if (p) { if (p.dataset.si != null) { const id = sel.splice(+p.dataset.si, 1)[0]; if (!sel.includes(id)) pinned.delete(id); } else sel.push(p.dataset.id); m.querySelector('#pkL').innerHTML = listHtml(); upd(); keep(); }
       if (f) { pinned = new Set(sel); mus = f.dataset.m; setTimeout(keep, 0); for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
       if (a && a.dataset.a === 'ok') { if (done) return; done = true; pickSave(null); const ids = [...sel]; close(); try { cb(ids); } catch (x) { console.error(x); toast('Exercise jodne me dikkat aayi, dobara try karo'); } }
-      if (a && a.dataset.a === 'new') { done = true; pickSave(null); close(); newExercise(q, id => cb([id])); } });
+      if (a && a.dataset.a === 'new') { done = true; pickSave(null); const prev = [...sel]; close(); newExercise(q, id => cb([...prev, id])); } });
   /* closing with picks that were not added (back, tap outside, drag down): ask first */
   m._ask = () => !done && sel.length > 0;
   m._guard = proceed => { if (done || !sel.length || document.querySelector('.modal.pk-ask')) return !!document.querySelector('.modal.pk-ask');
