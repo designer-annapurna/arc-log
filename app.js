@@ -4173,8 +4173,22 @@ function lastTime(ex) {
   return `<section class="lt" aria-label="${L('Pichhli baar', 'Last time')}"><div class="lt-h"><span class="lt-ic" aria-hidden="true">${UIC.clock}</span><span class="sp"><b>${L('Pichhli baar', 'Last time')}</b><small>${fmtDate(t)} · ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}</small></span><em>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : L(`${ago} din pehle`, `${ago} days ago`)}</em></div>
     <ol class="lt-s">${sets.map(s => { const tag = s.tag ? s.tag.toUpperCase() : String(++n), p = fmtSet(ex, s).split(' × '); return `<li><i class="${s.tag ? 'tag-' + s.tag : ''}">${tag}</i><span><b>${p[0]}</b>${p[1] ? `<u>×</u><b>${p.slice(1).join(' × ')}</b>` : ''}</span></li>`; }).join('')}</ol></section>`;
 }
+/* the picker opens with the keyboard up (search box). A full page opened at that moment is first drawn while the keyboard covers its lower half
+   (the steps), and that part could stay blank on the phone. So close the keyboard first, then open the page (at the latest after 0.6 s). */
+const kbUp = () => kbInset() > 100 && Math.abs(visualViewport.scale - 1) < .02;   /* not the focus: the tap itself already took it off the search box */
+let kbWait = false;
+function afterKb(fn) {
+  if (kbWait) return; kbWait = true;
+  const at = JSON.stringify(history.state), f = kbField(); let quiet = 0;
+  const done = () => { clearTimeout(quiet); clearTimeout(max); visualViewport.removeEventListener('resize', moved); kbWait = false;
+    if (JSON.stringify(history.state) === at) fn(); };   /* Back was pressed meanwhile: do not open */
+  const moved = () => { clearTimeout(quiet); if (!kbUp()) quiet = setTimeout(done, 60); };
+  const max = setTimeout(done, 600);
+  visualViewport.addEventListener('resize', moved); if (f) f.blur();
+}
 /* how-to page: big picture, name, muscle and equipment, steps, and the user's own record */
-function exInfo(ex) {
+function exInfo(ex, kbLate) {
+  if (kbUp() && !kbLate) return afterKb(() => exInfo(ex, true));
   const ph = window.exPhoto && exPhoto(ex), steps = window.exSteps && exSteps(ex);
   const sessions = S.workouts.filter(w => w.items.some(it => it.ex === ex.id)).length;
   const { m } = modal(`<div class="info">
