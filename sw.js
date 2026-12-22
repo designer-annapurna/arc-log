@@ -3,7 +3,7 @@
 // Files and pictures: the saved copy at once, and a fresh one is fetched behind it for next time (new versions have a new ?v=, so they are never stale).
 // Firebase API calls (googleapis.com) are never cached here.
 const CACHE = 'arclog-v157', PICS = 'arclog-pics';
-const SHELL = ['./', 'index.html', 'imgs.js?v=157', 'howto.js?v=157', 'howto_en.js?v=157', 'i18n.js?v=157', 'pdf.js?v=157', 'ui.css?v=157', 'fx.js?v=157', 'app.js?v=157', 'cloud.js?v=157', 'manifest.webmanifest', 'manifest-light.webmanifest', 'icon-192.png', 'icon-512.png'];
+const SHELL = ['./', 'index.html', 'imgs.js?v=157', 'howto.js?v=157', 'howto_en.js?v=157', 'i18n.js?v=157', 'pdf.js?v=157', 'ui.css?v=157', 'fx.js?v=157', 'story.js?v=157', 'app.js?v=157', 'cloud.js?v=157', 'manifest.webmanifest', 'manifest-light.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('message', e => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== PICS).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
