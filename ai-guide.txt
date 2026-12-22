@@ -108,13 +108,14 @@ Svend Press
 Weighted Push-up
 Wide Push-up
 
-## Back (53)
+## Back (55)
 Assisted Pull-up (Machine)
 Back Extension (Hyperextension)
 Band Pulldown
 Band Row
 Barbell Row
 Bent-over Dumbbell Row (Both arms)
+Bent-over Row (Barbell)
 Cable Pullover (Rope)
 Cable Pullover (V-bar)
 Chest-supported Dumbbell Row
@@ -130,6 +131,7 @@ Hammer Strength High Row
 Hammer Strength Low Row
 Inverted Row
 Lat Pulldown
+Lat Pulldown (Mid Grip)
 Machine Lat Pulldown
 Machine Row
 Meadows Row

@@ -342,7 +342,9 @@ Running|Hill Repeats|Outdoor
 Running|Strides|Outdoor
 Running|Run-Walk|Outdoor
 Running|Treadmill Run|Machine
-Running|Outdoor Walk|Outdoor`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Running|Outdoor Walk|Outdoor
+Back|Bent-over Row (Barbell)|Barbell
+Back|Lat Pulldown (Mid Grip)|Cable`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);
@@ -3817,6 +3819,8 @@ function matchEx(n) {
   const nb = x => k(String(x).replace(/\(.*?\)/g, '')), br = k((String(n).match(/\((.*?)\)/) || [])[1] || '');
   const base = pool.filter(e => nb(e.name) === nb(n));
   if (base.length) { const fit = base.find(e => br && (k((e.name.match(/\((.*?)\)/) || [])[1]) === br || k(e.equip) === br)) || base.find(e => !/\(/.test(e.name)); if (fit) return fit; }
+  /* the same words in another order: "Bent Over Barbell Row" = "Bent-over Row (Barbell)", "Mid Grip Lat Pulldown" = "Lat Pulldown (Mid Grip)" */
+  const wset = x => String(x).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(' '), mix = pool.filter(e => wset(e.name) === wset(n)); if (mix.length === 1) return mix[0];
   const sc = pool.map(e => [e, exScore(e, n)]).filter(x => x[1] >= 60).sort((a, b) => b[1] - a[1]);
   return sc.length && sc[0][1] >= 80 && (!sc[1] || sc[0][1] > sc[1][1]) ? sc[0][0] : null;
 }
@@ -4307,7 +4311,7 @@ function exMenu(i) {
     ${sw('notes', 'Note likho', 'Har exercise par Note button dikhao. Pehle se likhe notes hamesha dikhte hain.')}
     <button class="btn red wide" data-a="rmEx" type="button" style="margin-top:12px">Ye exercise hatao</button>`,
     (e, close) => {
-      if (e.target.closest('[data-a=plates]')) { close(); return plateSheet(plateInitKg(it), ex); }
+      if (e.target.closest('[data-a=plates]')) { close(); return plateSheet(plateInitKg(it), ex, i); }
       if (e.target.closest('[data-a=rmEx]')) { close(); ask(`"${ex.name}" ko is workout se hatana hai? Iske sets bhi hat jayenge.`, () => { const k = A.items.indexOf(it); if (k >= 0) A.items.splice(k, 1); normGroups(A.items); save(); render(); toast('Exercise hata di'); }, true); } });
   m.addEventListener('change', e => { const t = e.target.dataset.t; if (!t) return; UI()[t] = e.target.checked; save(); render(); });
 }
@@ -4344,7 +4348,7 @@ function wkBind(A, extraClick) {
     if (a === 'rmEx') return ask(`${exById(A.items[i].ex).name} hatana hai?`, () => { A.items.splice(i, 1); normGroups(A.items); save(); render(); }, true);
     if (a === 'ck') return toggleSet(i, si);
     if (a === 'stag') return setTagSheet(A, i, si);
-    if (a === 'plates') return A.items[i] && plateSheet(plateInitKg(A.items[i]), exById(A.items[i].ex));
+    if (a === 'plates') return A.items[i] && plateSheet(plateInitKg(A.items[i]), exById(A.items[i].ex), i);
     if (a === 'rt') return runSheet(A, i, si);
     extraClick && extraClick.click && extraClick.click(a, b, e); };
   view.querySelectorAll('.set-sw').forEach(w => swipeable(w, () => { const it = A.items[+w.dataset.i], j = +w.dataset.s; if (!it || document.querySelector('.modal')) return;
@@ -4578,8 +4582,12 @@ function plateSvg(side) {
     <rect x="${cx - barW / 2}" y="${cy - 3.5}" width="${barW}" height="7" fill="#cbd5e1"/>
   </svg>`;
 }
-function plateSheet(initKg, ex) {
-  let mode = 'rev';
+/* the set that is up next: the first one still without a weight, else the first one not ticked yet (-1: every set is done) */
+const nextSetAt = it => { const open = it.sets.map((x, j) => x.done ? -1 : j).filter(j => j >= 0), e = open.find(j => it.sets[j].w == null); return e != null ? e : open.length ? open[0] : -1; };
+/* at = place of the exercise in the workout on screen: the weight can then go straight into one of its open sets */
+function plateSheet(initKg, ex, at) {
+  let mode = 'rev', fillAt = null, fillKg = null;
+  const fillIt = () => { const x = at != null && CUR && CUR.items[at]; return x && ex && x.ex === ex.id ? x : null; };
   const defBar = defaultBarKg(ex);
   let bar = (ex && S.settings.exBar && isFinite(S.settings.exBar[ex.id])) ? +S.settings.exBar[ex.id] : (ex ? defBar : (isFinite(S.settings.barKg) ? +S.settings.barKg : 20));
   let target = isFinite(initKg) && initKg > 0 ? +initKg : bar + 40;
@@ -4616,8 +4624,14 @@ function plateSheet(initKg, ex) {
       <p class="pc-lbl">${L('Bar ka weight', 'Bar weight')}${ex ? ` <span class="mute">(${L('default', 'default')} ${kg(defBar)} kg)</span>` : ''}</p>
       <div class="pc-chips" id="pcBar">${BAR_LIST.map(b => `<button type="button" class="chip-b${bar === b ? ' on' : ''}" data-bar="${b}">${b} kg</button>`).join('')}</div>
       <div class="pc-bar-row"><label class="small mute" for="pcBarC">${L('Custom bar (kg)', 'Custom bar (kg)')}</label><input class="in pc-bcustom" id="pcBarC" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="${bar}" placeholder="kg"></div>
-    </div></div>`,
-    (e) => {
+    </div></div>${fillIt() ? '<div class="pc-fill" id="pcFill"></div>' : ''}`,
+    (e, close) => {
+      const fs = e.target.closest('[data-fs]'); if (fs) { fillAt = +fs.dataset.fs; drawFill(); return; }
+      if (e.target.closest('[data-fill]')) {
+        const it = fillIt(), s = it && it.sets[fillAt]; if (!s || s.done || !okVal(exType(ex), 'w', fillKg)) return drawFill();
+        const j = fillAt; s.w = fillKg; save(); close(); render(); toast(L(`Set ${j + 1} me ${kg(s.w)} kg bhar diya ✓`, `${kg(s.w)} kg filled in set ${j + 1} ✓`), 'ok');
+        const row = view.querySelector(`.set-sw[data-i="${at}"][data-s="${j}"]`); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('filled'); setTimeout(() => row.classList.remove('filled'), 1600); }
+        return; }
       const pm = e.target.closest('[data-pm]');
       if (pm) { mode = pm.dataset.pm; m.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-selected', x === pm));
         m.querySelector('#pcFwd').hidden = mode !== 'fwd'; m.querySelector('#pcRev').hidden = mode !== 'rev';
@@ -4636,7 +4650,17 @@ function plateSheet(initKg, ex) {
       if (pl) { const v = +pl.dataset.pl; avail = avail.includes(v) ? (avail.length > 1 ? avail.filter(x => x !== v) : avail) : [...avail, v].sort((a, b) => b - a);
         S.settings.plates = avail; save(); m.querySelectorAll('[data-pl]').forEach(x => x.classList.toggle('on', avail.includes(+x.dataset.pl))); draw(); }
     });
+  const drawFill = () => { const box = m.querySelector('#pcFill'); if (!box) return; const it = fillIt();
+    const open = it ? it.sets.map((x, j) => x.done ? -1 : j).filter(j => j >= 0) : [];
+    if (!open.length) { box.innerHTML = `<p class="pc-fill-no">${L('Is exercise ke saare sets ho chuke hain ✓', 'Every set of this exercise is done ✓')}</p>`; return; }
+    if (!open.includes(fillAt)) fillAt = nextSetAt(it);
+    const ok = okVal(exType(ex), 'w', fillKg), left = (box.querySelector('.pc-fsets') || {}).scrollLeft || 0;
+    box.innerHTML = `${open.length > 1 ? `<div class="pc-fsets" role="group" aria-label="${L('Kis set me bharna hai', 'Which set to fill')}">${open.map(j => { const x = it.sets[j]; return `<button type="button" class="pc-fs${j === fillAt ? ' on' : ''}" data-fs="${j}" aria-pressed="${j === fillAt}">Set ${j + 1}${x.tag ? ` <i class="tag-${x.tag}">${x.tag.toUpperCase()}</i>` : ''}${x.w != null ? `<small>${kg(x.w)} kg</small>` : ''}</button>`; }).join('')}</div>` : ''}
+      <button type="button" class="btn wide pc-fbtn" data-fill="1"${ok ? '' : ' disabled'}>${ok ? L(`Set ${fillAt + 1} me ${kg(fillKg)} kg bharo`, `Fill ${kg(fillKg)} kg in set ${fillAt + 1}`) : L('Pehle weight banao', 'Set a weight first')}</button>`;
+    const row = box.querySelector('.pc-fsets'); if (row) row.scrollLeft = left; };
   const draw = () => {
+    /* what is really on the bar: also when the wanted weight cannot be made with these plates */
+    fillKg = tidy('w', mode === 'rev' ? bar + revSide.reduce((a, x) => a + x, 0) * 2 : target <= bar ? bar : calcPlates(target, bar, avail).actual); drawFill();
     const el = m.querySelector('#pcRes');
     if (mode === 'rev') {
       const sorted = [...revSide].sort((a, b) => b - a);

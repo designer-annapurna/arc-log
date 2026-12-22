@@ -69,9 +69,10 @@
       'Hang straight, pull your shoulders down away from your ears and keep your stomach tight.',
       'Pull your elbows down and back and lift your body until your chin is above the bar.',
       'Lower slowly until your arms are almost straight. Don\'t swing.');
+    if (n === 'bent-over row (barbell)') return S('Stand close to the bar, feet hip-width apart. Grip it slightly wider than your shoulders with palms facing you.', 'Lift the bar, bend your knees a little and push your hips back until your body leans forward about 45 degrees. Back straight, neck in line with it.', 'Brace your core and pull the bar from near your thighs to your belly button, elbows going back.', 'Squeeze your shoulder blades together and hold for 1 second.', 'Straighten your arms slowly. Do not swing your lower back up and down.');
     if (n.includes('pulldown') && !n.includes('straight')) return S(
       n.includes('band') ? 'Tie the band to something solid up high and kneel down.' : 'Set the seat and thigh pad so your legs don\'t move when you sit.',
-      'Grip the bar or handle ' + (n.includes('reverse') ? 'with palms facing you' : n.includes('close') ? 'close, with a V-handle' : n.includes('single') ? 'with one hand' : 'wider than your shoulders') + '.',
+      'Grip the bar or handle ' + (n.includes('reverse') ? 'with palms facing you' : n.includes('close') ? 'close, with a V-handle' : n.includes('mid grip') ? 'at shoulder width (not close, not wide), palms facing forward' : n.includes('single') ? 'with one hand' : 'wider than your shoulders') + '.',
       'Chest up a little, body leaning back slightly.',
       'Bring your elbows down and back and pull the bar to your upper chest.',
       'Squeeze your lats and pause, then let your arms straighten slowly upward.');

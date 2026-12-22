@@ -69,9 +69,10 @@
       'Seedhe latko, kandhe kaan se door neeche khincho aur pet tight rakho.',
       'Kohniyan neeche aur peeche khinchte hue body ko tab tak upar lao jab tak thodi bar ke upar na aa jaye.',
       'Dheere-dheere neeche jao jab tak haath lagbhag seedhe na ho jaayein. Jhoolna nahi.');
+    if (n === 'bent-over row (barbell)') return S('Bar ke paas khade ho, pair hip jitne khule. Bar ko kandhon se thoda chauda pakdo, hatheliyan apni taraf.', 'Bar utha kar ghutne halke modo aur hips peeche le jao, jab tak body lagbhag 45 degree aage na jhuk jaye. Peeth seedhi, gardan peeth ki line me.', 'Pet tight rakho aur bar ko jaangh ke paas se naabhi ki taraf khincho, kohniyan peeche.', 'Upar shoulder blades ko daba kar 1 second ruko.', 'Dheere se haath wapas seedhe karo. Kamar ko upar-neeche mat hilao.');
     if (n.includes('pulldown') && !n.includes('straight')) return S(
       n.includes('band') ? 'Band ko upar kisi mazboot jagah baandho aur ghutno ke bal baith jao.' : 'Seat aur thigh pad set karo taaki baithne par pair hile nahi.',
-      'Bar ya handle ko ' + (n.includes('reverse') ? 'hatheliyan apni taraf karke' : n.includes('close') ? 'V-handle se paas' : n.includes('single') ? 'ek haath se' : 'kandhon se chauda') + ' pakdo.',
+      'Bar ya handle ko ' + (n.includes('reverse') ? 'hatheliyan apni taraf karke' : n.includes('close') ? 'V-handle se paas' : n.includes('mid grip') ? 'kandhe jitna chauda (na paas, na wide), hatheliyan aage ki taraf karke' : n.includes('single') ? 'ek haath se' : 'kandhon se chauda') + ' pakdo.',
       'Seena thoda upar, body halki si peeche jhuki.',
       'Kohniyan neeche aur peeche laate hue bar ko upper chest tak khincho.',
       'Lats ko daba kar ruko, phir haath dheere upar seedhe hone do.');

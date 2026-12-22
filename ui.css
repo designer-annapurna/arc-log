@@ -487,3 +487,14 @@ html[data-theme] .auth-lg button{width:auto;padding:0 11px;font-size:13px;font-w
 .pg-fail{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:420px;margin:12vh auto 0;padding:28px 22px;border-radius:var(--r);background:var(--sf);box-shadow:var(--lift);text-align:center}
 .pg-fail .pf-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--tint);color:var(--ontint);font:700 28px/1 "Fira Sans",system-ui,sans-serif}
 .pg-fail h2{margin:4px 0 0}.pg-fail p{margin:0 0 6px;color:var(--mute)}
+/* plate calculator: put the weight straight into a set of the exercise */
+html[data-theme] .modal:not(.full) .sheet:has(.pc-fill){padding-bottom:0}
+.pc-fill{position:sticky;bottom:0;z-index:3;margin:14px -18px 0;padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--sf);border-top:1px solid var(--hair)}
+.pc-fbtn{width:100%;margin:0;min-height:48px}
+.pc-fill-no{margin:0;padding:6px 0;text-align:center;font-size:14px;font-weight:600;color:var(--mute)}
+.pc-fsets{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -18px 9px;padding:0 18px}.pc-fsets::-webkit-scrollbar{display:none}
+.pc-fs{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);font-size:13.5px;font-weight:700}
+.pc-fs small{font-size:12px;font-weight:600;opacity:.8}.pc-fs i{font-style:normal;font-size:11px;font-weight:800}.pc-fs i.tag-w{color:var(--cy)}.pc-fs i.tag-d{color:var(--yel)}.pc-fs i.tag-f{color:var(--bad)}
+.pc-fs.on{border-color:var(--ok);color:var(--ink);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.set-sw.filled{border-radius:12px;animation:filledP 1.5s ease}
+@keyframes filledP{0%,60%{box-shadow:0 0 0 2px var(--ok)}100%{box-shadow:0 0 0 2px transparent}}
