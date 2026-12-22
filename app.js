@@ -344,7 +344,8 @@ Running|Run-Walk|Outdoor
 Running|Treadmill Run|Machine
 Running|Outdoor Walk|Outdoor
 Back|Bent-over Row (Barbell)|Barbell
-Back|Lat Pulldown (Mid Grip)|Cable`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
+Back|Lat Pulldown (Mid Grip)|Cable
+Shoulders|Arnold Press (Seated)|Dumbbell`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);
