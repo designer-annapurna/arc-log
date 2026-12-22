@@ -49,8 +49,8 @@ html[data-theme] .tabs button[aria-current=page] svg{transform:translateY(-1px) 
 html[data-theme] .auth,html[data-theme] .gate{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:100vh;min-height:100dvh;padding:0;overflow:hidden;background:var(--bg)}
 .auth-art,.gate-art{position:relative;flex:1 1 auto;width:100%;min-height:0;overflow:hidden;background:#05080d;transition:flex-basis .5s var(--ease)}
 html[data-theme=light] .auth,html[data-theme=light] .gate,html[data-theme=light] .auth-art,html[data-theme=light] .gate-art{background:#fff}
-/* v147: the photo fills its whole area up to the top edge. Login = athlete tying his shoe (start-*), waiting / closed pages = athlete with the plate (login-*),
-   small areas (login form, details form, short phones) = the Workout header photo (plate-*) */
+/* v147: the photo fills its whole area up to the top edge. Login = runner with the barbell (start-*), waiting / closed pages = athlete on the bench (login-*),
+   Workout header = plate, shoes, rope (plate-*), email form, details form, short or wide screens = sprint start (mail-*). Every dark/light pair is the same photo at night / in the morning */
 .auth-art,.gate-art{--art:url(img/start-dark.webp);--ap:58% 80%}
 .gate-art{--art:url(img/login-dark.webp);--ap:50% 100%}
 html[data-theme=light] .auth-art{--art:url(img/start-light.webp)}html[data-theme=light] .gate-art{--art:url(img/login-light.webp)}
@@ -389,9 +389,8 @@ html[data-theme=light] :is(.auth,.gate) .auth-th button:not([aria-checked=true])
 html[data-theme=light] :is(.auth-in,.gate-in){margin-top:-2px;background:#fff}
 
 /* ---------- 15 v147 ---------- */
-.auth[data-stage=form] .auth-art,.gate[data-m=form] .gate-art{--art:url(img/plate-dark.webp);--ap:100% 100%;flex:none;height:clamp(150px,50vw,230px);min-height:0;max-height:none}
-html[data-theme=light] .auth[data-stage=form] .auth-art,html[data-theme=light] .gate[data-m=form] .gate-art{--art:url(img/plate-light.webp)}
-@media(max-height:660px){.gate .gate-art{--art:url(img/plate-dark.webp);--ap:100% 100%;flex:1 0 auto;height:50vw}html[data-theme=light] .gate .gate-art{--art:url(img/plate-light.webp)}}
+.auth[data-stage=form] .auth-art,.gate[data-m=form] .gate-art{--art:url(img/mail-dark.webp);--ap:50% 100%;flex:none;height:clamp(150px,66vw,300px);min-height:0;max-height:none}
+html[data-theme=light] .auth[data-stage=form] .auth-art,html[data-theme=light] .gate[data-m=form] .gate-art{--art:url(img/mail-light.webp)}
 /* sheets: the colour is a background image, so the phone paints it with the rounded box itself and not on the scrolling layer (that layer showed square corners
    while its scroll bar or size changed); no scroll bar on the sheet */
 .modal:not(.full) .sheet{scrollbar-width:none}.modal:not(.full) .sheet::-webkit-scrollbar{display:none}
@@ -436,10 +435,47 @@ html[data-theme] .hero2 .h2-l1{white-space:nowrap;gap:7px}html[data-theme] .hero
 
 /* ---------- 17 v149 ---------- */
 /* Graph / PR Wall switch: its track stands out from the page in light mode */
-html[data-theme=light] .prw-seg{background:#cfdad3;box-shadow:inset 0 0 0 1px rgba(15,23,42,.07)}
+html[data-theme=light] .prw-seg{background:#dae3dd;box-shadow:inset 0 0 0 1px rgba(15,23,42,.06)}
 html[data-theme=light] .prw-seg button:not([aria-selected=true]){color:#334155}
 .nw{white-space:nowrap}.nw.ln{display:block}
 .bset{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border-radius:16px;background:var(--sf2)}
 .bset .sp{min-width:0}.bset small{display:block;color:var(--mute);font-size:12.5px;font-weight:600}
 .bs-v{display:block;margin-top:1px;color:var(--mute);font-size:14px;white-space:nowrap}.bs-v b{color:var(--ink);font-size:20px;font-weight:700}.bs-v i{margin:0 7px;font-style:normal}
 .bset em{flex:none;color:var(--mute);font-size:13px;font-style:normal;text-align:right}
+
+/* ---------- 18 v150 ---------- */
+/* Workout header: greeting and name in one line, so the ring and the last-workout card move up. --hh = height of the photo */
+.hero2{--hh:clamp(208px,53.6vw,300px)}
+html[data-theme] .hero2{padding-top:16px}
+.hero2::before{height:var(--hh)}
+html[data-theme] .hero2 .hero-hi{display:block;margin:0 0 12px;font-size:16px;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-hi b{display:inline;margin:0 0 0 3px;font-size:25px;line-height:32px}
+html[data-theme] .hero2 .h2-side{margin-top:calc(var(--hh) - 186px)}
+/* login start page and the waiting / closed pages fill exactly the part of the screen that is visible: on some phones 100dvh is taller and the last line was below the edge */
+html[data-theme] :is(.auth[data-stage=home],.gate[data-m=msg]){position:fixed;inset:0;min-height:0;justify-content:flex-start;overflow:hidden auto;overscroll-behavior:contain}
+:is(.auth[data-stage=home],.gate[data-m=msg]) :is(.auth-art,.gate-art){flex:1 1 0}
+/* short or wide screens: the wide photo, so the head is not cut off */
+@media(max-height:660px),(min-aspect-ratio:1/1){:is(.auth[data-stage=home] .auth-art,.gate .gate-art){--art:url(img/mail-dark.webp);--ap:50% 0}html[data-theme=light] :is(.auth[data-stage=home] .auth-art,.gate .gate-art){--art:url(img/mail-light.webp)}}
+/* email form and details form on a short phone: a lower photo, seen from its top so that his face stays below the switches */
+@media(max-height:660px){.auth[data-stage=form] .auth-art,.gate[data-m=form] .gate-art{--ap:50% 0;height:clamp(140px,50vw,190px)}}
+/* coach data on its way */
+.pt-coming .ld-r{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;color:var(--ontint)}
+.pt-coming .ld-r>svg:first-child{position:absolute;inset:0;width:44px;height:44px;animation:ldr 1.1s linear infinite}
+.pt-coming .ld-r>svg:last-child{width:20px;height:20px;animation:ldi 1.1s ease-in-out infinite alternate}
+.pt-coming circle{fill:none;stroke:var(--tint);stroke-width:4}.pt-coming circle+circle{stroke:var(--ok);stroke-linecap:round;stroke-dasharray:34 200}
+.dots i{font-style:normal;animation:ldd 1.2s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes ldr{to{transform:rotate(360deg)}}@keyframes ldi{to{transform:translateY(-2px) scale(1.08)}}@keyframes ldd{0%,20%{opacity:.15}50%{opacity:1}100%{opacity:.15}}
+html[data-theme] .pt-coming{position:relative;overflow:hidden}
+.pt-coming::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(142,241,74,.10) 50%,transparent 70%) 0/300% 100%;animation:shim 1.5s linear infinite;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.pt-coming::after,.pt-coming .ld-r>svg:last-child{animation:none}.pt-coming .ld-r>svg:first-child{animation-duration:3s}}
+/* Workout photo: straight corners */
+.hero2::before,.hero2:not(:first-child)::before{border-radius:0;background-position:center,right bottom}
+@media(min-width:600px){.hero2::before,.hero2:not(:first-child)::before{background-position:center,right 62%}}
+/* last workout: "Last workout · Yesterday" has the whole first row, so the day never runs out of its label */
+html[data-theme] .hero2 .h2-l1{grid-column:1/-1;white-space:nowrap}
+html[data-theme] .hero2 .h2-l1 em{flex:none;padding:2px 9px}
+html[data-theme] .hero2 .h2-foot{grid-row:2/4}
+/* language switch, top left; same look as the theme switch */
+:is(.auth,.gate) .auth-lg{right:auto!important;left:16px}
+html[data-theme] .auth-lg button{width:auto;padding:0 11px;font-size:13px;font-weight:700}
+@media(max-width:359px){:is(.auth,.gate) .auth-th{right:12px}:is(.auth,.gate) .auth-lg{left:12px}html[data-theme] .auth-lg button{padding:0 8px;font-size:12px}html[data-theme] .auth-th:not(.auth-lg) button{width:36px}}

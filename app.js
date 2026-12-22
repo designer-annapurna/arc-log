@@ -635,6 +635,23 @@ function detailsForm() { const sp = (S && S.profile) || {}, c = ACC || {}, a = {
     <p class="gd-priv small">${fic('lock')}Ye details sirf Abhinav ko dikhengi.</p></div>`; }
 /* full-screen gate: waiting for approval / access band / checking */
 const GIC = Object.fromEntries(Object.entries({ user: FIC.user, lock: FIC.lock, wait: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', bin: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', no: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>', wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r="1"/>' }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${v}</svg>`]));
+/* v150: English / Hinglish switch on every page before the app opens (login, sign up, waiting, details). Changing it reloads the page
+   (i18n.js), so what was typed is kept for that moment and put back. The password is never kept. */
+const langTray = () => `<div class="auth-th auth-lg" data-noi18n role="radiogroup" aria-label="Language">${[['en', 'English'], ['hi', 'Hinglish']].map(([l, t]) => `<button type="button" role="radio" data-auth-lg="${l}" aria-checked="${LANG === l}">${t}</button>`).join('')}</div>`;
+const LKEEP = 'arc_langkeep', LIDS = ['aEmail', 'aName', 'aAge', 'aPhone', 'aGender', 'gdN', 'gdA', 'gdP', 'gdG', 'gPh'];
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-auth-lg]'); if (!b || b.dataset.authLg === LANG) return;
+  const v = {}; LIDS.forEach(i => { const el = $(i); if (el && el.value) v[i] = el.value; });
+  try { sessionStorage.setItem(LKEEP, JSON.stringify({ v, form: !$('auth').hidden && !$('authForm').hidden ? (!$('aProfile').hidden ? 'signup' : $('aPwWrap').hidden ? 'reset' : 'login') : '' })); } catch (x) { }
+  window.setLang(b.dataset.authLg); });
+(() => { const t = $('authTh'); if (t) t.insertAdjacentHTML('afterend', langTray());
+  let k = null; try { k = JSON.parse(sessionStorage.getItem(LKEEP) || 'null'); sessionStorage.removeItem(LKEEP); } catch (e) { } if (!k) return;
+  const put = () => { for (const [i, v] of Object.entries(k.v || {})) { const el = $(i); if (!el) continue; const g = document.querySelector(`[data-gfor="${i}"] [data-gv="${CSS.escape(v)}"]`); if (g) g.click(); else el.value = v; } };
+  let n = 0; const tick = () => { if (++n > 90) return;
+    if (k.form ? window.authBack && !$('auth').hidden && !$('aBtns').hidden : !$('gate').hidden && ($('gdN') || $('gPh'))) {
+      if (k.form) { $('aMail').click(); if (k.form === 'signup') $('tSignup').click(); if (k.form === 'reset') $('aForgot').click(); if (document.activeElement) document.activeElement.blur(); }
+      return put(); }
+    if (!k.form && !Object.keys(k.v || {}).length) return;
+    setTimeout(tick, 100); }; setTimeout(tick, 60); })();
 function vGate() {
   const m = profNeed() ? 'profile' : accMode(), g = $('gate'), mail = USER ? esc(USER.email || '') : '';
   const T = {
@@ -650,7 +667,7 @@ function vGate() {
   g.dataset.m = m === 'wait' ? 'load' : formOn ? 'form' : 'msg';
   /* v144: same look as the login page: photo on top, what to do at the bottom */
   const thb = $('authTh');
-  g.innerHTML = `${m === 'wait' ? '' : '<div class="gate-art" aria-hidden="true"></div>' + (thb ? `<div class="auth-th" role="radiogroup" aria-label="Theme">${thb.innerHTML}</div>` : '')}<div class="gate-in">${m === 'wait' ? LD : ''}
+  g.innerHTML = `${m === 'wait' ? '' : '<div class="gate-art" aria-hidden="true"></div>' + (thb ? `<div class="auth-th" role="radiogroup" aria-label="Theme">${thb.innerHTML}</div>` : '') + langTray()}<div class="gate-in">${m === 'wait' ? LD : ''}
     ${T[4] ? `<span class="g-badge${m === 'pending' ? '' : ' off'}"><i></i><span>${T[4]}</span></span>` : ''}
     <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
     ${mail || ph ? `<div class="g-who">${mail ? `<span class="g-mail" data-noi18n>${UIC.mail}${mail}</span>` : ''}${ph ? `<span data-noi18n>${UIC.phone}${ph}</span>` : ''}</div>` : ''}
@@ -1306,7 +1323,7 @@ function render() {
   profBtn();
   document.body.classList.toggle('ptg', isPT() && !RO());
   document.body.dataset.tab = tab;
-  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), PT || RO() || !navigator.onLine ? planBarHtml() + dietBarHtml() + ptBar() : '<div class="sk pt-wait" aria-hidden="true"><i style="height:74px"></i></div>') : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) { setTimeout(planNewCheck, 700); setTimeout(msCheck, 900); } }
+  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), PT || RO() || !navigator.onLine ? planBarHtml() + dietBarHtml() + ptBar() : ptComing()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) { setTimeout(planNewCheck, 700); setTimeout(msCheck, 900); } }
   if (tab === 'pt' && !sub && isPT()) { setTimeout(welcomeCheck, 300); setTimeout(ptTourAuto, 900); }
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
   cwSync();
@@ -1516,8 +1533,10 @@ function planBarHtml() {
     return `<div class="pl-bar off"><span class="pl-ic" aria-hidden="true">😴</span><span class="sp"><b>${L('Aaj rest day hai', 'Today is a rest day')}</b><span>${wk} · ${L('Kal', 'Tomorrow')}: ${tm.rest ? L('rest', 'rest') : esc(tm.name || L('workout', 'workout'))}</span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Plan', 'Plan')}</button></div>`; }
   return `<div class="pl-bar"><span class="pl-ic" aria-hidden="true">${UIC.goal}</span><span class="sp"><b>${L('Aaj', 'Today')}: ${esc(n.day.name || L('Coach ka workout', 'Coach workout'))}</b><span>${wk} · <span class="nw">${n.day.items.length} ${n.day.items.length === 1 ? 'exercise' : 'exercises'}</span></span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Dekho', 'View')}</button></div>`;
 }
-/* the plan's page inside PT, moved to today's workout (same as the diet button) */
-function plView() { PLDAY = null; ptGo('wk'); toCard('plDay'); }
+/* v150: no copy of the coach's data on this phone yet: say what is coming, with something that moves */
+const ptComing = () => `<div class="pl-bar pt-coming" role="status"><span class="ld-r" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18"/></svg>${UIC.lift}</span><span class="sp"><b>${L('Aapka plan aa raha hai', 'Your plan is on its way')}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></b><span>${L('Workout aur diet load ho rahe hain', 'Loading your workout and diet')}</span></span></div>`;
+/* the plan's page inside PT, moved to the start of the plan card (same as the diet button) */
+function plView() { PLDAY = null; ptGo('wk'); toCard('plCard'); }
 /* scroll a part of the page just under the top bar; offsetTop, because the page is still sliding in */
 function toCard(id) { setTimeout(() => { let y = 0; for (let el = $(id); el; el = el.offsetParent) y += el.offsetTop; if (y) scrollTo({ top: Math.max(0, y - ((document.querySelector('.top') || {}).offsetHeight || 0) - 12), behavior: 'smooth' }); }, 120); }
 $('view').addEventListener('click', e => { const b = e.target.closest('[data-a=plGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation(); plView(); }, true);
@@ -1548,12 +1567,12 @@ function planCardHtml() {
       return `<li>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name || x.name)}</b><span class="small pl-tgt">${esc(planTgt({ ...x, k: e.id && exType(e).k === 'kt' ? 'kt' : x.k }))}</span>${x.note ? `<span class="small mute">${esc(x.note)}</span>` : ''}</span></li>`; }).join('')}</ol>
       ${n.over || RO() ? '' : planDone(ymd(dateOf(di))) && isToday ? `<p class="small" style="margin:10px 0 0;color:var(--ok)">✓ ${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</p>` : `<button class="btn wide" data-a="plStart" data-di="${di}" type="button" style="margin-top:12px">${isToday ? L('Aaj ka workout shuru karo', 'Start today\'s workout') : L(`${DOW()[di]} wala workout abhi karo`, `Do ${DOW()[di]}'s workout now`)}</button>`}`;
   const pct = Math.round(Math.max(0, Math.min(n.weeks * 7, n.n + 1)) / (n.weeks * 7) * 100);
-  return `<div class="card pl-card"><div class="pl-h"><span class="sp"><span class="small mute">${L('Training plan', 'Training plan')}</span><b class="pl-name">${esc(n.P.name || L('Coach ka plan', 'Coach plan'))}</b></span>
+  return `<div class="card pl-card" id="plCard"><div class="pl-h"><span class="sp"><span class="small mute">${L('Training plan', 'Training plan')}</span><b class="pl-name">${esc(n.P.name || L('Coach ka plan', 'Coach plan'))}</b></span>
       <span class="pl-wk">${n.before ? `<small>${L('Shuru', 'Starts')}</small><b>${fmtDate(n.start)}</b>` : n.over ? `<small>${L('Plan', 'Plan')}</small><b>${L('Khatam', 'Ended')}</b>` : `<small>${L('Week', 'Week')}</small><b>${n.week}<i>/${n.weeks}</i></b>`}</span></div>
     <div class="pl-prog" aria-hidden="true"><span style="width:${n.before ? 0 : pct}%"></span></div>
     <p class="small mute" style="margin:6px 0 0">${fmtDate(n.start)} – ${fmtDate(n.end)}${n.over ? ' · ' + L('Abhinav naya plan bhejenge', 'Abhinav will send a new plan') : ''}</p>
     ${n.P.note ? `<p class="pl-note">💬 ${esc(n.P.note)}</p>` : ''}
-    <div class="pl-strip" id="plDay" role="group" aria-label="${L('Hafte ke din', 'Days of the week')}">${strip}</div>
+    <div class="pl-strip" role="group" aria-label="${L('Hafte ke din', 'Days of the week')}">${strip}</div>
     <p class="pl-day-h"><b>${DOW()[di]}${isToday ? ' · ' + L('Aaj', 'Today') : ''}</b>${day.rest ? '' : ` · ${esc(day.name || '')}`}</p>${list}</div>`;
 }
 /* ---------- diet (PT Phase 1: A form, C client diet) ----------
