@@ -649,7 +649,8 @@ function vGate() {
   const formOn = (m === 'pending' || m === 'profile') && needDetails(), ph = ACC && ACC.phone && m !== 'wait' && !formOn ? esc(fmtPhone(ACC.phone)) : '';
   g.dataset.m = m === 'wait' ? 'load' : formOn ? 'form' : 'msg';
   /* v144: same look as the login page: photo on top, what to do at the bottom */
-  g.innerHTML = `${m === 'wait' ? '' : '<div class="gate-art" aria-hidden="true"></div>'}<div class="gate-in">${m === 'wait' ? LD : ''}
+  const thb = $('authTh');
+  g.innerHTML = `${m === 'wait' ? '' : '<div class="gate-art" aria-hidden="true"></div>' + (thb ? `<div class="auth-th" role="radiogroup" aria-label="Theme">${thb.innerHTML}</div>` : '')}<div class="gate-in">${m === 'wait' ? LD : ''}
     ${T[4] ? `<span class="g-badge${m === 'pending' ? '' : ' off'}"><i></i><span>${T[4]}</span></span>` : ''}
     <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
     ${mail || ph ? `<div class="g-who">${mail ? `<span class="g-mail" data-noi18n>${UIC.mail}${mail}</span>` : ''}${ph ? `<span data-noi18n>${UIC.phone}${ph}</span>` : ''}</div>` : ''}
@@ -916,6 +917,7 @@ const UIC = Object.fromEntries(Object.entries({
   route: '<circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="6" r="2.500"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6"/>', bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.5V12l3 2"/>',
   cal: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>', scale: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 10a5.5 5.5 0 0 1 8 0M12 12l1.5-3"/>',
   auto: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  mobile: '<rect x="6.500" y="2.500" width="11" height="19" rx="2.600"/><path d="M10.500 18.500h3"/>', down: '<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/>', up: '<path d="M12 16V5M7 9.500l5-5 5 5M5 20h14"/>',
   goal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r=".6"/>', cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8.5 21h7M10 18h4v3h-4z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'
 }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${v}</svg>`]));
@@ -1172,7 +1174,7 @@ function goProfile() {
 /* each tab keeps the page you were on: coming back by the bottom bar opens it again (tap the tab once more for its main page).
    Editors are not kept: leaving them already asks to save or drop. */
 const TABSUB = {};
-const keepableSub = (t, s) => !!s && !(t === 'workout' && s === 'routine') && !(t === 'history' && String(s).startsWith('e:'));
+const keepableSub = (t, s) => !!s && !(t === 'more' && s === 'profile') && !(t === 'workout' && s === 'routine') && !(t === 'history' && String(s).startsWith('e:'));
 function tabSubOk(t, s) {
   if (!S || !keepableSub(t, s)) return false;
   if (t === 'workout') return s === 'rview' && !S.active && S.routines.some(r => r.id === viewing);
@@ -1194,15 +1196,48 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
 setTimeout(guard, 0);
 
 const histModals = () => [...document.querySelectorAll('.modal:not(.nohist)')];
+/* v145: on Android the keyboard lies over the page (VirtualKeyboard API) instead of shrinking it: shrinking showed a black strip behind the
+   keyboard while it slid in. The app then has to know the keyboard's height itself. Other browsers keep the old way (visualViewport). */
+let VKH = 0; const VK = navigator.virtualKeyboard && 'overlaysContent' in navigator.virtualKeyboard ? navigator.virtualKeyboard : null;
+const kbInset = () => { const vv = window.visualViewport; return VKH || (vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0); };
+const kbField = () => { const a = document.activeElement; return a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, [contenteditable=true]') ? a : null; };
+/* the page (or the sheet) gets room below it for the keyboard, and the field in use moves above it */
+let kbBox = null;
+function kbRoom() {
+  const a = VKH ? kbField() : null; let box = null;
+  if (a && !a.closest('.modal:not(.full)')) { for (let el = a.parentElement; el && el !== document.body; el = el.parentElement) { if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.clientHeight > 120) { box = el; break; } } box = box || document.body; }
+  if (kbBox && kbBox !== box) { kbBox.style.paddingBottom = ''; kbBox = null; }
+  if (box) { kbBox = box; box.style.paddingBottom = VKH + 24 + 'px'; }
+  if (a) kbShow(a);
+}
+function kbShow(a) { const r = a.getBoundingClientRect(), bar = document.querySelector('.top'), lo = innerHeight - VKH - 18, hi = (bar && bar.offsetHeight || 0) + 10; if (r.bottom <= lo && r.top >= hi) return;
+  let d = r.bottom > lo ? r.bottom - lo : r.top - hi; if (r.top - d < hi) d = r.top - hi;
+  for (let el = a.parentElement; el && el !== document.body; el = el.parentElement) if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) { el.scrollTop += d; return; }
+  scrollBy(0, d); }
+if (VK) { try { VK.overlaysContent = true; } catch (e) { }
+  VK.addEventListener('geometrychange', () => { VKH = Math.round(VK.boundingRect.height) || 0; kbRoom(); syncModalKb(); kbCheck(); });
+  document.addEventListener('focusin', () => { if (!kbField()) return;
+    if (VKH) return setTimeout(() => { kbRoom(); syncModalKb(); }, 30);
+    /* a phone that does not tell the height: keep the field in the upper part of the screen */
+    if (matchMedia('(pointer: coarse)').matches) setTimeout(() => { const a = kbField(); if (!a || VKH || kbInset() > 100 || a.closest('.modal:not(.full)')) return; const r = a.getBoundingClientRect(); if (r.bottom > innerHeight * .5) scrollBy(0, r.bottom - innerHeight * .42); }, 600); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!kbField()) kbRoom(); }, 60)); }
+/* v145: the keyboard's Next key jumped over a question with buttons (energy 1-5, gender) to the next text box.
+   If buttons come next the key is Done: the keyboard closes and that question comes into view. */
+const KB_CTL = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select, .pt-chips, .gpick, .chips';
+const kbNext = a => { const root = a.closest('form, #ptF, .auth, .gate, .sheet, #view'); if (!root) return null; const l = [...root.querySelectorAll(KB_CTL)].filter(x => x === a || x.offsetParent); return l[l.indexOf(a) + 1] || null; };
+document.addEventListener('focusin', e => { const a = e.target; if (!a.matches || !a.matches('input') || kbField() !== a) return; const n = kbNext(a);
+  if (n && !n.matches('input, textarea, select')) a.enterKeyHint = 'done'; else if (a.enterKeyHint === 'done') a.enterKeyHint = ''; }, true);
+document.addEventListener('keydown', e => { const a = e.target; if (e.key !== 'Enter' || e.isComposing || !a.matches || !a.matches('input') || a.enterKeyHint !== 'done') return; const n = kbNext(a); if (!n) return;
+  e.preventDefault(); e.stopPropagation(); a.blur(); setTimeout(() => { try { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { } }, 250); }, true);
 function syncModalKb() {
   const ms = [...document.querySelectorAll('.modal:not(.full)')];
   if (!ms.length) return;
   const vv = window.visualViewport;
-  const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  const kb = kbInset();
   for (const m of ms) {
     m.style.paddingBottom = kb ? kb + 'px' : '';
     const sh = m.querySelector('.sheet');
-    if (sh) sh.style.maxHeight = kb && vv ? Math.max(220, Math.floor(vv.height - 20)) + 'px' : '';
+    if (sh) sh.style.maxHeight = kb && vv ? Math.max(220, Math.floor((VKH ? innerHeight - kb : vv.height) - 20)) + 'px' : '';
   }
   const ae = document.activeElement;
   if (kb > 0 && ae && ae.closest && ae.closest('.modal:not(.full)') && ae.scrollIntoView) {
@@ -1775,7 +1810,7 @@ function ptHomeHtml(o) {
     coach: cnNew ? L('Naya note!', 'New note!') : 'Abhinav'
   };
   const big = k => { const [ic, hi, en] = PT_PAGES[k]; return `<button class="ptt ptt-${k}" data-pgo="${k}" type="button"><span class="ptt-ic" aria-hidden="true">${ic}</span><b>${L(hi, en)}</b><small>${k === 'wk' ? ptWkLine() : ptDietLine()}</small><span class="ptt-go">${L('Kholo', 'Open')} ›</span></button>`; };
-  const small = (k, dot) => { const [ic, hi, en] = PT_PAGES[k]; const av = k === 'coach' && COACH_PIC ? coachAv('xs') : `<span class="ptt-sib" aria-hidden="true">${ic}</span>`;
+  const small = (k, dot) => { const [ic, hi, en] = PT_PAGES[k]; const av = `<span class="ptt-sib" aria-hidden="true">${ic}</span>`;
     return `<button class="ptt-s s-${k}${dot ? ' has-new' : ''}" data-pgo="${k}" type="button">${av}<b>${L(hi, en)}</b><small>${sSub[k]}</small>${dot ? `<i class="pt-tdot" aria-label="${L('naya', 'new')}"></i>` : ''}</button>`; };
   return `<section class="pt-hero on slim"><h1 class="pt-title">Mera PT<span class="pt-tick" role="img" aria-label="${L('PT chalu hai', 'PT is on')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></h1>
       <p class="pt-sub">${L('Coach', 'Coach')}: <b>Abhinav</b>${end ? ` · ${esc(end)}` : ''}</p></section>
@@ -2091,7 +2126,7 @@ function privHtml() {
     ${li(L('Share link', 'Share links'), L('Jab aap koi workout share karte ho, link wale ko sirf us workout ki exercises aur notes dikhte hain, aapka baaki data nahi.', 'When you share a workout, people with the link see only that workout\'s exercises and notes, not the rest of your data.'))}
     ${li(L('Kya nahi hota', 'What we never do'), L('Aapka data becha nahi jata, ads ke liye use nahi hota aur kisi company ke saath share nahi hota.', 'Your data is never sold, never used for ads and never shared with any company.'))}
     ${li(L('Phone par', 'On your phone'), L('App bina internet ke chale, isliye aapke data ki ek copy is phone par bhi rehti hai. Logout karne ke baad bhi wo copy phone par rehti hai, jab tak browser ka data clear na karo.', 'So the app works offline, a copy of your data is also kept on this phone. It stays there after logout until you clear the browser\'s data.'))}
-    ${li(L('Aapke haath me', 'In your hands'), L('More → Profile me: Backup download, "Saara data mitao" aur "Account delete karo". Account delete karne par workouts, PT form, check-ins aur saara online data hamesha ke liye mit jata hai. Sirf approval record (naam, number, plan ki tareekh) Abhinav ke paas rehta hai, taaki pata rahe ki account band hua.', 'In More → Profile: download a backup, "Delete all data" and "Delete account". Deleting the account removes your workouts, PT forms, check-ins and all online data for good. Only the approval record (name, number, plan dates) stays with Abhinav, so he knows the account was closed.'))}
+    ${li(L('Aapke haath me', 'In your hands'), L('More → Profile me: Backup, "Saara data mitao" aur "Account delete karo". Account delete karne par workouts, PT form, check-ins aur saara online data hamesha ke liye mit jata hai. Sirf approval record (naam, number, plan ki tareekh) Abhinav ke paas rehta hai, taaki pata rahe ki account band hua.', 'In More → Profile: download a backup, "Delete all data" and "Delete account". Deleting the account removes your workouts, PT forms, check-ins and all online data for good. Only the approval record (name, number, plan dates) stays with Abhinav, so he knows the account was closed.'))}
   </div>`;
 }
 function vPrivacy() {
@@ -2552,7 +2587,7 @@ function shareRoutine(r) {
   if (!r.items.length) { toast('Pehle workout me exercise jodo'); return; }
   const { m, close } = modal(`<p class="h" style="margin-top:0">"${esc(r.name || 'Workout')}" share karo</p>
     <button class="share-opt" data-a="link" type="button"><span class="so-ic">🔗</span><span class="sp"><b>Link bhejo</b><br><span class="small mute">WhatsApp, Instagram DM ya kahin bhi. Link kholne wala ye workout apne app me jod sakta hai.</span></span></button>
-    <button class="share-opt" data-a="img" type="button"><span class="so-ic">🖼️</span><span class="sp"><b>Story image banao</b><br><span class="small mute">Instagram story ya WhatsApp status ke liye image.</span></span></button>
+    <button class="share-opt" data-a="img" type="button"><span class="so-ic" aria-hidden="true">${UIC.mobile}</span><span class="sp"><b>Story image banao</b><br><span class="small mute">Instagram story ya WhatsApp status ke liye image.</span></span></button>
     ${r.log && !RO() ? `<button class="share-opt" data-a="savePlan" type="button"><span class="so-ic">📋</span><span class="sp"><b>${L('Saved workouts me jodo', 'Add to saved workouts')}</b><br><span class="small mute">${L('Ye workout aapke "My workouts" me plan ban jaega, agli baar seedha shuru karo.', 'This workout becomes a plan in "My workouts", ready to start next time.')}</span></span></button>` : ''}
     <p class="small" id="shMsg" role="status" style="min-height:1.4em;margin:8px 2px 0;color:var(--mute)"></p>`,
     async (e) => { const a = e.target.closest('[data-a]'); if (!a) return; const msg = m.querySelector('#shMsg');
@@ -3960,6 +3995,10 @@ function pickResume() {
   if (!ok) return pickSave(null);
   pickExercises(st.ctx, st);
 }
+/* v145: a sideways swipe on a list must not count as a scroll: the phone kept 'scrolling' after it and swallowed taps for about 0.7 s */
+function noFling(el) { let x = 0, y = 0, side = null;
+  el.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; side = null; }, { passive: true });
+  el.addEventListener('touchmove', e => { if (side == null) { const dx = Math.abs(e.touches[0].clientX - x), dy = Math.abs(e.touches[0].clientY - y); if (dx + dy < 3) return; side = dx > dy; } if (side && e.cancelable) e.preventDefault(); }, { passive: false }); }
 function pickExercises(ctx, restore) {
   const cb = typeof ctx === 'function' ? ctx : ids => { if (!addPicked(ctx, ids)) toast('Workout nahi mila, dobara try karo'); };
   let q = restore && restore.q || '', mus = restore && restore.mus || 'All', done = false;
@@ -3997,17 +4036,25 @@ function pickExercises(ctx, restore) {
         else out.push(rowHtml(e, -1));
       }
     }
-    return out.join('') || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
+    return out;
   };
+  /* v145: the rows on screen are drawn at once and the rest right after in small steps, so a tap just after a swipe or a pick is not held up */
+  let paintNo = 0;
+  const paint = top => { const L = m.querySelector('#pkL'), scr = m.querySelector('#pkScroll'), rows = listHtml(), no = ++paintNo;
+    if (top) scr.scrollTop = 0;
+    let n = top ? 14 : Math.max(14, Math.ceil((scr.scrollTop + scr.clientHeight) / 60) + 6);
+    L.innerHTML = rows.slice(0, n).join('') || `<p class="mute">Nahi mila. Upar naam likhkar "Nayi exercise" banao.</p>`;
+    const more = () => { if (no !== paintNo || !m.isConnected || n >= rows.length) return; L.insertAdjacentHTML('beforeend', rows.slice(n, n += 24).join('')); setTimeout(more, 16); };
+    if (n < rows.length) setTimeout(more, 60); };
   const { m, close } = modal(`<div class="pk-head"><div class="row"><p class="h sp" style="margin:0">Exercise chuno</p></div>
     <input class="in" id="pkQ" placeholder="Search…" style="margin-top:10px" type="search" autocomplete="off">
     <div class="filters" id="pkF">${['All', 'Running', ...MUSCLES.filter(m => m !== 'Running')].map(x => `<button type="button" data-m="${x}" aria-pressed="${x === 'All'}">${x === 'All' ? 'Sab' : MH[x]}</button>`).join('')}</div></div>
-    <div class="pk-list" id="pkScroll"><div id="pkL">${listHtml()}</div><button class="btn alt wide" data-a="new" type="button" style="margin-top:10px">+ Nayi exercise banao</button></div>
+    <div class="pk-list" id="pkScroll"><div id="pkL"></div><button class="btn alt wide" data-a="new" type="button" style="margin-top:10px">+ Nayi exercise banao</button></div>
     <div class="pk-add" id="pkAdd" hidden><button class="btn wide" data-a="ok" type="button" id="pkOk">Jodo</button></div>`,
     (e, close) => { const inf = e.target.closest('[data-info]'), p = !inf && e.target.closest('.pick'), f = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
       if (inf) { exInfo(exById(inf.dataset.info)); return; }
-      if (p) { if (p.dataset.si != null) { const id = sel.splice(+p.dataset.si, 1)[0]; if (!sel.includes(id)) { pinned.delete(id); justPicked.delete(id); } } else { sel.push(p.dataset.id); justPicked.add(p.dataset.id); } m.querySelector('#pkL').innerHTML = listHtml(); upd(); keep(); }
-      if (f) { pinned = new Set(sel); mus = f.dataset.m; setTimeout(keep, 0); for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; }
+      if (p) { if (p.dataset.si != null) { const id = sel.splice(+p.dataset.si, 1)[0]; if (!sel.includes(id)) { pinned.delete(id); justPicked.delete(id); } } else { sel.push(p.dataset.id); justPicked.add(p.dataset.id); } paint(); upd(); keep(); }
+      if (f) { pinned = new Set(sel); mus = f.dataset.m; setTimeout(keep, 0); for (const x of m.querySelectorAll('[data-m]')) x.setAttribute('aria-pressed', x === f); paint(true); }
       if (a && a.dataset.a === 'ok') { if (done) return; done = true; pickSave(null); const ids = [...sel]; close(); try { cb(ids); } catch (x) { console.error(x); toast('Exercise jodne me dikkat aayi, dobara try karo'); } }
       if (a && a.dataset.a === 'new') { done = true; pickSave(null); const prev = [...sel]; close(); newExercise(q, id => cb([...prev, id])); } });
   /* closing with picks that were not added (back, tap outside, drag down): ask first */
@@ -4026,8 +4073,8 @@ function pickExercises(ctx, restore) {
   m.querySelector('.sheet').classList.add('pk-sheet');
   /* picker closed without adding (back, tap outside, drag down): forget it */
   new MutationObserver((_, ob) => { if (!m.isConnected) { ob.disconnect(); if (!done) { done = true; pickSave(null); } } }).observe(document.body, { childList: true });
-  if (restore) { const qi = m.querySelector('#pkQ'); qi.value = q; m.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mus)); m.querySelector('#pkL').innerHTML = listHtml(); upd(); }
-  else { const qi = m.querySelector('#pkQ'); if (qi) { try { qi.focus({ preventScroll: true }); } catch (e) { qi.focus(); } } }
+  if (restore) { const qi = m.querySelector('#pkQ'); qi.value = q; m.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mus)); paint(true); upd(); }
+  else { paint(true); const qi = m.querySelector('#pkQ'); if (qi) { try { qi.focus({ preventScroll: true }); } catch (e) { qi.focus(); } } }
   keep();
   /* swipe the list left/right to move to the next/previous body part */
   const scr = m.querySelector('#pkScroll'), chips = () => [...m.querySelectorAll('[data-m]')];
@@ -4039,10 +4086,11 @@ function pickExercises(ctx, restore) {
   const finish = (x, y) => { if (sx == null) return; const dx = x - sx, dy = y - sy; sx = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && Date.now() - st < 800) flip(dx < 0 ? 1 : -1); };
   scr.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length === 1) begin(t.clientX, t.clientY); }, { passive: true });
+  noFling(scr);
   scr.addEventListener('touchend', e => { const t = e.changedTouches[0]; finish(t.clientX, t.clientY); }, { passive: true });
   scr.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') begin(e.clientX, e.clientY); });
   scr.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') finish(e.clientX, e.clientY); });
-  m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); justPicked.clear(); q = e.target.value; setTimeout(keep, 0); m.querySelector('#pkL').innerHTML = listHtml(); m.querySelector('#pkScroll').scrollTop = 0; };
+  m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); justPicked.clear(); q = e.target.value; setTimeout(keep, 0); paint(true); };
 }
 /* how-to page: big picture, name, muscle and equipment, steps, and the user's own record */
 function exInfo(ex) {
@@ -4279,9 +4327,9 @@ const ADD_FAB = (a, cls = '') => `<button class="add-fab ${cls}" data-a="${a}" t
 let vvMax = 0;
 function kbCheck() { const vv = window.visualViewport, h = vv ? vv.height : innerHeight; vvMax = Math.max(vvMax, h);
   const a = document.activeElement, field = !!a && a.matches('input:not([type=checkbox]):not([type=radio]), textarea, select');
-  const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;   /* keyboard drawn over the page (the page itself did not shrink) */
+  const kb = kbInset();   /* keyboard drawn over the page (the page itself did not shrink) */
   document.documentElement.style.setProperty('--kb', kb + 'px');
-  document.body.classList.toggle('typing', field && h < vvMax - 150);   /* a field has focus and the screen got much shorter: the keyboard is up */
+  document.body.classList.toggle('typing', field && (h < vvMax - 150 || VKH > 150));   /* a field has focus and the screen got much shorter: the keyboard is up */
   document.body.classList.toggle('kbover', field && kb > 100); }
 document.addEventListener('focusin', () => setTimeout(kbCheck, 250));
 document.addEventListener('focusout', () => setTimeout(kbCheck, 60));
@@ -4635,7 +4683,7 @@ function drawRest() {
     box.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; if (b.dataset.r === 'skip') return stopRest(); rest.end += +b.dataset.r * 1000; rest.total = Math.max(rest.total, (rest.end - Date.now()) / 1000); drawRest(); };
     document.body.appendChild(box); }
   document.body.classList.add('resting');
-  $('restT').textContent = fmtDur(left); $('restB').style.width = Math.max(0, Math.min(100, left / rest.total * 100)) + '%';
+  $('restT').textContent = fmtDur(left); $('restB').style.setProperty('--p', Math.max(0, Math.min(1, left / rest.total)));
 }
 setInterval(() => { if (S && S.active && tab === 'workout') { const el = $('elapsed'); if (el) el.textContent = fmtDur((Date.now() - S.active.start) / 1000); } }, 1000);
 
@@ -4917,6 +4965,7 @@ function progPicker(used) {
   const end = (x, y) => { if (sx == null) return; const dx = x - sx, dy = y - sy; sx = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && Date.now() - st < 800) flip(dx < 0 ? 1 : -1); };
   scr.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length === 1) begin(t.clientX, t.clientY); }, { passive: true });
+  noFling(scr);
   scr.addEventListener('touchend', e => { const t = e.changedTouches[0]; end(t.clientX, t.clientY); }, { passive: true });
   scr.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') begin(e.clientX, e.clientY); });
   scr.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') end(e.clientX, e.clientY); });
@@ -5261,7 +5310,7 @@ function vMore() {
       <p class="small mute" style="margin:0 0 10px" id="syncState">${window.cloudStatus ? window.cloudStatus() : ''}</p>
       <button class="btn alt wide" data-a="logout" type="button">Logout</button></div>
     <div class="card"><p class="h" style="margin-top:0">Backup</p><p class="small mute" style="margin:0 0 10px">Data aapke account me online save hota hai. Chaho to ek file bhi download kar lo.</p>
-      <div class="row"><button class="btn alt sp" data-a="exp" type="button">⬇ Backup download</button>${RO() ? '' : '<label class="btn alt sp" style="text-align:center">⬆ Backup restore<input type="file" id="imp" accept="application/json,.json" hidden></label>'}</div></div>
+      <div class="row"><button class="btn alt sp" data-a="exp" type="button">${UIC.down} Backup</button>${RO() ? '' : '<label class="btn alt sp" style="text-align:center">' + UIC.up + ' Restore<input type="file" id="imp" accept="application/json,.json" hidden></label>'}</div></div>
     <div class="card"><p class="small mute" style="margin:0 0 6px">App version: ${(document.querySelector('script[src^="app.js"]') || { src: '' }).src.split('v=')[1] || '?'}</p><p class="small mute" style="margin:0 0 10px">${S.workouts.length} workouts · ${S.routines.length} routines · ${S.custom.length} apni exercises</p></div>
     ${socialCard()}
     ${RO() ? '' : '<div class="card acc-del"><p class="h" style="margin-top:0">Saara data mitao</p><p class="small mute" style="margin:0 0 10px">Workouts, history aur apni exercises mit jayengi. Account aur login rahega.</p><button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>'}

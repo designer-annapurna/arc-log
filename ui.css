@@ -317,7 +317,8 @@ html[data-theme] .soc{border:0;border-radius:18px;background:var(--sf2);padding:
 .theme-pick svg{width:16px;height:16px;flex:none}
 
 /* ---------- 10 sheets ---------- */
-html[data-theme] .modal{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+/* no blur behind sheets: on phones it made the rounded corners flash square */
+html[data-theme] .modal{backdrop-filter:none;-webkit-backdrop-filter:none}
 html[data-theme] .modal:not(.full) .sheet{border:0;border-radius:28px 28px 0 0;background:var(--sf);padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 var(--hair),0 -20px 60px rgba(0,0,0,.35)}
 html[data-theme] .modal:not(.full) .pk-sheet{padding-bottom:0}
 html[data-theme] .pk-head,html[data-theme] .pk-list{margin-left:-18px;margin-right:-18px;padding-left:18px;padding-right:18px}
@@ -361,3 +362,21 @@ html[data-theme] .start-empty,html[data-theme] .start-new{gap:9px;padding:10px}
 html[data-theme] .sb-t b{font-size:14.5px;letter-spacing:-.01em}
 @media(max-width:359px){html[data-theme] .hero2 .h2-more{display:none}html[data-theme] .hero2 .h2-stack .thumb.sm:nth-child(3){display:none}html[data-theme] .sb-t b{white-space:normal}html[data-theme] .hero2 .h2-l1,html[data-theme] .hero2 .h2-l3{white-space:nowrap}}
 html[data-theme] .hero2:not(:first-child){margin-top:2px}
+
+/* ---------- 13 v145 corrections ---------- */
+html[data-theme]{background:var(--bg)}
+.gate .auth-th{position:absolute;z-index:3;top:calc(14px + env(safe-area-inset-top));right:16px;margin:0;padding:3px;background:rgba(8,11,16,.42);border:0;box-shadow:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+html[data-theme=light] .gate .auth-th{background:rgba(8,20,34,.38)}
+html[data-theme=light] .pt-chips button[aria-checked=true] small{color:#166534}
+html[data-theme] .dt-ci span{color:var(--ink)}
+html[data-theme] .r-search .in{padding-left:44px}html[data-theme] .r-search svg{left:15px}
+/* rest timer: the time bar sits inside the card */
+html[data-theme] .rest{overflow:hidden;padding-bottom:17px}
+html[data-theme] .rest .bar{left:18px;right:18px;bottom:7px;height:4px;border-radius:4px;transform:scaleX(var(--p,1));transform-origin:0 50%;transition:transform .25s linear}
+/* sheets: corners are cut by the sheet itself, and buttons inside do not shrink (that made its own layer and squared the corners) */
+html[data-theme] .modal:not(.full) .sheet{clip-path:inset(0 round 28px 28px 0 0)}
+.modal .sheet :is(button,.btn,.pick,.share-opt,.chip-b,.seg button,.gpick button,.stp):active{scale:1!important;transform:none}
+.modal .sheet :is(.btn,.chip-b,.pc-addbtn,.share-opt,.stp):active{filter:none;background-image:linear-gradient(rgba(128,140,134,.22),rgba(128,140,134,.22))}
+.btn>svg:not([class]){width:18px;height:18px;vertical-align:-4px;margin-right:4px}
+.so-ic svg{width:22px;height:22px;display:block}
+.pick{content-visibility:auto;contain-intrinsic-size:auto 68px}
