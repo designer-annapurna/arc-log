@@ -51,7 +51,7 @@ html[data-theme] .auth,html[data-theme] .gate{position:relative;display:flex;fle
 html[data-theme=light] .auth,html[data-theme=light] .gate,html[data-theme=light] .auth-art,html[data-theme=light] .gate-art{background:#fff}
 /* v147: the photo fills its whole area up to the top edge. Login = athlete tying his shoe (start-*), waiting / closed pages = athlete with the plate (login-*),
    small areas (login form, details form, short phones) = the Workout header photo (plate-*) */
-.auth-art,.gate-art{--art:url(img/start-dark.webp);--ap:58% 100%}
+.auth-art,.gate-art{--art:url(img/start-dark.webp);--ap:58% 80%}
 .gate-art{--art:url(img/login-dark.webp);--ap:50% 100%}
 html[data-theme=light] .auth-art{--art:url(img/start-light.webp)}html[data-theme=light] .gate-art{--art:url(img/login-light.webp)}
 .auth-art::before,.gate-art::before{content:"";position:absolute;inset:0;margin:auto;width:100%;max-width:560px;transform-origin:50% 80%;background:var(--art) var(--ap)/cover no-repeat;animation:kb 16s ease-in-out infinite alternate}
@@ -399,9 +399,36 @@ html[data-theme=light] .auth[data-stage=form] .auth-art,html[data-theme=light] .
 /* Workout header: the whole group (plate, shoes, rope) stays above the last-workout card */
 html[data-theme] .hero2 .h2-side{margin-top:calc(clamp(241px,61.8vw,330px) - 215px)}
 .hero2::before{height:clamp(241px,61.8vw,330px);background-position:center,right center}
-.pt-hero.photo::before{aspect-ratio:auto;top:0;bottom:0;background:url(img/start-dark.webp) center -45.6vw/100% auto no-repeat}
+.pt-hero.photo::before{aspect-ratio:auto;top:0;bottom:0;background:url(img/start-dark.webp) center -19vw/100% auto no-repeat}
 html[data-theme=light] .pt-hero.photo::before{background-image:url(img/start-light.webp)}
-.pt-hero.photo.run::before{background:url(img/login-dark.webp) center -11vw/100% auto no-repeat}html[data-theme=light] .pt-hero.photo.run::before{background-image:url(img/login-light.webp)}
+.pt-hero.photo.run::before{background:url(img/login-dark.webp) center -21vw/100% auto no-repeat}html[data-theme=light] .pt-hero.photo.run::before{background-image:url(img/login-light.webp)}
 @media(min-width:560px){.pt-hero.photo::before{top:0;background-size:cover;background-position:50% 62%}.pt-hero.photo.run::before{background-size:cover;background-position:50% 20%}}
 html[data-theme=dark] :is(.auth-in,.gate-in){margin-top:-2px;background:var(--bg)}
 html[data-theme] .gate[data-m=load] .gate-in{margin:0;background:none}
+
+/* ---------- 16 v148 ---------- */
+html[data-theme] .h2-ring .rg-in>span{font-size:10.5px;line-height:1.2;text-align:center;letter-spacing:.01em}
+html[data-theme] .h2-ring .rg-in b{font-size:34px}
+/* set boxes keep their border, ticked or not */
+html[data-theme] .sets :is(input,.rt-btn){border:1px solid rgba(255,255,255,.16)}
+html[data-theme=light] .sets :is(input,.rt-btn){border-color:#c3d0c7}
+html[data-theme=dark] .sets .done :is(input,.rt-btn){border-color:rgba(142,241,74,.45)!important}
+html[data-theme=light] .sets .done :is(input,.rt-btn){border-color:#7cc795!important}
+.sets .pv b{color:var(--ink);font-weight:700}
+/* how-to page: its own page colour is behind it from the first frame (the dark scrim showed above the bar while it slid in) */
+html[data-theme] .modal.howto{background:var(--bg)!important;backdrop-filter:none}
+html[data-theme] .modal.howto .pg-stat{margin:0 0 12px}
+html[data-theme] .modal.howto .pg-stat button{background:var(--sf);box-shadow:var(--lift)}
+.pg-stat.two{grid-template-columns:1fr 1fr}
+.lt{margin:0 0 14px;padding:14px;border:1px solid var(--hair);border-radius:var(--r);background:var(--sf);box-shadow:var(--lift)}
+.lt-h{display:flex;align-items:center;gap:11px}
+.lt-h .sp{min-width:0}.lt-h b{display:block;font-size:16px;line-height:1.2}.lt-h small{display:block;margin-top:2px;color:var(--mute);font-size:13px}
+.lt-ic{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--tint);color:var(--ontint)}.lt-ic svg{width:19px;height:19px}
+.lt-h em{flex:none;padding:4px 10px;border-radius:999px;background:var(--sf2);color:var(--ink);font-size:12.5px;font-weight:600;font-style:normal;white-space:nowrap}
+.lt-s{display:grid;grid-template-columns:repeat(auto-fill,minmax(134px,1fr));gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.lt-s li{display:flex;align-items:center;gap:9px;min-height:42px;padding:6px 10px 6px 7px;border-radius:13px;background:var(--sf2)}
+.lt-s i{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:9px;background:var(--sf);color:var(--mute);font-size:12.5px;font-weight:700;font-style:normal}
+.lt-s b{font-size:15.5px}.lt-s u{margin:0 5px;color:var(--mute);text-decoration:none;font-size:13px}
+.run-rec.lt .rr:first-child{border-top:0}
+.sets .pv{line-height:1.25}.sets .pv b{display:block;font-size:14.5px;white-space:nowrap}.sets .pv span{white-space:nowrap}
+html[data-theme] .hero2 .h2-l1{white-space:nowrap;gap:7px}html[data-theme] .hero2 .h2-l1 em{white-space:nowrap}

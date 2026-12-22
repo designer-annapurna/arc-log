@@ -1170,7 +1170,9 @@ function tourAuto(n = 0) {
 }
 try { const h = history.state; if (!h) history.replaceState(ROOT, ''); else { if (h.m) history.replaceState({ ...h, m: 0 }, ''); tab = h.t || 'workout'; sub = h.s || null; } } catch (e) { }
 /* the exercise picture or its name opens the how-to page */
-$('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb],[data-exn]'); if (t && !t.closest('.srow.ghost') && !t.closest('.swipe.open')) { e.stopPropagation(); e.preventDefault(); exInfo(exById(t.dataset.thumb || t.dataset.exn)); } }, true);
+const onText = (el, e) => { if (!e.detail) return true;   /* keyboard */
+  const r = document.createRange(); r.selectNodeContents(el); return [...r.getClientRects()].some(q => e.clientX >= q.left - 6 && e.clientX <= q.right + 6 && e.clientY >= q.top - 6 && e.clientY <= q.bottom + 6); };
+$('view').addEventListener('click', e => { const t = e.target.closest('[data-thumb],[data-exn]'); if (t && t.dataset.exn && !onText(t, e)) return; if (t && !t.closest('.srow.ghost') && !t.closest('.swipe.open')) { e.stopPropagation(); e.preventDefault(); exInfo(exById(t.dataset.thumb || t.dataset.exn)); } }, true);
 $('profBtn').addEventListener('click', () => { if (tab === 'workout' && sub === 'routine' && editDirty() && !dropEmptyOk()) return askLeave(() => go('more', 'profile'));
   if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go('more', 'profile'));
   if (ptDirty()) return askLeavePT(goProfile); goProfile(); });
@@ -2461,7 +2463,7 @@ function vStart() {
       <div class="h2-main">
         <button class="h2-ring${wDone >= goal ? ' full' : ''}" data-a="goal" type="button" aria-label="${L(`Is hafte ${wDone} / ${goal} din. Goal badlo`, `This week ${wDone} of ${goal} days. Change goal`)}">
           <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${RR}" class="rg-bg"/><circle cx="60" cy="60" r="${RR}" class="rg-fg"${wDone ? '' : ' style="opacity:0"'} stroke-dasharray="${(C * Math.min(1, wDone / goal)).toFixed(1)} ${C.toFixed(1)}"/></svg>
-          <span class="rg-in"><b>${wDone}<small>/${goal}</small></b><span>${wDone >= goal ? L('Goal poora 🔥', 'Goal done 🔥') : L('is hafte', 'this week')}</span></span></button>
+          <span class="rg-in"><b>${wDone}<small>/${goal}</small></b><span>${wDone >= goal ? L('Goal poora 🔥', 'Goal done 🔥') : 'consistency<br>this week'}</span></span></button>
         <div class="h2-side">${S.workouts.length ? `
           ${last ? `<button class="h2-last" data-a="lastW" data-id="${last.id}" type="button" aria-label="${L('Pichhla workout kholo', 'Open last workout')}">
             <span class="h2-l1">${L('Pichhla workout', 'Last workout')}<em>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : L(`${ago} din pehle`, `${ago} days ago`)}</em></span>
@@ -4074,9 +4076,31 @@ function pickExercises(ctx, restore) {
   scr.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') finish(e.clientX, e.clientY); });
   m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); justPicked.clear(); q = e.target.value; setTimeout(keep, 0); paint(true); };
 }
+/* one entry per workout with this exercise, oldest first (Progress and the how-to page) */
+const exSess = id => S.workouts.filter(w => w.items.some(it => it.ex === id)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === id), ss = it.sets;
+  return { t: w.start, mw: Math.max(...ss.map(s => s.w || 0)), mr: Math.max(...ss.map(s => s.r || 0)), e: Math.max(...ss.map(s => e1rm(s.w || 0, s.r || 0))), best: ss.reduce((a, s) => e1rm(s.w || 0, s.r || 0) > e1rm(a.w || 0, a.r || 0) ? s : a) }; });
+const runSess = id => S.workouts.filter(w => w.items.some(it => it.ex === id)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === id), d = it.sets.filter(s => s.done);
+  return { t: w.start, km: Math.max(0, ...d.map(s => s.km || 0)), tot: d.reduce((a, s) => a + (s.km || 0), 0), pace: Math.min(...d.map(s => runPace(s) || Infinity)) }; });
+const statTile = (k, v, t, aria) => `<button type="button" class="pst" data-pst="${k}" aria-label="${aria || t}: ${L('matlab samjho', 'what it means')}"><i class="pst-i" aria-hidden="true">i</i><b>${v}</b><span>${t}</span></button>`;
+function exStats(ex, n) {
+  const T = exType(ex), times = statTile('ss', n, L('Baar kiya', 'Times done'));
+  if (T.k === 'kt') { const r = runBests(ex.id); return `<div class="stat pg-stat">${statTile('pr', +r.km.toFixed(2), L('Sabse lamba (km)', 'Longest (km)'))}${statTile('rm', r.pace ? paceTxt(r.pace).replace(' /km', '') : '--', 'Best pace (/km)')}${times}</div>`; }
+  const b = bests(ex.id);
+  if (T.k !== 'wr' && T.k !== 'wd') { const p = prSet(ex); return `<div class="stat pg-stat two">${statTile('pr', p ? fmtSet(ex, p) : '–', 'PR')}${times}</div>`; }
+  return `<div class="stat pg-stat">${statTile('pr', kg(b.w), 'PR (kg)')}${statTile('rm', kg(b.e), 'Est. 1RM (kg)')}${times}</div>`;
+}
+/* "last time": when it was and every set as its own chip */
+function lastTime(ex) {
+  const sets = lastSets(ex.id); if (!sets || !sets.length) return '';
+  const t = Math.max(...S.workouts.filter(w => { const it = w.items.find(x => x.ex === ex.id); return it && it.sets.some(s => s.done); }).map(w => w.start));
+  const d0 = new Date(), d1 = new Date(t); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); const ago = Math.round((d0 - d1) / 864e5);
+  let n = 0;
+  return `<section class="lt" aria-label="${L('Pichhli baar', 'Last time')}"><div class="lt-h"><span class="lt-ic" aria-hidden="true">${UIC.clock}</span><span class="sp"><b>${L('Pichhli baar', 'Last time')}</b><small>${fmtDate(t)} · ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}</small></span><em>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : L(`${ago} din pehle`, `${ago} days ago`)}</em></div>
+    <ol class="lt-s">${sets.map(s => { const tag = s.tag ? s.tag.toUpperCase() : String(++n), p = fmtSet(ex, s).split(' × '); return `<li><i class="${s.tag ? 'tag-' + s.tag : ''}">${tag}</i><span><b>${p[0]}</b>${p[1] ? `<u>×</u><b>${p.slice(1).join(' × ')}</b>` : ''}</span></li>`; }).join('')}</ol></section>`;
+}
 /* how-to page: big picture, name, muscle and equipment, steps, and the user's own record */
 function exInfo(ex) {
-  const ph = window.exPhoto && exPhoto(ex), steps = window.exSteps && exSteps(ex), b = bests(ex.id), last = lastSets(ex.id);
+  const ph = window.exPhoto && exPhoto(ex), steps = window.exSteps && exSteps(ex);
   const sessions = S.workouts.filter(w => w.items.some(it => it.ex === ex.id)).length;
   const { m } = modal(`<div class="info">
     <div class="info-bar"><button class="info-back" data-a="x" type="button" aria-label="Wapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="info-bt">Kaise karein</span><span style="width:44px"></span></div>
@@ -4084,14 +4108,13 @@ function exInfo(ex) {
     <div class="info-body">
       <h2 class="info-title">${esc(ex.name)}</h2>
       <div class="info-tags"><span class="tag mus">${esc(MH[ex.muscle] || ex.muscle)}</span><span class="tag">${esc(ex.equip)}</span></div>
-      ${sessions && exType(ex).k === 'kt' ? (r => `<div class="info-stats"><div><b>${+r.km.toFixed(2)}</b><span>${L('Sabse lamba (km)', 'Longest (km)')}</span></div><div><b>${r.pace ? paceTxt(r.pace).replace(' /km', '') : '--'}</b><span>${L('Best pace /km', 'Best pace /km')}</span></div><div><b>${sessions}</b><span>${L('Baar kiya', 'Times done')}</span></div></div>
-        <p class="info-last">📏 ${L('Sabse lamba', 'Longest')}: ${runTxt(r.long)}<br>⚡ ${L('Sabse tez', 'Fastest')}: ${runTxt(r.fast)}</p>`)(runBests(ex.id)) + (last ? `<p class="info-last">${L('Pichhli baar', 'Last time')}: ${last.map(x => fmtSet(ex, x)).join(', ')}</p>` : '') : sessions ? `<div class="info-stats"><div><b>${kg(b.w)}</b><span>PR kg</span></div><div><b>${kg(b.e)}</b><span>Est. 1RM kg</span></div><div><b>${sessions}</b><span>Baar kiya</span></div></div>
-        ${last ? `<p class="info-last">Pichhli baar: ${last.map(x => fmtSet(ex, x)).join(', ')}</p>` : ''}` : ''}
+      ${sessions ? exStats(ex, sessions) + (exType(ex).k === 'kt' ? (r => r.long ? `<div class="run-rec lt">${[[UIC.route, L('Sabse lamba run', 'Longest run'), r.long], [UIC.bolt, L('Sabse tez pace', 'Fastest pace'), r.fast]].map(([ic, t, x]) => x ? `<div class="rr"><span class="rr-ic" aria-hidden="true">${ic}</span><span class="sp"><span class="small mute">${t}</span><span class="rr-v"><b>${kmTxt(x.km)}</b><i>·</i><b>${fmtDur(x.r)}</b><i>·</i><b class="ok">${paceTxt(runPace(x))}</b></span></span></div>` : '').join('')}</div>` : '')(runBests(ex.id)) : '') + lastTime(ex) : ''}
       <p class="info-h">Steps</p>
       ${steps ? `<ol class="steps">${steps.map((x, k) => { const m = String(x).match(/^(.+?[.!?])\s+(.+)$/); return `<li><span class="num">${k + 1}</span><span class="st-tx">${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : `<span class="st-one">${esc(x)}</span>`}</span></li>`; }).join('')}</ol>` : '<div class="info-empty">Is exercise ke steps jald jodenge.</div>'}
     </div></div>`,
-    (e, close) => { if (e.target.closest('[data-a=x]')) close(); });
-  m.classList.add('full');
+    (e, close) => { if (e.target.closest('[data-a=x]')) return close(); const p = e.target.closest('[data-pst]'); if (!p) return;
+      if (exType(ex).k === 'kt') runInfo(p.dataset.pst, runBests(ex.id), runSess(ex.id)); else pstInfo(p.dataset.pst, ex, bests(ex.id), exSess(ex.id)); });
+  m.classList.add('full', 'howto');
 }
 function newExercise(name, cb) {
   modal(`<p class="h">Nayi exercise</p><label class="l" for="neN">Naam</label><input class="in" id="neN" value="${esc(name)}" maxlength="40" autocomplete="off"><p class="small" id="neErr" role="alert" style="color:var(--bad);margin:6px 2px 0"></p>
@@ -4615,7 +4638,7 @@ function exCard(it, i) {
     <div class="sets ${hasW || run ? '' : 'one'} ${run ? 'run' : ''} ${showPrev ? '' : 'noprev'}"><div class="set-h">${[['set', 'Set'], ...(showPrev ? [['prev', 'Pichhla']] : []), ...(hasW ? [['kg', 'kg']] : run ? [['km', 'km']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}${s.tag ? ' row-' + s.tag : ''}">
-      <button class="n set-tag${s.tag ? ' tag-' + s.tag : ''}" type="button" data-a="stag" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} type">${s.tag ? s.tag.toUpperCase() : j + 1}</button>${showPrev ? `<div class="pv">${p ? (run ? `${kmTxt(p.km)} · ${fmtDur(p.r || 0)}` : fmtSet(ex, p)) : '–'}</div>` : ''}
+      <button class="n set-tag${s.tag ? ' tag-' + s.tag : ''}" type="button" data-a="stag" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} type">${s.tag ? s.tag.toUpperCase() : j + 1}</button>${showPrev ? `<div class="pv">${p ? (run ? `${kmTxt(p.km)} · ${fmtDur(p.r || 0)}` : fmtSet(ex, p).replace(/^(.+?) (× .+)$/, '<b>$1</b> <span>$2</span>')) : '–'}</div>` : ''}
       ${run ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.01" min="0.05" max="100" value="${s.km ?? ''}" placeholder="${p && p.km != null ? p.km : ''}" data-f="km" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} km"></div>` : ''}
       ${hasW ? `<div class="${s.done ? 'done' : ''}"><input type="number" inputmode="decimal" step="0.25" min="0.5" max="500" value="${s.w ?? ''}" placeholder="${p && p.w != null ? p.w : ''}" data-f="w" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} kg"></div>` : ''}
       <div class="${s.done ? 'done' : ''}">${run ? `<button type="button" class="rt-btn${s.r != null && isFinite(s.r) ? '' : ' ph'}" data-a="rt" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} time${s.r ? ': ' + fmtDur(s.r) : ''}, ${L('badalne ke liye dabao', 'tap to change')}">${s.r != null && isFinite(s.r) ? fmtDur(s.r) : p && p.r ? fmtDur(p.r) : L('Time', 'Time')}</button>` : `<input type="number" inputmode="numeric" step="1" min="1" max="${setLim(T, 'r')[1]}" value="${s.r ?? ''}" placeholder="${p ? p.r : ''}" data-f="r" data-i="${i}" data-s="${j}" aria-label="Set ${j + 1} ${T.lab}">`}</div>
@@ -4882,7 +4905,9 @@ function pstInfo(k, ex, b, sess) {
   const bs = sess.reduce((a, x) => !a || e1rm(x.best.w || 0, x.best.r || 0) > e1rm(a.w || 0, a.r || 0) ? x.best : a, null);
   const last = sess.slice(-6), hi = Math.max(1, ...last.map(x => x.best.w || 0));
   const bars = last.length > 1 ? `<div class="is-bars">${last.map(x => { const w = x.best.w || 0, top = w > 0 && w === b.w; return `<span class="${top ? 'on' : ''}"><i style="height:${Math.max(8, Math.round(w / hi * 100))}%"></i><small>${top ? 'PR' : kg(w)}</small></span>`; }).join('')}</div><p class="is-cap">${L('Har bar = ek workout ka sabse bhaari set', 'Each bar = the heaviest set of one workout')}</p>` : '';
-  const D = {
+  const T = exType(ex), hasW = T.k === 'wr' || T.k === 'wd', p0 = hasW ? null : prSet(ex);
+  const D = k === 'pr' && !hasW ? { ic: '🏆', t: 'PR (Personal Record)', lead: L('Is exercise me ek set me ab tak ka aapka sabse zyada.', 'The most you have done in one set of this exercise.'), you: [L('Aapka PR', 'Your PR'), p0 ? fmtSet(ex, p0) : '–'],
+    pts: [L('Kisi bhi set me isse zyada karoge to <b>naya PR</b> banega.', 'Do more in any set and you set a <b>new PR</b>.')] } : {
     pr: { ic: '🏆', t: 'PR (Personal Record)', lead: L('Is exercise me ab tak ka sabse bhaari weight.', 'The heaviest weight you have lifted in this exercise.'), demo: bars, you: [L('Aapka PR', 'Your PR'), `${kg(b.w)} kg`],
       pts: [L('Kisi bhi set me isse zyada uthaoge to <b>naya PR</b> banega.', 'Lift more in any set and you set a <b>new PR</b>.'), L('Workout khatam karne par 🏆 dikhega.', 'You will see 🏆 when you finish the workout.')] },
     rm: { ic: '1', t: 'Est. 1RM (One-Rep Max)', lead: L('Andaza: ek hi rep me max kitna utha sakte ho.', 'An estimate of the most you could lift for one rep.'),
@@ -5016,8 +5041,7 @@ function vProgress() {
   if (!S.workouts.length) { view.innerHTML = `<div class="empty"><p>Progress yahan dikhega jab aap kuch workouts log kar loge.</p></div>`; return; }
   if (progTab === 'pr') return vPRWall(used);
   if (!progEx || !used.find(e => e.id === progEx)) progEx = used[0].id;
-  const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === progEx), ss = it.sets;
-    return { t: w.start, mw: Math.max(...ss.map(s => s.w || 0)), mr: Math.max(...ss.map(s => s.r || 0)), e: Math.max(...ss.map(s => e1rm(s.w || 0, s.r || 0))), best: ss.reduce((a, s) => e1rm(s.w || 0, s.r || 0) > e1rm(a.w || 0, a.r || 0) ? s : a) }; });
+  const sess = exSess(progEx);
   if (exType(exById(progEx)).k === 'kt') return vProgressRun(used);
   const b = bests(progEx), bestSet = sess.reduce((a, s) => s.e > a.e ? s : a, sess[0]);
   const PT = exType(exById(progEx)), hasW = PT.k === 'wr' || PT.k === 'wd', top = sess.map(x => ({ x: x.t, y: hasW ? x.mw : x.mr }));
@@ -5039,8 +5063,7 @@ function vProgress() {
 /* Progress for a run: longest distance, fastest pace, sessions; graph = the longest run of each day (km) */
 function vProgressRun(used) {
   const ex = exById(progEx), rb = runBests(progEx);
-  const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === progEx), d = it.sets.filter(s => s.done);
-    return { t: w.start, km: Math.max(0, ...d.map(s => s.km || 0)), tot: d.reduce((a, s) => a + (s.km || 0), 0), pace: Math.min(...d.map(s => runPace(s) || Infinity)) }; });
+  const sess = runSess(progEx);
   const top = sess.map(x => ({ x: x.t, y: Math.round(x.km * 100) / 100 })), tot = sess.reduce((a, x) => a + x.tot, 0);
   view.innerHTML = `<h1 class="pg-h">Progress</h1>${streakCard()}${progSegHtml()}
     <p class="h">Exercise progress</p>
