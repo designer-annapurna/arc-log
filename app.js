@@ -500,7 +500,7 @@ function runMig(d) {
   if (!d || d.mig96) return d;
   const M = new Map(LIB.filter(e => e.was).map(e => [e.id, e]));
   const fixItem = it => { const e = it && M.get(it.ex); if (!e) return; if (e.to) it.ex = e.to;
-    if (Array.isArray(it.sets)) it.sets = it.sets.map(x => { if (!x || typeof x !== 'object') return x; const o = { ...x }; delete o.w;
+    if (Array.isArray(it.sets)) it.sets = it.sets.map(x => { if (!x || typeof x !== 'object' || 'km' in x) return x; const o = { ...x }; delete o.w;   /* v154: with a km field = already km + time, never twice (30 min became 30 h) */
       if (e.was === 'min') { o.r = o.r != null && isFinite(o.r) ? Math.round(o.r * 60) : o.r; o.km = o.km ?? null; }
       else { o.km = o.r != null && isFinite(o.r) ? Math.round(o.r / 10) / 100 : null; o.r = null; }
       return o; }); };

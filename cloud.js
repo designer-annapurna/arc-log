@@ -31,7 +31,7 @@ const App = window.App;
 /* ---------- sync ---------- */
 let uidNow = null, loaded = false, timer = null, pending = 0, lastErr = '', retryT = null, retryN = 0, loading = false;
 let synced = { meta: null, w: new Map(), r: new Map() };
-const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null, trash: S.trash || [], profile: S.profile || null });
+const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null, trash: S.trash || [], profile: S.profile || null, ...(S.mig96 ? { mig96: 1 } : {}) });   /* v154: mig96 = walks are km + time already (runMig); without it here every read from the account did it again */
 const clean = o => JSON.parse(JSON.stringify(o));
 
 window.cloudStatus = () => !navigator.onLine ? 'Offline ho: data phone me save hai, net aate hi account me chala jayega.'
@@ -173,7 +173,7 @@ async function loadNow(user) {
   /* newest server write time seen (docs from before v98 have none: 1 still lets the next load ask only for newer docs) */
   lsSet(SYNCK(uid), String(Math.max(inc ? T : 0, ...ws.docs.map(uOf), ...rs.docs.map(uOf), 1)));
   const ckFix = !m.ck || JSON.stringify(m.ck) !== JSON.stringify(ckAll({ workouts, runs }));
-  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, trash: m.trash || [], profile: m.profile || null, workouts, runs };
+  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, trash: m.trash || [], profile: m.profile || null, ...(m.mig96 ? { mig96: 1 } : {}), workouts, runs };
   synced.meta = ckFix ? null : metaKey({ ...App.fresh(), ...cloud, settings: { ...App.fresh().settings, ...(m.settings || {}) } });
   for (const w of workouts) synced.w.set(String(w.id), JSON.stringify(w));
   for (const r of runs) synced.r.set(String(r.id), JSON.stringify(r));
