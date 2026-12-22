@@ -240,8 +240,9 @@ Walking Lunge
 Wall Sit (seconds)
 Zercher Squat
 
-## Shoulders (45)
+## Shoulders (46)
 Arnold Press
+Arnold Press (Seated)
 Band Pull-apart
 Barbell Front Raise
 Behind-the-neck Press
