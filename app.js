@@ -346,6 +346,7 @@ Running|Outdoor Walk|Outdoor
 Back|Bent-over Row (Barbell)|Barbell
 Back|Lat Pulldown (Mid Grip)|Cable`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
+const ROW_BACK = false;   /* v154: true = undo the Barbell Row merge */
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);
   const lh = by('Cable Fly (Low to High)'); if (lh) lh.hidden = true;
@@ -364,6 +365,9 @@ LIB.push(...EXTRA);
   for (const [n, was] of [['Incline Treadmill Walk (minutes)', 'min'], ['Treadmill Walk (minutes)', 'min'], ['Slow Walk (minutes)', 'min'], ['Sprint (meters)', 'm'], ['Treadmill Run (minutes)', 'min']]) {
     const e = by(n); if (!e) continue; e.imgName = n; e.name = n.replace(/ \((minutes|meters)\)$/, ''); e.muscle = 'Running'; e.was = was; }
   { const d = LIB.find(e => e.imgName === 'Treadmill Run (minutes)'), t = LIB.find(e => e.name === 'Treadmill Run' && !e.was); if (d && t) { d.hidden = true; d.to = t.id; } }
+  /* v154: "Barbell Row" is the same movement as "Bent-over Row (Barbell)": hidden, `to` = the one that stays, its history moves there
+     (moveRow below). To undo it, set ROW_BACK to true and publish: both are in the list again and every moved entry goes back. */
+  { const d = by('Barbell Row'), t = by('Bent-over Row (Barbell)'); if (d && t && !ROW_BACK) { d.hidden = true; d.to = t.id; } }
   /* in the list: Sprint next to Strides, the walks after Outdoor Walk */
   { const mv = LIB.filter(e => e.was), at = n => LIB.findIndex(e => e.name === n && !e.was);
     for (const e of mv) LIB.splice(LIB.indexOf(e), 1);
@@ -397,6 +401,7 @@ const App = {
   getS: () => S,
   setUser(u) { USER = u; try { u ? localStorage.setItem('arclog_last', JSON.stringify(u)) : localStorage.removeItem('arclog_last'); } catch (e) { }
     if (u && !S && !LOCKED_SHOWN()) showLoading('Login ho raha hai…'); },
+  rowOld: d => rowItems(d).filter(rowOld).length, rowSeen: d => rowItems(d).some(it => it.ex === ROW_FROM || it.wasEx === ROW_FROM), rowDir: ROW_BACK ? 'back' : 'to',
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
   setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) { tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); setTimeout(ptLinkCheck, 400); setTimeout(tourAuto, 1400); },
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine') || ptDirty() || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ''),
@@ -500,7 +505,7 @@ function runMig(d) {
   if (!d || d.mig96) return d;
   const M = new Map(LIB.filter(e => e.was).map(e => [e.id, e]));
   const fixItem = it => { const e = it && M.get(it.ex); if (!e) return; if (e.to) it.ex = e.to;
-    if (Array.isArray(it.sets)) it.sets = it.sets.map(x => { if (!x || typeof x !== 'object') return x; const o = { ...x }; delete o.w;
+    if (Array.isArray(it.sets)) it.sets = it.sets.map(x => { if (!x || typeof x !== 'object' || 'km' in x) return x; const o = { ...x }; delete o.w;   /* v154: with a km field = already km + time, never twice (30 min became 30 h) */
       if (e.was === 'min') { o.r = o.r != null && isFinite(o.r) ? Math.round(o.r * 60) : o.r; o.km = o.km ?? null; }
       else { o.km = o.r != null && isFinite(o.r) ? Math.round(o.r / 10) / 100 : null; o.r = null; }
       return o; }); };
@@ -509,6 +514,25 @@ function runMig(d) {
   (d.routines || []).forEach(r => r && Array.isArray(r.items) && r.items.forEach(it => { const e = M.get(it.ex); if (e && e.to) it.ex = e.to; }));
   (d.trash || []).forEach(t => t && t.item && (t.kind === 'workout' ? fixList(t.item) : Array.isArray(t.item.items) && t.item.items.forEach(it => { const e = M.get(it.ex); if (e && e.to) it.ex = e.to; })));
   d.mig96 = 1; return d;
+}
+/* v154: Barbell Row (x13) → Bent-over Row (Barbell) (y292) in workouts, saved workouts, the running workout and the trash. Not once per account but
+   every time a copy is read: running it again changes nothing, and a phone still on an older version can send x13 again.
+   `wasEx` on a moved entry says where it came from, so it can be undone (ROW_BACK). Returns how many entries it changed. */
+const ROW_FROM = 'x13', ROW_TO = 'y292';
+function rowItems(d) {
+  const out = [], add = x => { if (x && Array.isArray(x.items)) for (const it of x.items) if (it && typeof it === 'object') out.push(it); };
+  if (!d) return out;
+  for (const l of [d.workouts, d.routines]) if (Array.isArray(l)) l.forEach(add);
+  add(d.active); if (Array.isArray(d.trash)) d.trash.forEach(t => t && add(t.item));
+  return out;
+}
+const rowOld = it => ROW_BACK ? it.wasEx === ROW_FROM : it.ex === ROW_FROM;
+function moveRow(d) {
+  let n = 0;
+  for (const it of rowItems(d)) if (rowOld(it)) { n++; if (ROW_BACK) { it.ex = ROW_FROM; delete it.wasEx; } else { it.ex = ROW_TO; it.wasEx = ROW_FROM; } }
+  /* the bar chosen in the plate calculator comes along, if the new one has none of its own */
+  const b = d && d.settings && d.settings.exBar; if (!ROW_BACK && b && typeof b === 'object' && b[ROW_FROM] != null && b[ROW_TO] == null) b[ROW_TO] = b[ROW_FROM];
+  return n;
 }
 /* v151: one damaged record (a list missing, a number that is text, an empty entry) must never keep the app from opening.
    Healthy records are not touched at all, so nothing is sent to the account again because of this. */
@@ -547,7 +571,7 @@ function mend(d) {
 }
 function normalize(d) {
   try { d = mend(d); } catch (e) { console.warn('mend', e); }
-  d = runMig(d);
+  d = runMig(d); moveRow(d);
   const f = fresh();
   const cleanTag = w => { if (!w || !Array.isArray(w.items)) return; w.items.forEach(it => { if (it && Array.isArray(it.sets)) it.sets.forEach(s => { if (s && s.tag && !['w', 'd', 'f'].includes(s.tag)) delete s.tag; }); }); };
   if (d) { (d.workouts || []).forEach(cleanTag); cleanTag(d.active); }
@@ -873,6 +897,8 @@ function ssMenu(items, i, done) {
 
 const exById = id => LIB.find(e => e.id === id) || S.custom.find(e => e.id === id) || { id, name: 'Unknown exercise', muscle: '', equip: '' };
 const allEx = () => [...LIB, ...S.custom];
+/* a hidden repeat → the exercise that stays */
+const exStay = e => e && e.to && LIB.find(x => x.id === e.to) || e;
 /* ---------- forgiving exercise search: "tbar" finds T-Bar, "pullup" finds Pull-up, "db" = dumbbell, small typos ok ---------- */
 const SYN = { db: 'dumbbell', dumbell: 'dumbbell', dumbel: 'dumbbell', bb: 'barbell', ez: 'ez bar', kb: 'kettlebell', ohp: 'overhead press', rdl: 'romanian deadlift', sldl: 'stiff leg deadlift',
   bi: 'bicep', bis: 'bicep', biceps: 'bicep', tri: 'tricep', tris: 'tricep', triceps: 'tricep', lats: 'lat', delts: 'shoulder', delt: 'shoulder', abs: 'core', ab: 'core', quads: 'legs', quad: 'legs',
@@ -1563,7 +1589,7 @@ function planStart(di) {
   const n = planNow(); if (!n) return; const day = planDay(di); if (day.rest) return;
   if (S.active) { toast(L('Pehle chal raha workout khatam karo', 'Finish the running workout first')); return go('workout'); }
   const items = day.items.slice(0, 40).map(x => {
-    let e = (x.ex && allEx().find(z => z.id === x.ex && !z.hidden)) || matchEx(x.name);
+    let e = x.ex && exStay(allEx().find(z => z.id === x.ex)); if (!e || e.hidden) e = matchEx(x.name);
     if (!e) { e = { id: 'c' + uid(), name: String(x.name || 'Exercise').slice(0, 40), muscle: MUSCLES.includes(x.muscle) ? x.muscle : 'Full body', equip: 'Other', ...(x.k && KMAP[x.k] ? { k: x.k } : {}) }; S.custom.push(e); }
     const run = exType(e).k === 'kt', km = run && +x.km > 0 ? +x.km : null;
     return { ex: e.id, tgt: planTgt({ ...x, k: run ? 'kt' : x.k }), ...(x.note ? { note: String(x.note).slice(0, 300) } : {}),
@@ -1612,7 +1638,7 @@ function planCardHtml() {
     return `<button type="button" class="pl-d${k === di ? ' sel' : ''}${k === n.di && !n.before && !n.over ? ' today' : ''}${d.rest ? ' off' : ''}${done ? ' done' : ''}" data-pld="${k}" aria-pressed="${k === di}" aria-label="${nm}${d.rest ? ', rest' : ', ' + esc(d.name || '')}${done ? ', ' + L('ho gaya', 'done') : ''}"><small>${DOW1()[k]}</small><b>${dateOf(k).getDate()}</b><i aria-hidden="true">${done ? '✓' : d.rest ? '😴' : '●'}</i></button>`; }).join('');
   const isToday = di === n.di && !n.before && !n.over;
   const list = day.rest ? `<div class="pl-rest"><span aria-hidden="true">😴</span><span><b>${L('Rest day', 'Rest day')}</b><br><span class="small mute">${esc(day.note || L('Body ko recover hone do: halki walk, stretching aur achhi neend.', 'Let your body recover: an easy walk, some stretching and good sleep.'))}</span></span></div>`
-    : `${day.note ? `<p class="pl-note">💬 ${esc(day.note)}</p>` : ''}<ol class="pl-list">${day.items.map((x, k) => { const e = (x.ex && allEx().find(z => z.id === x.ex)) || matchEx(x.name) || { id: 'x' + k, name: x.name, muscle: x.muscle || '', equip: '' };
+    : `${day.note ? `<p class="pl-note">💬 ${esc(day.note)}</p>` : ''}<ol class="pl-list">${day.items.map((x, k) => { const e = (x.ex && exStay(allEx().find(z => z.id === x.ex))) || matchEx(x.name) || { id: 'x' + k, name: x.name, muscle: x.muscle || '', equip: '' };
       return `<li>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name || x.name)}</b><span class="small pl-tgt">${esc(planTgt({ ...x, k: e.id && exType(e).k === 'kt' ? 'kt' : x.k }))}</span>${x.note ? `<span class="small mute">${esc(x.note)}</span>` : ''}</span></li>`; }).join('')}</ol>
       ${n.over || RO() ? '' : planDone(ymd(dateOf(di))) && isToday ? `<p class="small" style="margin:10px 0 0;color:var(--ok)">✓ ${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</p>` : `<button class="btn wide" data-a="plStart" data-di="${di}" type="button" style="margin-top:12px">${isToday ? L('Aaj ka workout shuru karo', 'Start today\'s workout') : L(`${DOW()[di]} wala workout abhi karo`, `Do ${DOW()[di]}'s workout now`)}</button>`}`;
   const pct = Math.round(Math.max(0, Math.min(n.weeks * 7, n.n + 1)) / (n.weeks * 7) * 100);
@@ -3769,7 +3795,7 @@ async function openShared2() {
   loading.remove();
   pendingShare = null; shareSeen.add(id); try { history.replaceState(history.state, '', location.pathname + location.search); } catch (x) { }
   if (!d) { toast('Ye workout link kaam nahi kar raha'); return; }
-  const items = (d.items || []).map(it => ({ ...it, e: LIB.find(x => x.id === it.ex && (x.name === it.name || x.imgName === it.name)) || matchEx(it.name) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
+  const items = (d.items || []).map(it => ({ ...it, e: exStay(LIB.find(x => x.id === it.ex && (x.name === it.name || x.imgName === it.name))) || matchEx(it.name) || { id: null, name: it.name, muscle: it.muscle, equip: it.equip } }));
   items.forEach(it => { if (it.e.id) { it.name = it.e.name; it.muscle = it.e.muscle; } });
   const { m, close } = modal(`<p class="small mute" style="margin:0">Kisi ne aapke saath workout share kiya</p>
     <h2 style="font-size:28px;margin:4px 0 4px">${esc(d.name || 'Workout')}</h2>
@@ -3815,6 +3841,7 @@ function matchEx(n) {
   const k = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ''), want = k(n); if (!want) return null;
   const pool = allEx().filter(e => !e.hidden);
   const same = pool.find(e => k(e.name) === want || (e.imgName && k(e.imgName) === want)); if (same) return same;
+  const old = LIB.find(e => e.to && k(e.name) === want); if (old) return exStay(old);   /* the name of a hidden repeat */
   /* "Romanian Deadlift (Barbell)" → "Romanian Deadlift": same name without the bracket, picking the one whose bracket or equipment fits */
   const nb = x => k(String(x).replace(/\(.*?\)/g, '')), br = k((String(n).match(/\((.*?)\)/) || [])[1] || '');
   const base = pool.filter(e => nb(e.name) === nb(n));
@@ -4152,9 +4179,11 @@ function pickExercises(ctx, restore) {
   m.querySelector('#pkQ').oninput = e => { pinned = new Set(sel); justPicked.clear(); q = e.target.value; setTimeout(keep, 0); paint(true); };
 }
 /* one entry per workout with this exercise, oldest first (Progress and the how-to page) */
-const exSess = id => S.workouts.filter(w => w.items.some(it => it.ex === id)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === id), ss = it.sets;
+/* every set of an exercise in one workout: it can stand there twice */
+const setsIn = (w, id) => w.items.filter(it => it.ex === id).flatMap(it => it.sets);
+const exSess = id => S.workouts.filter(w => w.items.some(it => it.ex === id)).sort((a, b) => a.start - b.start).map(w => { const ss = setsIn(w, id);
   return { t: w.start, mw: Math.max(...ss.map(s => s.w || 0)), mr: Math.max(...ss.map(s => s.r || 0)), e: Math.max(...ss.map(s => e1rm(s.w || 0, s.r || 0))), best: ss.reduce((a, s) => e1rm(s.w || 0, s.r || 0) > e1rm(a.w || 0, a.r || 0) ? s : a) }; });
-const runSess = id => S.workouts.filter(w => w.items.some(it => it.ex === id)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === id), d = it.sets.filter(s => s.done);
+const runSess = id => S.workouts.filter(w => w.items.some(it => it.ex === id)).sort((a, b) => a.start - b.start).map(w => { const d = setsIn(w, id).filter(s => s.done);
   return { t: w.start, km: Math.max(0, ...d.map(s => s.km || 0)), tot: d.reduce((a, s) => a + (s.km || 0), 0), pace: Math.min(...d.map(s => runPace(s) || Infinity)) }; });
 const statTile = (k, v, t, aria) => `<button type="button" class="pst" data-pst="${k}" aria-label="${aria || t}: ${L('matlab samjho', 'what it means')}"><i class="pst-i" aria-hidden="true">i</i><b>${v}</b><span>${t}</span></button>`;
 function exStats(ex, n) {
@@ -4166,8 +4195,8 @@ function exStats(ex, n) {
 }
 /* "last time": when it was and every set as its own chip */
 function lastTime(ex) {
-  const sets = lastSets(ex.id); if (!sets || !sets.length) return '';
-  const t = Math.max(...S.workouts.filter(w => { const it = w.items.find(x => x.ex === ex.id); return it && it.sets.some(s => s.done); }).map(w => w.start));
+  const lw = S.workouts.filter(w => setsIn(w, ex.id).some(s => s.done)).reduce((a, w) => !a || w.start > a.start ? w : a, null); if (!lw) return '';
+  const t = lw.start, sets = setsIn(lw, ex.id).filter(s => s.done);
   const d0 = new Date(), d1 = new Date(t); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); const ago = Math.round((d0 - d1) / 864e5);
   let n = 0;
   return `<section class="lt" aria-label="${L('Pichhli baar', 'Last time')}"><div class="lt-h"><span class="lt-ic" aria-hidden="true">${UIC.clock}</span><span class="sp"><b>${L('Pichhli baar', 'Last time')}</b><small>${fmtDate(t)} · ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}</small></span><em>${ago <= 0 ? L('Aaj', 'Today') : ago === 1 ? L('Kal', 'Yesterday') : L(`${ago} din pehle`, `${ago} days ago`)}</em></div>
@@ -4718,7 +4747,7 @@ function exportPlanPdf(kind) {
       const d = planDay(k);
       if (d.rest) { rows.push({ _rest: true, cells: [nm, 'Rest Day', '-', d.note || 'Light walk & recovery'] }); return; }
       (d.items || []).forEach((x, idx) => {
-        const e = (x.ex && allEx().find(z => z.id === x.ex)) || matchEx(x.name) || { name: x.name, muscle: x.muscle || '' };
+        const e = (x.ex && exStay(allEx().find(z => z.id === x.ex))) || matchEx(x.name) || { name: x.name, muscle: x.muscle || '' };
         rows.push([idx === 0 ? `${nm}${d.name ? ' | ' + d.name : ''}` : '', e.name || x.name, planTgt({ ...x, k: e.id && exType(e).k === 'kt' ? 'kt' : x.k }), x.note || '-']);
       });
     });
@@ -5319,7 +5348,7 @@ function hSave(w) {
     for (let b = 0; b < it.sets.length; b++) { const x = it.sets[b], f = hasW && !okVal(T, 'w', x.w) ? 'w' : T.k === 'kt' && !okVal(T, 'km', x.km) ? 'km' : !okVal(T, 'r', x.r) ? 'r' : null;
       if (f) { const el = view.querySelector(`input[data-f="${f}"][data-i="${a}"][data-s="${b}"]`); if (el) { el.classList.add('bad'); el.scrollIntoView({ block: 'center' }); } toast(`${exById(it.ex).name}, set ${b + 1}: ${limMsg(T, f)}`); return false; } } }
   if (!w) { w = { id: uid() }; S.workouts.push(w); }   /* a workout typed in from History */
-  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, ...(x.km != null ? { km: x.km } : {}), ...(x.tag && ['w', 'd', 'f'].includes(x.tag) ? { tag: x.tag } : {}), done: true })) }; if (it.g) o.g = it.g; const n = String(it.note || '').trim().slice(0, 300); if (n) o.note = n; return o; })) });
+  Object.assign(w, { name, start, end: start + dur * 60000, items: normGroups(D.items.map(it => { const o = { ex: it.ex, sets: it.sets.map(x => ({ w: x.w ?? null, r: x.r, ...(x.km != null ? { km: x.km } : {}), ...(x.tag && ['w', 'd', 'f'].includes(x.tag) ? { tag: x.tag } : {}), done: true })) }; if (it.g) o.g = it.g; if (it.wasEx) o.wasEx = it.wasEx; const n = String(it.note || '').trim().slice(0, 300); if (n) o.note = n; return o; })) });
   S.workouts.sort((x, y) => x.start - y.start); const isNew = hDraft.id === 'new'; hDraft = null; save(); toast(isNew ? 'Workout History me jud gaya ✓' : 'Workout update ho gaya ✓'); return true;
 }
 /* leaving the edit page with changes: save / throw away / keep editing */
@@ -5481,7 +5510,7 @@ function vMore() {
       d.routines = d.routines.filter(r => r && typeof r === 'object' && Array.isArray(r.items)); d.routines.forEach(r => normGroups(r.items));
       if (d.custom && !Array.isArray(d.custom)) d.custom = []; e.target.value = '';
       ask(`Backup me ${d.workouts.length} workouts aur ${(d.runs || []).length} runs hain. Abhi ka data iski jagah le lega. Restore karein?`, () => {
-        runMig(d); S = { ...fresh(), ...d, settings: { ...fresh().settings, ...(d.settings || {}) }, runs: d.runs || [], custom: d.custom || [] }; save(); render(); toast('Backup restore ho gaya'); }); }
+        runMig(d); moveRow(d); S = { ...fresh(), ...d, settings: { ...fresh().settings, ...(d.settings || {}) }, runs: d.runs || [], custom: d.custom || [] }; save(); render(); toast('Backup restore ho gaya'); }); }
     catch (x) { toast('Ye sahi backup file nahi hai'); } };
 }
 

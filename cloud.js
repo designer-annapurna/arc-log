@@ -31,7 +31,7 @@ const App = window.App;
 /* ---------- sync ---------- */
 let uidNow = null, loaded = false, timer = null, pending = 0, lastErr = '', retryT = null, retryN = 0, loading = false;
 let synced = { meta: null, w: new Map(), r: new Map() };
-const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null, trash: S.trash || [], profile: S.profile || null });
+const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null, trash: S.trash || [], profile: S.profile || null, ...(S.mig96 ? { mig96: 1 } : {}) });   /* v154: mig96 = walks are km + time already (runMig); without it here every read from the account did it again */
 const clean = o => JSON.parse(JSON.stringify(o));
 
 window.cloudStatus = () => !navigator.onLine ? 'Offline ho: data phone me save hai, net aate hi account me chala jayega.'
@@ -138,7 +138,11 @@ async function loadNow(user) {
   loaded = false; uidNow = user.uid;
   const uid = user.uid, local = App.local(uid), T = +lsGet(SYNCK(uid)) || 0, wasDirty = !!lsGet(DIRTYK(uid));
   const base = wasDirty ? null : js(App.getS() || local);   /* nothing unsent: this is the copy both sides agreed on */
-  let inc = !!(T && local && Array.isArray(local.workouts) && Array.isArray(local.runs) && !wasDirty);
+  /* v154: this phone's copy may already have Barbell Row moved (moveRow in app.js) while the account still has the old id. Reading only the new docs
+     would take the phone's copy for the account's and never send it, so read everything until the account is seen without old entries */
+  lsSet('arclog_row_' + (App.rowDir === 'to' ? 'back' : 'to') + '_' + uid, null);   /* merged ↔ undone: the other one starts fresh */
+  const rowKey = 'arclog_row_' + App.rowDir + '_' + uid, rowFull = App.accMode() === 'full' && !lsGet(rowKey) && App.rowSeen(local);
+  let inc = !!(T && local && Array.isArray(local.workouts) && Array.isArray(local.runs) && !wasDirty && !rowFull);
   const col = c => collection(db, 'users', uid, c), since = () => where('_u', '>=', new Date(T + 1));   /* docs of the newest batch seen share T: skip them */
   const fetchAll = async part => { const a = await Promise.all([getDoc(doc(db, 'users', uid)), getDocs(part ? query(col('workouts'), since()) : col('workouts')), getDocs(part ? query(col('runs'), since()) : col('runs'))]);
     if (a.some(x => x.metadata && x.metadata.fromCache)) throw new Error('not from the server'); return a; };
@@ -173,7 +177,8 @@ async function loadNow(user) {
   /* newest server write time seen (docs from before v98 have none: 1 still lets the next load ask only for newer docs) */
   lsSet(SYNCK(uid), String(Math.max(inc ? T : 0, ...ws.docs.map(uOf), ...rs.docs.map(uOf), 1)));
   const ckFix = !m.ck || JSON.stringify(m.ck) !== JSON.stringify(ckAll({ workouts, runs }));
-  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, trash: m.trash || [], profile: m.profile || null, workouts, runs };
+  const cloud = { v: m.v || 1, settings: m.settings, routines: m.routines, custom: m.custom || [], active: m.active || null, trash: m.trash || [], profile: m.profile || null, ...(m.mig96 ? { mig96: 1 } : {}), workouts, runs };
+  const rowMoved = App.rowOld(cloud) > 0; if (rowFull && !rowMoved) lsSet(rowKey, '1');
   synced.meta = ckFix ? null : metaKey({ ...App.fresh(), ...cloud, settings: { ...App.fresh().settings, ...(m.settings || {}) } });
   for (const w of workouts) synced.w.set(String(w.id), JSON.stringify(w));
   for (const r of runs) synced.r.set(String(r.id), JSON.stringify(r));
@@ -190,7 +195,7 @@ async function loadNow(user) {
   loaded = true;
   if (d.dirty) push();                                     /* only the difference to the account goes up */
   else if (!timer && !pending) lsSet(DIRTYK(uid), null);   /* v107: the phone now holds exactly the account's copy */
-  if (ckFix && App.accMode() === 'full' && !timer) timer = setTimeout(push, 1500);   /* write the counts / hashes the next load checks */
+  if ((ckFix || rowMoved) && App.accMode() === 'full' && !timer) timer = setTimeout(push, 1500);   /* write the counts / hashes the next load checks */
   showStatus();
 }
 
