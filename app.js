@@ -610,12 +610,13 @@ function waBtn(why, cls = '') {
 }
 /* full-screen loading screen while logging in / bringing the data (uses the gate's place) */
 let loadT = null;
+const LD = '<div class="ld" aria-hidden="true"><svg class="ld-a" viewBox="0 0 92 92"><circle cx="46" cy="46" r="43"/><circle cx="46" cy="46" r="43"/></svg><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></div></div>';
 const LOCKED_SHOWN = () => !$('gate').hidden && !$('gate').querySelector('.g-load');
 function showLoading(text) {
   $('auth').hidden = true; $('view').hidden = true; $('tabs').hidden = true; $('topRight').hidden = true; $('gate').hidden = false;
   document.body.classList.add('noauth');
   const g = $('gate'); g.onclick = null;
-  g.innerHTML = `<div class="gate-in g-load"><div class="g-spin" aria-hidden="true"></div><h2>${esc(text)}</h2><p class="mute small g-slow" hidden>Thoda zyada time lag raha hai. Internet check karo.</p><button class="linkb g-slow" data-g="out" type="button" hidden>Logout</button></div>`;
+  g.dataset.m = 'load'; g.innerHTML = `<div class="gate-in g-load">${LD}<h2>${esc(text)}</h2><p class="mute small g-slow" hidden>Thoda zyada time lag raha hai. Internet check karo.</p><button class="linkb g-slow" data-g="out" type="button" hidden>Logout</button></div>`;
   g.onclick = e => { if (e.target.closest('[data-g=out]')) window.cloudLogout && window.cloudLogout(); };
   clearTimeout(loadT); loadT = setTimeout(() => g.querySelectorAll('.g-slow').forEach(x => x.hidden = false), 12000);
 }
@@ -637,28 +638,32 @@ const GIC = Object.fromEntries(Object.entries({ user: FIC.user, lock: FIC.lock, 
 function vGate() {
   const m = profNeed() ? 'profile' : accMode(), g = $('gate'), mail = USER ? esc(USER.email || '') : '';
   const T = {
-    pending: ['wait', 'Approval ka intezaar', 'Aapka account ban gaya hai. Abhinav approve karenge, uske baad app khul jayegi.', 'pending'],
-    revoked: ['lock', 'Access band hai', 'Abhi aapka access band hai. Aapka data safe hai, mita nahi hai.', 'revoked'],
-    deleted: ['bin', 'Account hata diya gaya', 'Ye account ab chalu nahi hai. Dobara shuru karna ho to Abhinav se baat karo.', 'revoked'],
-    rejected: ['no', 'Request approve nahi hui', 'Aapki request abhi approve nahi hui. Koi sawaal ho to Abhinav se baat karo.', 'pending'],
+    pending: ['wait', 'Approval ka intezaar', 'Aapka account ban gaya hai. Abhinav approve karenge, uske baad app khul jayegi.', 'pending', 'Request bhej di'],
+    revoked: ['lock', 'Access band hai', 'Abhi aapka access band hai. Aapka data safe hai, mita nahi hai.', 'revoked', 'Access band'],
+    deleted: ['bin', 'Account hata diya gaya', 'Ye account ab chalu nahi hai. Dobara shuru karna ho to Abhinav se baat karo.', 'revoked', 'Account band'],
+    rejected: ['no', 'Request approve nahi hui', 'Aapki request abhi approve nahi hui. Koi sawaal ho to Abhinav se baat karo.', 'pending', 'Approve nahi hui'],
     offline: ['wifi', 'Internet chahiye', 'Access check karne ke liye internet chahiye. Net on karke "Dobara check karo" dabao.', ''],
     profile: ['user', 'Apni profile poori karo', 'Ye bharte hi app khul jayegi.', ''],
     wait: ['', 'Login ho raha hai…', '', '']
   }[m] || ['', '', '', ''];
-  g.innerHTML = `<div class="gate-in">${m === 'wait' ? '<div class="g-spin" aria-hidden="true"></div>' : m === 'profile' ? `<div class="g-av" id="gdAv" aria-hidden="true">${GIC.user}</div>` : `<div class="g-ic" aria-hidden="true">${GIC[T[0]] || ''}</div>`}
+  const formOn = (m === 'pending' || m === 'profile') && needDetails(), ph = ACC && ACC.phone && m !== 'wait' && !formOn ? esc(fmtPhone(ACC.phone)) : '';
+  g.dataset.m = m === 'wait' ? 'load' : formOn ? 'form' : 'msg';
+  /* v144: same look as the login page: photo on top, what to do at the bottom */
+  g.innerHTML = `${m === 'wait' ? '' : '<div class="gate-art" aria-hidden="true"></div>'}<div class="gate-in">${m === 'wait' ? LD : ''}
+    ${T[4] ? `<span class="g-badge${m === 'pending' ? '' : ' off'}"><i></i><span>${T[4]}</span></span>` : ''}
     <h2>${T[1]}</h2>${T[2] ? `<p class="mute">${T[2]}</p>` : ''}
-    ${mail ? `<p class="g-mail small">${mail}</p>` : ''}
+    ${mail || ph ? `<div class="g-who">${mail ? `<span class="g-mail" data-noi18n>${UIC.mail}${mail}</span>` : ''}${ph ? `<span data-noi18n>${UIC.phone}${ph}</span>` : ''}</div>` : ''}
     ${(m === 'pending' || m === 'profile') && needDetails() ? detailsForm()
       : ['pending', 'revoked', 'rejected', 'deleted'].includes(m) && ACC && !ACC.phone ? `<div class="g-ph"><label class="l" for="gPh">Apna mobile number daalo, taaki Abhinav aapse baat kar sakein</label>
       <div class="g-ph-row"><input class="in" id="gPh" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210"><button class="btn" data-g="ph" type="button">Save</button></div><p class="small g-ph-err" id="gPhErr" role="alert"></p></div>`
-      : ACC && ACC.phone && m !== 'wait' ? `<p class="small mute">📞 ${esc(fmtPhone(ACC.phone))}</p>` : ''}
+      : ''}
     ${m === 'pending' && ptFlag() ? '<p class="g-pt small">🏋️ PT ki request bhi Abhinav ko chali gayi. Approve hone ke baad PT tab me aapka assessment form khulega.</p>' : ''}
     ${T[3] ? waBtn(T[3]) || '<p class="small mute">Abhinav Vyas se contact karo.</p>' : ''}
     ${m !== 'wait' && m !== 'profile' ? '<button class="btn alt wide" data-g="check" type="button">↻ Dobara check karo</button>' : ''}
     <button class="linkb" data-g="out" type="button">Logout</button></div>`;
   const gp = $('gPh'); if (gp) gp.oninput = () => { $('gPhErr').textContent = ''; };
-  const gd = $('gDet'); if (gd) { const av = () => { const a = $('gdAv'), n = $('gdN').value.trim(); if (a) a.innerHTML = n ? `<b>${esc(initials(n))}</b>` : GIC.user; }; av();
-    gd.oninput = e => { $('gdErr').textContent = ''; if (e.target.id === 'gdN') av(); }; }
+  const gd = $('gDet'); if (gd) gd.oninput = () => { $('gdErr').textContent = ''; };
+  if (window.FX) FX.page('gate', m + (formOn ? 'f' : ''), g.querySelector('.gate-in'));
   g.onclick = async e => { const b = e.target.closest('[data-g]'); if (!b) return;
     if (b.dataset.g === 'out') return window.cloudLogout && window.cloudLogout();
     if (b.dataset.g === 'det') { const n = $('gdN').value, ag = $('gdA').value, gn = $('gdG').value, ph = $('gdP').value, er = profileErr(n, ag, gn, ph);
@@ -902,6 +907,19 @@ const kmOf = w => w.items.reduce((a, it) => a + it.sets.reduce((b, s) => b + (s.
 /* the third number on a finished workout: kg volume, or km for a run-only workout */
 const bigStat = w => { const v = volOf(w), k = kmOf(w); return !v && k ? [+k.toFixed(2), L('Distance (km)', 'Distance (km)'), '🏃'] : [kg(v), 'Volume (kg)', '🏋️']; };
 const setsOf = w => w.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0);
+
+/* v144: one set of line icons for the whole app (instead of emoji) */
+const UIC = Object.fromEntries(Object.entries({
+  lift: '<path d="M6.5 7v10M17.5 7v10M3 9.5v5M21 9.5v5M6.5 12h11"/>', diet: '<path d="M12 8c-2.2-2.2-7-1.6-7 3.6C5 16.5 8.3 21 10.2 21c.8 0 1-.5 1.8-.5s1 .5 1.8.5c1.9 0 5.2-4.5 5.2-9.4C19 6.4 14.2 5.8 12 8z"/><path d="M12 8c0-2.500 1-4 3-5"/>',
+  prog: '<path d="M4 19h16M6 15l4-4 3 3 5.5-6.5M14.5 7.5h4v4"/>', rep: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>', chat: '<path d="M4 5h16v11H10l-4.5 4v-4H4z"/>',
+  list: '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V2.8h6V4M9 11l1.5 1.5L13.5 9.500M9 17h6"/>', head: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="7" rx="1.8"/><rect x="17" y="13" width="4" height="7" rx="1.8"/>',
+  route: '<circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="6" r="2.500"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6"/>', bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.5V12l3 2"/>',
+  cal: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>', scale: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 10a5.5 5.5 0 0 1 8 0M12 12l1.5-3"/>',
+  auto: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  goal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r=".6"/>', cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8.5 21h7M10 18h4v3h-4z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'
+}).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${v}</svg>`]));
+const FLAME = '<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="flA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf4d"/><stop offset=".55" stop-color="#ff8a2a"/><stop offset="1" stop-color="#f2492d"/></linearGradient></defs><path fill="url(#flA)" d="M25 3c2 7-1 10-5 14-4 4.2-9 8.5-9 15.5C11 40 17 45 24 45s13-5 13-12.5c0-5-2.5-9-5-12-.5 3-1.8 5-4 6 1-8-.5-17-3-23.5z"/><path fill="#ffe9a8" d="M24.5 26c.5 4-6 5.5-6 11 0 3.5 2.6 5.5 5.5 5.5s5.5-2 5.5-5.3c0-4.7-3.5-6.7-5-11.2z"/></svg>';
 
 /* ---------- UI shell ---------- */
 let tab = 'workout', sub = null;
@@ -1273,6 +1291,7 @@ function render() {
   if (tab === 'pt' && !sub && isPT()) { setTimeout(welcomeCheck, 300); setTimeout(ptTourAuto, 900); }
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
   cwSync();
+  if (window.FX) FX.page(tab, S.active && tab === 'workout' ? 'active' : sub, view);
 }
 
 /* ---------- PT (personal training) ----------
@@ -1474,7 +1493,7 @@ function planBarHtml() {
   if (planDone(today)) return `<div class="pl-bar done"><span class="pl-ic" aria-hidden="true">✓</span><span class="sp"><b>${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</b><span>${wk} · ${esc(n.day.name || '')}</span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Plan', 'Plan')}</button></div>`;
   if (n.day.rest) { const tm = planDay((n.di + 1) % 7);
     return `<div class="pl-bar off"><span class="pl-ic" aria-hidden="true">😴</span><span class="sp"><b>${L('Aaj rest day hai', 'Today is a rest day')}</b><span>${wk} · ${L('Kal', 'Tomorrow')}: ${tm.rest ? L('rest', 'rest') : esc(tm.name || L('workout', 'workout'))}</span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Plan', 'Plan')}</button></div>`; }
-  return `<div class="pl-bar"><span class="pl-ic" aria-hidden="true">🎯</span><span class="sp"><b>${L('Aaj', 'Today')}: ${esc(n.day.name || L('Coach ka workout', 'Coach workout'))}</b><span>${wk} · ${n.day.items.length} exercises</span></span><button class="btn sm" data-a="plStart" data-di="${n.di}" type="button">${L('Shuru karo', 'Start')}</button></div>`;
+  return `<div class="pl-bar"><span class="pl-ic" aria-hidden="true">${UIC.goal}</span><span class="sp"><b>${L('Aaj', 'Today')}: ${esc(n.day.name || L('Coach ka workout', 'Coach workout'))}</b><span>${wk} · ${n.day.items.length} exercises</span></span><button class="btn sm" data-a="plStart" data-di="${n.di}" type="button">${L('Shuru karo', 'Start')}</button></div>`;
 }
 $('view').addEventListener('click', e => { const b = e.target.closest('[data-a=plStart],[data-a=plGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation();
   if (b.dataset.a === 'plGo') { PLDAY = null; return ptGo('wk'); } planStart(+b.dataset.di); }, true);
@@ -1502,7 +1521,7 @@ function planCardHtml() {
   const isToday = di === n.di && !n.before && !n.over;
   const list = day.rest ? `<div class="pl-rest"><span aria-hidden="true">😴</span><span><b>${L('Rest day', 'Rest day')}</b><br><span class="small mute">${esc(day.note || L('Body ko recover hone do: halki walk, stretching aur achhi neend.', 'Let your body recover: an easy walk, some stretching and good sleep.'))}</span></span></div>`
     : `${day.note ? `<p class="pl-note">💬 ${esc(day.note)}</p>` : ''}<ol class="pl-list">${day.items.map((x, k) => { const e = (x.ex && allEx().find(z => z.id === x.ex)) || matchEx(x.name) || { id: 'x' + k, name: x.name, muscle: x.muscle || '', equip: '' };
-      return `<li>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name || x.name)}</b><span class="small pl-tgt">🎯 ${esc(planTgt({ ...x, k: e.id && exType(e).k === 'kt' ? 'kt' : x.k }))}</span>${x.note ? `<span class="small mute">${esc(x.note)}</span>` : ''}</span></li>`; }).join('')}</ol>
+      return `<li>${thumb(e)}<span class="sp"><b class="exn" data-exn="${e.id}">${esc(e.name || x.name)}</b><span class="small pl-tgt">${esc(planTgt({ ...x, k: e.id && exType(e).k === 'kt' ? 'kt' : x.k }))}</span>${x.note ? `<span class="small mute">${esc(x.note)}</span>` : ''}</span></li>`; }).join('')}</ol>
       ${n.over || RO() ? '' : planDone(ymd(dateOf(di))) && isToday ? `<p class="small" style="margin:10px 0 0;color:var(--ok)">✓ ${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</p>` : `<button class="btn wide" data-a="plStart" data-di="${di}" type="button" style="margin-top:12px">${isToday ? L('Aaj ka workout shuru karo', 'Start today\'s workout') : L(`${DOW()[di]} wala workout abhi karo`, `Do ${DOW()[di]}'s workout now`)}</button>`}`;
   const pct = Math.round(Math.max(0, Math.min(n.weeks * 7, n.n + 1)) / (n.weeks * 7) * 100);
   return `<div class="card pl-card"><div class="pl-h"><span class="sp"><span class="small mute">${L('Training plan', 'Training plan')}</span><b class="pl-name">${esc(n.P.name || L('Coach ka plan', 'Coach plan'))}</b></span>
@@ -1589,7 +1608,7 @@ function dietSwap(mi) {
 function dietBarHtml() {
   if (!isPT() || RO() || !PT || !PT.diet || !PT.diet.meals.length) return '';
   const D = PT.diet, d = dtDay(), { t } = dtEaten(d), all = d.done.length === D.meals.length;
-  return `<div class="pl-bar dt-bar ${all ? 'done' : ''}"><span class="pl-ic" aria-hidden="true">🍽</span><span class="sp"><b>${L('Aaj ka diet', 'Today\'s diet')} · ${d.done.length}/${D.meals.length} meals${all ? ' ✓' : ''}</b><span>${dtNum(t.kcal)}${D.tg && D.tg.kcal ? ' / ' + dtNum(D.tg.kcal) : ''} kcal · ${dtNum(t.p)}${D.tg && D.tg.p ? ' / ' + dtNum(D.tg.p) : ''} g protein</span></span><button class="btn alt sm" data-a="dtGo" type="button">${L('Kholo', 'Open')}</button></div>`;
+  return `<div class="pl-bar dt-bar ${all ? 'done' : ''}"><span class="pl-ic" aria-hidden="true">${UIC.diet}</span><span class="sp"><b>${L('Aaj ka diet', 'Today\'s diet')} · ${d.done.length}/${D.meals.length} meals${all ? ' ✓' : ''}</b><span>${dtNum(t.kcal)}${D.tg && D.tg.kcal ? ' / ' + dtNum(D.tg.kcal) : ''} kcal · ${dtNum(t.p)}${D.tg && D.tg.p ? ' / ' + dtNum(D.tg.p) : ''} g protein</span></span><button class="btn alt sm" data-a="dtGo" type="button">${L('Kholo', 'Open')}</button></div>`;
 }
 $('view').addEventListener('click', e => { const b = e.target.closest('[data-a=dtGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation();
   ptGo('diet'); setTimeout(() => { const c = $('dtCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); }, true);
@@ -1662,20 +1681,20 @@ function vPT() {
   const pg = /^p-(\w+)$/.exec(sub || ''); if (pg && PT_PAGES[pg[1]] && PT && ptSubmitted()) return vPTPage(pg[1]);
   return vPTHome();
 }
-function ptLoading() { view.innerHTML = `<div class="pt-wait"><div class="g-spin" aria-hidden="true"></div><p class="small mute">PT ki details aa rahi hain…</p></div>`; view.onclick = null; }
+function ptLoading() { view.innerHTML = `<div class="sk" role="status" aria-label="PT ki details aa rahi hain…"><i style="height:64px;width:62%"></i><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><i style="height:172px"></i><i style="height:172px"></i></div><i style="height:96px"></i><i style="height:150px"></i></div>`; view.onclick = null; }
 /* not a PT client: what PT is, and the request */
 function vPTOpt() {
   const admin = ACC && ACC.admin, was = !!(PT && PT.doc && PT.doc.a), req = PT && PT.doc && PT.doc.requestAt && PT.doc.requestAt > ((ACC && ACC.ptAt) || 0) ? PT.doc.requestAt : 0;
   if (!admin && !PT) return ptLoading();
-  view.innerHTML = `<section class="pt-hero"><h1 class="pt-title">Personal<br>Training</h1>
+  view.innerHTML = `<section class="pt-hero photo"><h1 class="pt-title">Personal<br>Training</h1>
       <p>Abhinav aapke goal, body aur schedule ke hisaab se har hafte aapka plan banayenge, aur har Sunday aapka haal poochenge.</p></section>
     <div class="card pt-coach-mini">${coachAv('sm')}<div class="sp"><div class="pt-cm-top"><b>Abhinav Vyas</b><span class="pt-cm-badge">COACH</span></div><span class="pt-cm-sub">${L('Personal Trainer · Arc Log', 'Personal Trainer · Arc Log')}</span><span class="pt-cm-meta">${L('Weekly custom plans · Sunday check-ins', 'Weekly custom plans · Sunday check-ins')}</span></div></div>
     <div class="card"><p class="h" style="margin-top:0">${L('PT me kya milega', "What's included in PT")}</p><div class="pt-feats">
-      <div class="pt-feat"><span class="pt-fi">🏋️</span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">🥗</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">📋</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">📈</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
-      <div class="pt-feat"><span class="pt-fi">🎧</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">${UIC.lift}</span><div><b>${L('Custom Workout Plan', 'Custom Workout Plan')}</b><span>${L('Aapke goal, level, equipment aur injury ke hisaab se tailored weekly training plan.', 'Tailored weekly training plan built around your goal, level, gear and injuries.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">${UIC.diet}</span><div><b>${L('Custom Diet Plan + Meal Tracker', 'Custom Diet Plan + Meal Tracker')}</b><span>${L('Daily meals tick karo, options badlo aur diet PDF ek tap me download karo.', 'Check off daily meals, swap options and export your diet PDF in one tap.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">${UIC.list}</span><div><b>${L('Har Sunday Check-in', 'Weekly Sunday Check-in')}</b><span>${L('Weight, energy aur feedback review — usi se agle hafte ka target update.', 'Weight, energy and feedback review to tune next week’s plan.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">${UIC.prog}</span><div><b>${L('Progress, Milestones & Reports', 'Progress, Milestones & Reports')}</b><span>${L('Consistency ring, body measurements aur monthly coach report cards.', 'Consistency ring, body measurements and monthly coach report cards.')}</span></div></div>
+      <div class="pt-feat"><span class="pt-fi">${UIC.head}</span><div><b>${L('Direct Coach Support', 'Direct Coach Support')}</b><span>${L('Abhinav ke direct notes aur WhatsApp guidance jab bhi zaroorat ho.', 'Direct coach notes and WhatsApp support from Abhinav whenever needed.')}</span></div></div>
     </div></div>
     <div class="card pt-how"><p class="h" style="margin-top:0">Kaise chalta hai</p><ol class="pt-steps">
       <li><b>Apply karo</b><span>Neeche "Apply for PT" dabao. Abhinav aapse WhatsApp par baat karenge.</span></li>
@@ -1698,7 +1717,7 @@ function vPTHome() {
   if (!PT) return ptLoading();
   const ro = RO();
   if (!ptSubmitted()) {
-    view.innerHTML = `<section class="pt-hero on"><span class="pt-on">PT chalu hai ✓</span><h1 class="pt-title">Pehle aapko<br>jaan lein</h1>
+    view.innerHTML = `<section class="pt-hero on photo run"><span class="pt-on">PT chalu hai ✓</span><h1 class="pt-title">Pehle aapko<br>jaan lein</h1>
         <p>Ek chhota form: goal, level, schedule, injury aur diet. Isi se Abhinav aapka pehla plan banayenge. Hinglish ya English, jaise chaho likho.</p></section>
       ${PT.err ? '<div class="card"><p class="small" style="margin:0;color:var(--yel)">Internet nahi mila, isliye purana form check nahi ho paya. Net on karke PT tab dobara kholo.</p></div>' : ''}
       ${PT.err ? '' : coachCard()}
@@ -1724,7 +1743,7 @@ function ptCtx() {
     : `<div class="card pt-ci"><b>Agla check-in: Sunday, ${ptDay(ymd(first ? next : sun))}</b><p class="small mute" style="margin:4px 0 0">${first ? 'Form isi hafte bhara hai, pehla check-in agle Sunday.' : ''}</p></div>`;
   return { ro, a, ciCard, hist: PT.checks.slice().reverse(), tgt, done, runs, km, due };
 }
-const PT_PAGES = { wk: ['🏋️', 'Workout', 'Workout'], diet: ['🥗', 'Diet', 'Diet'], prog: ['📈', 'Progress', 'Progress'], rep: ['📄', 'Reports', 'Reports'], coach: ['💬', 'Coach', 'Coach'] };
+const PT_PAGES = { wk: [UIC.lift, 'Workout', 'Workout'], diet: [UIC.diet, 'Diet', 'Diet'], prog: [UIC.prog, 'Progress', 'Progress'], rep: [UIC.rep, 'Reports', 'Reports'], coach: [UIC.chat, 'Coach', 'Coach'] };
 function ptWkLine() {
   const n = planNow(); if (!n) return L('Plan jald aa raha hai', 'Plan coming soon');
   if (n.before) return L(`Plan ${ptDay(n.P.start)} se shuru`, `Plan starts ${ptDay(n.P.start)}`);
@@ -1771,14 +1790,14 @@ function ptHomeHtml(o) {
 }
 /* one PT page (Workout / Diet / Progress / Reports / Coach) with a back button */
 function vPTPage(k) {
-  const o = ptCtx(), [ic, hi, en] = PT_PAGES[k];
+  const o = ptCtx(), [, hi, en] = PT_PAGES[k];
   if (k === 'prog') setTimeout(msCheck, 500);
   const right = k === 'wk' && planNow()
     ? `<button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="train" type="button" aria-label="${L('Training plan PDF download karo', 'Download training plan PDF')}">${PDF_DL_IC}<span>PDF</span></button>`
     : k === 'diet' && PT && PT.diet && PT.diet.meals && PT.diet.meals.length
     ? `<button class="btn alt sm pdf-btn" data-a="ptPdf" data-pk="diet" type="button" aria-label="${L('Diet plan PDF download karo', 'Download diet plan PDF')}">${PDF_DL_IC}<span>PDF</span></button>`
     : '';
-  view.innerHTML = backBtn(`${ic} ${L(hi, en)}`, right) + `<div id="ptSec">${ptSecHtml(k, o)}</div>`;
+  view.innerHTML = backBtn(L(hi, en), right) + `<div id="ptSec">${ptSecHtml(k, o)}</div>`;
   view.onclick = ptClick;
 }
 function ptClick(e) {
@@ -1804,16 +1823,16 @@ function ptSecHtml(PTSEC, o) {
   if (PTSEC === 'wk') { const pl = planCardHtml();
     return (pl || `<div class="card pt-empty"><span aria-hidden="true">🏋️</span><p class="small mute" style="margin:0">${L('Abhinav aapka training plan bana rahe hain. Plan aate hi yahan dikhega: har din ke exercises, sets aur target.', 'Abhinav is making your training plan. It shows here as soon as it is ready: each day\'s exercises, sets and targets.')}</p></div>`) + ptFormCard(a, ro); }
   if (PTSEC === 'diet') { const dt = dietCardHtml();
-    return (dt || `<div class="card pt-empty"><span aria-hidden="true">🍽</span><p class="small mute" style="margin:0">${dfDone() ? L('Abhinav aapka diet plan bana rahe hain. Plan aate hi yahan dikhega.', 'Abhinav is making your diet plan. It shows here as soon as it is ready.') : L('Pehle neeche diet form bharo. Usi se Abhinav aapka diet plan banayenge.', 'First fill the diet form below. Abhinav makes your diet plan from it.')}</p></div>`) + dietFormCardHtml(ro); }
+    return (dt || `<div class="card pt-empty"><span aria-hidden="true">${UIC.diet}</span><p class="small mute" style="margin:0">${dfDone() ? L('Abhinav aapka diet plan bana rahe hain. Plan aate hi yahan dikhega.', 'Abhinav is making your diet plan. It shows here as soon as it is ready.') : L('Pehle neeche diet form bharo. Usi se Abhinav aapka diet plan banayenge.', 'First fill the diet form below. Abhinav makes your diet plan from it.')}</p></div>`) + dietFormCardHtml(ro); }
   if (PTSEC === 'prog') return measCard() + monthCard() + msCard();
   if (PTSEC === 'rep') {
     const R = (PT && PT.reports) || {}, repCount = Object.values(R).filter(r => r && r.text).length;
     const latestW = hist.length ? kg1(hist[0].weightKg) : (a && a.weightKg ? kg1(a.weightKg) : null);
     const dw = hist.length > 1 ? kg1(hist[0].weightKg - hist[hist.length - 1].weightKg) : 0;
     const hero = `<div class="rep-hero">
-      <div class="rep-stat"><div class="rep-top"><span class="rep-sic">📄</span><b>${repCount}</b></div><small>${L('Reports', 'Reports')}</small></div>
-      <div class="rep-stat"><div class="rep-top"><span class="rep-sic">📅</span><b>${hist.length}</b></div><small>${L('Check-ins', 'Check-ins')}</small></div>
-      <div class="rep-stat"><div class="rep-top"><span class="rep-sic">⚖️</span><b>${latestW != null ? latestW + '<span class="rep-u"> kg</span>' : '–'}</b></div><small>${dw ? `${dw > 0 ? '+' : ''}${dw} kg` : L('Weight', 'Weight')}</small></div>
+      <div class="rep-stat"><div class="rep-top"><span class="rep-sic">${UIC.rep}</span><b>${repCount}</b></div><small>${L('Reports', 'Reports')}</small></div>
+      <div class="rep-stat"><div class="rep-top"><span class="rep-sic">${UIC.cal}</span><b>${hist.length}</b></div><small>${L('Check-ins', 'Check-ins')}</small></div>
+      <div class="rep-stat"><div class="rep-top"><span class="rep-sic">${UIC.scale}</span><b>${latestW != null ? latestW + '<span class="rep-u"> kg</span>' : '–'}</b></div><small>${dw ? `${dw > 0 ? '+' : ''}${dw} kg` : L('Weight', 'Weight')}</small></div>
     </div>`;
     return hero + ptReportCard() + ptCiCard(hist, a) + ptFormCard(a, ro) + (dfDone() ? dietFormCardHtml(ro) : '');
   }
@@ -1911,7 +1930,7 @@ function coachCard(big) {
     : `<p class="small mute cc-empty">${L('Abhinav aapke workouts dekhte rahenge aur yahan notes likhenge.', 'Abhinav will look at your workouts and leave notes here.')}</p>`;
   return `<div class="card coach-card${big ? ' cc-big' : ''}">${big ? `<div class="cc-hero">${coachAv('xl')}<b>Abhinav Vyas</b><span class="small">${L('Aapke coach', 'Your coach')} · <span class="pt-gold-chip">PT</span></span></div>`
       : `<div class="cc-h">${coachAv()}<span class="sp"><b>Abhinav Vyas</b><span class="small">${L('Aapke coach', 'Your coach')}</span></span><span class="pt-gold-chip">PT</span></div>`}
-    ${end ? `<p class="cc-end">📅 ${L('Aapka plan', 'Your plan')}: <b>${esc(end)}</b></p>` : ''}
+    ${end ? `<p class="cc-end">${L('Aapka plan', 'Your plan')}: <b>${esc(end)}</b></p>` : ''}
     ${msg}${waBtn('coach', 'alt cc-wa')}${ccSoc()}</div>`;
 }
 function cnSheet() {
@@ -2019,8 +2038,8 @@ function monthCard() {
   return `<div class="card mr-card"><div class="mr-h"><button class="icon-btn sm" data-a="rmPrev" type="button" aria-label="${L('Pichla mahina', 'Previous month')}" ${RMON <= minOff ? 'disabled' : ''}>‹</button>
       <span class="sp"><span class="small mute">${L('Mahine ka report card', 'Monthly report card')}</span><b>${monName(M.id)}${M.cur ? ` <small class="mute">${L('(ab tak)', '(so far)')}</small>` : ''}</b></span>
       <button class="icon-btn sm" data-a="rmNext" type="button" aria-label="${L('Agla mahina', 'Next month')}" ${RMON >= 0 ? 'disabled' : ''}>›</button></div>
-    <div class="mr-top">${ring}<div class="mr-big"><b>${M.days}</b><span>${L('din workout kiya', 'days worked out')}</span>${M.target ? `<span class="mr-tgt">🎯 ${L('target', 'target')} ${M.target}</span>` : ''}${dl(M.days, P.days)}</div></div>
-    <div class="mr-grid">${tile('💪', M.sets, 'Sets')}${M.vol ? tile('🏋️', Math.round(M.vol).toLocaleString('en-IN'), 'kg volume') : ''}${M.km ? tile('🏃', kg1(M.km), 'km run') : ''}${tile('🏆', M.prs, L('naye PR', 'new PRs'))}
+    <div class="mr-top">${ring}<div class="mr-big"><b>${M.days}</b><span>${L('din workout kiya', 'days worked out')}</span>${M.target ? `<span class="mr-tgt">${L('target', 'target')} ${M.target}</span>` : ''}${dl(M.days, P.days)}</div></div>
+    <div class="mr-grid">${tile(UIC.list, M.sets, 'Sets')}${M.vol ? tile(UIC.lift, Math.round(M.vol).toLocaleString('en-IN'), 'kg volume') : ''}${M.km ? tile(UIC.route, kg1(M.km), 'km run') : ''}${tile(UIC.cup, M.prs, L('naye PR', 'new PRs'))}
       ${M.energy != null ? tile('⚡', M.energy + '/5', L('avg energy', 'avg energy')) : ''}${M.diet != null ? tile('🥗', M.diet + '%', L('diet follow', 'diet followed')) : ''}
       ${wch != null ? tile('⚖️', (wch > 0 ? '+' : '') + wch + ' kg', L('weight badla', 'weight change')) : ''}${wst != null ? tile('📏', (wst > 0 ? '+' : '') + wst + ' cm', L('waist badli', 'waist change')) : ''}</div>
     ${M.n ? '' : `<p class="small mute" style="margin:8px 0 0">${L('Is mahine abhi koi workout nahi.', 'No workouts this month yet.')}</p>`}</div>`;
@@ -2105,7 +2124,7 @@ function ptFormCard(a, ro) {
 function ptCiCard(hist, a) {
   const ciBtn = !RO() && (ciDue() || ptThisCi()) ? `<button class="btn alt sm" data-a="go-ci" type="button">${ptBtnTxt('ci', ptThisCi() ? 'Edit' : L('Bharo', 'Fill in'))}</button>` : '';
   const head = `<div class="row" style="align-items:center;margin-bottom:10px"><p class="h sp" style="margin:0">Check-ins</p>${ciBtn}</div>`;
-  if (!hist.length) return `<div class="card">${head}<div class="ci-empty"><span aria-hidden="true">📅</span><p class="small mute" style="margin:0">Abhi koi check-in nahi. Har Sunday yahan judta jayega.</p></div></div>`;
+  if (!hist.length) return `<div class="card">${head}<div class="ci-empty"><span aria-hidden="true">${UIC.cal}</span><p class="small mute" style="margin:0">Abhi koi check-in nahi. Har Sunday yahan judta jayega.</p></div></div>`;
   const pts = hist.slice(0, 12).reverse(), ws = pts.map(c => +c.weightKg || 0), lo = Math.min(...ws), hi = Math.max(...ws), W = 300, H = 54, pad = 6;
   const xy = (w, i) => [pts.length === 1 ? W / 2 : pad + i * (W - 2 * pad) / (pts.length - 1), hi === lo ? H / 2 : pad + (hi - w) * (H - 2 * pad) / (hi - lo)];
   const line = ws.map((w, i) => xy(w, i).map(v => v.toFixed(1)).join(',')).join(' '), [lx, ly] = xy(ws[ws.length - 1], ws.length - 1);
@@ -2421,7 +2440,7 @@ function vStart() {
   const goal = weekGoal(), wDone = done.size, RR = 50, C = 2 * Math.PI * RR;
   view.innerHTML = `
     <section class="hero hero2">
-      <p class="hero-hi">${hello}${fname ? ', ' + esc(fname) : ''} ${S.workouts.length ? '💪' : '👋'}</p>
+      <p class="hero-hi">${hello}${fname ? ',' : ''} <b>${fname ? esc(fname) : 'Arc Log'}</b></p>
       <div class="h2-main">
         <button class="h2-ring${wDone >= goal ? ' full' : ''}" data-a="goal" type="button" aria-label="${L(`Is hafte ${wDone} / ${goal} din. Goal badlo`, `This week ${wDone} of ${goal} days. Change goal`)}">
           <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${RR}" class="rg-bg"/><circle cx="60" cy="60" r="${RR}" class="rg-fg"${wDone ? '' : ' style="opacity:0"'} stroke-dasharray="${(C * Math.min(1, wDone / goal)).toFixed(1)} ${C.toFixed(1)}"/></svg>
@@ -4562,7 +4581,7 @@ function exCard(it, i) {
   const inf = SIA[i];
   return `<div class="srow ex-wrap${inf && !inf.last ? ' ss-join' : ''}" data-i="${i}"><div class="ex swipe-card${ssCls(inf)}"><div class="ex-h">${UI().move ? `<button class="grip" type="button" aria-label="${esc(ex.name)}: order badlo (khiskao, ya arrow keys)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>` : ''}${thumb(ex)}<b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b>
     ${hasW && isBarEx(ex) ? `<button class="pc-icb" data-a="plates" data-i="${i}" type="button" aria-label="${L('Plate calculator', 'Plate calculator')}">${PLATE_IC}</button>` : ''}${UI().notes ? noteIcon(it, i) : ''}<button class="kebab" data-a="more" data-i="${i}" type="button" aria-label="${esc(ex.name)}: aur options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
-    ${it.tgt ? `<p class="ex-tgt">🎯 Coach: <b>${esc(it.tgt)}</b></p>` : ''}${noteStrip(it, i)}${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
+    ${it.tgt ? `<p class="ex-tgt">Coach: <b>${esc(it.tgt)}</b></p>` : ''}${noteStrip(it, i)}${UI().ss && (CUR.items.length > 1 || it.g) ? `<div class="ss-line">${ssChip(inf, i)}</div>` : inf ? `<div class="ss-line">${ssChip(inf, i, false)}</div>` : ''}
     <div class="sets ${hasW || run ? '' : 'one'} ${run ? 'run' : ''} ${showPrev ? '' : 'noprev'}"><div class="set-h">${[['set', 'Set'], ...(showPrev ? [['prev', 'Pichhla']] : []), ...(hasW ? [['kg', 'kg']] : run ? [['km', 'km']] : []), ['val', T.lab], ['ck', '✓']].map(([k, t]) => `<button class="hd" type="button" data-hd="${k}" data-i="${i}" aria-label="${t}: matlab samjho">${t}</button>`).join('')}</div>
     ${it.sets.map((s, j) => { const p = prevAt(prev, it.sets.length, j);
       return `<div class="swipe set-sw" data-i="${i}" data-s="${j}"><button class="swipe-del" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button><div class="swipe-card set-row ${s.done ? 'is-done' : ''}${s.tag ? ' row-' + s.tag : ''}">
@@ -4643,7 +4662,8 @@ function finish() {
     const mw = Math.max(...ws.map(s => s.w || 0)), me = Math.max(...ws.map(s => e1rm(s.w || 0, s.r || 0)));
     if (mw > b.w && mw > 0) prs.push(`${name}: PR ${kg(mw)} kg`); else if (me > b.e + .01 && me > 0) prs.push(`${name}: best set (est. 1RM ${kg(me)} kg)`); }
   A.prs = prs; S.workouts.push(A); S.active = null; stopRest(); save();
-  modal(`<p class="h">Workout ho gaya! 💪</p><div class="stat"><div><b>${fmtDur((A.end - A.start) / 1000)}</b><span>Time</span></div><div><b>${bigStat(A)[0]}</b><span>${bigStat(A)[1]}</span></div><div><b>${setsOf(A)}</b><span>Sets</span></div></div>
+  if (window.FX) setTimeout(() => FX.party(!!prs.length), 160);
+  modal(`<p class="h" style="font-size:24px;margin:2px 0 14px">Workout ho gaya! 💪</p><div class="stat"><div><b>${fmtDur((A.end - A.start) / 1000)}</b><span>Time</span></div><div><b>${bigStat(A)[0]}</b><span>${bigStat(A)[1]}</span></div><div><b>${setsOf(A)}</b><span>Sets</span></div></div>
     ${prs.length ? `<p class="h" style="margin-top:14px">Naye record 🏆</p>${prs.map(p => `<p style="margin:4px 0">${esc(p)}</p>`).join('')}` : ''}
     ${added.length || removed.length ? `<div class="plan-add"><p class="h" style="margin:14px 0 6px">${L(`"${esc(plan.name || 'Workout')}" bhi update karna hai?`, `Update "${esc(plan.name || 'Workout')}" too?`)}</p>
       ${added.length ? `<p class="pa-line"><b class="pa-add">+</b><span>${L('Jodi', 'Added')}: ${added.map(it => esc(exById(it.ex).name)).join(', ')}</span></p>` : ''}
@@ -4749,7 +4769,7 @@ function vHistory() {
     return `<button class="hist-card" data-id="${w.id}" type="button">
       <span class="hc-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></span>
       <span class="hc-main"><span class="hc-top"><b class="hc-name">${esc(w.name)}</b>${prs ? `<span class="chip pr">🏆 ${prs}</span>` : ''}${cnOf(w.id) ? `<span class="chip cn" title="${L('Coach ka note', 'Coach note')}" aria-label="${L('Coach ka note', 'Coach note')}">💬</span>` : ''}<span class="hc-time">${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span></span>
-        <span class="hc-chips"><span>⏱ ${fmtDur((w.end - w.start) / 1000)}</span><span>${setsOf(w)} sets</span>${volOf(w) ? `<span>${kg(volOf(w))} kg</span>` : ''}</span>
+        <span class="hc-chips"><span>${fmtDur((w.end - w.start) / 1000)}</span><span>${setsOf(w)} sets</span>${volOf(w) ? `<span>${kg(volOf(w))} kg</span>` : ''}</span>
         <span class="hc-ex">${names.map(esc).join(' · ') || 'Koi exercise nahi'}</span></span>
       <span class="hc-go" aria-hidden="true">›</span></button>`; }).join('')
     : `<div class="empty-r">Is mahine koi workout nahi hua.</div>`;
@@ -4773,7 +4793,7 @@ function vDetail() {
     <section class="det-hero">
       <p class="det-date">${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
       <h2 class="det-name">${esc(w.name)}</h2>
-      <div class="det-stats"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(w)}</b><span>💪 Sets</span></div><div><b>${bigStat(w)[0]}</b><span>${bigStat(w)[2]} ${bigStat(w)[1]}</span></div></div>
+      <div class="det-stats"><div><b>${fmtDur((w.end - w.start) / 1000)}</b><span>Time</span></div><div><b>${setsOf(w)}</b><span>Sets</span></div><div><b>${bigStat(w)[0]}</b><span>${bigStat(w)[1]}</span></div></div>
     </section>
     ${(w.prs || []).length ? `<div class="det-prs"><b>🏆 Naye record</b>${w.prs.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
     ${cn ? `<div class="card cn-card"><div class="cn-h">${coachAv('sm')}<span class="sp"><b>${L('Abhinav ka note', 'Note from Abhinav')}</b><span class="small mute">${cn.at ? accDate(cn.at) : ''}</span></span></div><p class="cn-tx" data-noi18n>${esc(cn.text)}</p></div>` : ''}
@@ -4808,11 +4828,12 @@ function lineChart(svgHost, pts, unit, color, labels = false) {
     let g = '';
     for (let v = y0; v <= y1 + step / 2; v += step) { const yy = Y(v); g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="${gridCol}"/><text x="${pad.l - 6}" y="${yy + 4}" fill="${txtCol}" font-size="11" text-anchor="end">${kg(+v.toFixed(2))}</text>`; }
     const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
-    g += `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>` + pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${color}"/>`).join('');
+    if (pts.length > 1) g += `<defs><linearGradient id="lcF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${d}L${X(pts.at(-1).x).toFixed(1)},${H - pad.b}L${X(pts[0].x).toFixed(1)},${H - pad.b}Z" fill="url(#lcF)"/>`;
+    g += `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` + pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${color}"/>`).join('');
     if (labels && pts.length <= 14) g += pts.map((p, i) => (i === 0 || i === pts.length - 1 || p.y !== pts[i - 1].y) ? `<text x="${X(p.x)}" y="${Y(p.y) - 9}" fill="${valCol}" font-size="11" font-weight="700" text-anchor="middle">${kg(p.y)}</text>` : '').join('');
     g += one ? `<text x="${X(xs[0])}" y="${H - 6}" fill="${txtCol}" font-size="11" text-anchor="middle">${esc(fmtDate(xs[0]))}</text>` : `<text x="${pad.l}" y="${H - 6}" fill="${txtCol}" font-size="11">${esc(fmtDate(x0))}</text><text x="${W - pad.r}" y="${H - 6}" fill="${txtCol}" font-size="11" text-anchor="end">${esc(fmtDate(x1))}</text>`;
     svg.innerHTML = g; };
-  const ro = new ResizeObserver(draw); ro.observe(svgHost); draw();
+  const ro = new ResizeObserver(draw); ro.observe(svgHost); draw(); if (window.FX) FX.chart(svgHost.querySelector('svg'));
 }
 function barChart(svgHost, bars, color) {
   const lt = document.documentElement.dataset.theme === 'light';
@@ -4824,7 +4845,7 @@ function barChart(svgHost, bars, color) {
       return `<rect x="${x + bw * .15}" y="${H - 22 - h}" width="${bw * .7}" height="${Math.max(h, b.v ? 2 : 0)}" rx="4" fill="${i === bars.length - 1 ? color : color + '88'}"/>
         <text x="${x + bw / 2}" y="${H - 6}" fill="${txtCol}" font-size="11" text-anchor="middle">${esc(b.l)}</text>
         ${b.v ? `<text x="${x + bw / 2}" y="${H - 28 - h}" fill="${valCol}" font-size="11" text-anchor="middle">${esc(b.t ?? Math.round(b.v))}</text>` : ''}`; }).join(''); };
-  const ro = new ResizeObserver(draw); ro.observe(svgHost); draw();
+  const ro = new ResizeObserver(draw); ro.observe(svgHost); draw(); if (window.FX) FX.chart(svgHost.querySelector('svg'));
 }
 /* Progress tiles: what PR / Est. 1RM / Sessions mean, with this exercise's own numbers */
 function pstInfo(k, ex, b, sess) {
@@ -4855,7 +4876,7 @@ function streakCard() {
   const keys = Object.keys(cnt).map(Number).sort((a, b) => a - b); let best = 0, run = 0, prev = null;
   keys.forEach(x => { run = prev !== null && x === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = x; });
   const thisWeek = cnt[0] || 0;
-  return `<section class="streak-card"><div class="sk-top"><div class="sk-fire" aria-hidden="true">🔥</div><div class="sp"><b class="sk-num">${cur}</b><span class="sk-lab"> ${L(`${cur === 1 ? 'hafte' : 'hafton'} ki streak`, 'week streak')}</span>
+  return `<section class="streak-card"><div class="sk-top"><div class="sk-fire" aria-hidden="true">${FLAME}</div><div class="sp"><b class="sk-num">${cur}</b><span class="sk-lab"> ${L(`${cur === 1 ? 'hafte' : 'hafton'} ki streak`, 'week streak')}</span>
       <p class="small mute" style="margin:2px 0 0">${thisWeek ? L(`Is hafte ${thisWeek} workout ho ${thisWeek === 1 ? 'gaya' : 'gaye'} ✓`, `${thisWeek} workout${thisWeek === 1 ? '' : 's'} done this week ✓`) : cur ? 'Is hafte ek workout karo, streak bachao!' : 'Is hafte workout karke streak shuru karo'}</p></div>
       <div class="sk-best"><b>${best}</b><span>Best</span></div></div></section>`;
 }
@@ -4903,7 +4924,7 @@ function progPicker(used) {
 function progSegHtml() {
   return `<div class="seg prw-seg" role="tablist" aria-label="${L('Progress view', 'Progress view')}">
     <button type="button" role="tab" data-ptab="graph" aria-selected="${progTab === 'graph'}">${L('Graph', 'Graph')}</button>
-    <button type="button" role="tab" data-ptab="pr" aria-selected="${progTab === 'pr'}">🏆 ${L('PR Wall', 'PR Wall')}</button></div>`;
+    <button type="button" role="tab" data-ptab="pr" aria-selected="${progTab === 'pr'}">${L('PR Wall', 'PR Wall')}</button></div>`;
 }
 function vPRWall(used) {
   const str = [];
@@ -4941,18 +4962,18 @@ function vPRWall(used) {
   const shown = prShowAll ? str : str.slice(0, 8);
   const stdRows = std.filter(d => stdBest[d]).map(d => ({ lab: d === 21.1 ? 'Half Marathon' : d + ' km', x: stdBest[d] }));
   const hasRun = rLong || rFast || stdRows.length;
-  view.innerHTML = `${streakCard()}${progSegHtml()}
-    <div class="prw-head"><p class="h" style="margin:0">🏆 ${L('PR Wall', 'PR Wall')}</p><span class="small mute">${str.length} ${L('strength records', 'strength records')}</span></div>
+  view.innerHTML = `<h1 class="pg-h">Progress</h1>${streakCard()}${progSegHtml()}
+    <div class="prw-head"><p class="h" style="margin:0">${L('PR Wall', 'PR Wall')}</p><span class="small mute">${str.length} ${L('strength records', 'strength records')}</span></div>
     ${shown.length ? `<div class="prw-grid">${shown.map(o => `<button class="card prw-card" type="button" data-prex="${o.ex.id}">
       <div class="prw-top">${thumb(o.ex, 'sm')}<span class="sp"><b>${esc(o.ex.name)}</b><small>${fmtDate(o.best.t)}</small></span></div>
       <div class="prw-val"><b>${kg(o.best.w)} kg</b><span>× ${o.best.r}</span></div>
       <p class="prw-e1">${L('Est. 1RM', 'Est. 1RM')}: <b>${kg(o.eBest.e)} kg</b></p></button>`).join('')}</div>
       ${str.length > 8 ? `<button class="btn alt wide" data-a="prAll" type="button" style="margin-top:8px">${prShowAll ? L('Kam dikhao', 'Show less') : L(`Sab dikhao (${str.length})`, `Show all (${str.length})`)}</button>` : ''}`
       : `<div class="card"><p class="small mute" style="margin:0">${L('Weighted exercise log karte hi aapke PRs yahan dikhenge.', 'Your strength PRs will appear here once you log weighted exercises.')}</p></div>`}
-    ${hasRun ? `<p class="h" style="margin:16px 0 8px">🏃 ${L('Running PRs', 'Running PRs')}</p><div class="card prw-run">
-      ${rLong ? `<button class="rr prw-rr" type="button" data-prex="${rLong.ex.id}"><span class="rr-ic">📏</span><span class="sp"><span class="small mute">${L('Sabse lamba run', 'Longest run')} · ${fmtDate(rLong.t)}</span><span class="rr-v"><b>${kmTxt(rLong.km)}</b><i>·</i><b>${fmtDur(rLong.r)}</b><i>·</i><b class="ok">${paceTxt(runPace(rLong))}</b></span></span></button>` : ''}
-      ${rFast ? `<button class="rr prw-rr" type="button" data-prex="${rFast.ex.id}"><span class="rr-ic">⚡</span><span class="sp"><span class="small mute">${L('Sabse tez pace', 'Fastest pace')} · ${fmtDate(rFast.t)}</span><span class="rr-v"><b>${paceTxt(runPace(rFast))}</b><i>·</i><b>${kmTxt(rFast.km)}</b></span></span></button>` : ''}
-      ${stdRows.map(r => `<button class="rr prw-rr" type="button" data-prex="${r.x.ex.id}"><span class="rr-ic">⏱</span><span class="sp"><span class="small mute">${r.lab} · ${fmtDate(r.x.t)}</span><span class="rr-v"><b>${fmtDur(r.x.r)}</b><i>·</i><b class="ok">${paceTxt(runPace(r.x))}</b></span></span></button>`).join('')}</div>` : ''}`;
+    ${hasRun ? `<p class="h" style="margin:22px 0 10px">${L('Running PRs', 'Running PRs')}</p><div class="card prw-run">
+      ${rLong ? `<button class="rr prw-rr" type="button" data-prex="${rLong.ex.id}"><span class="rr-ic">${UIC.route}</span><span class="sp"><span class="small mute">${L('Sabse lamba run', 'Longest run')} · ${fmtDate(rLong.t)}</span><span class="rr-v"><b>${kmTxt(rLong.km)}</b><i>·</i><b>${fmtDur(rLong.r)}</b><i>·</i><b class="ok">${paceTxt(runPace(rLong))}</b></span></span></button>` : ''}
+      ${rFast ? `<button class="rr prw-rr" type="button" data-prex="${rFast.ex.id}"><span class="rr-ic">${UIC.bolt}</span><span class="sp"><span class="small mute">${L('Sabse tez pace', 'Fastest pace')} · ${fmtDate(rFast.t)}</span><span class="rr-v"><b>${paceTxt(runPace(rFast))}</b><i>·</i><b>${kmTxt(rFast.km)}</b></span></span></button>` : ''}
+      ${stdRows.map(r => `<button class="rr prw-rr" type="button" data-prex="${r.x.ex.id}"><span class="rr-ic">${UIC.clock}</span><span class="sp"><span class="small mute">${r.lab} · ${fmtDate(r.x.t)}</span><span class="rr-v"><b>${fmtDur(r.x.r)}</b><i>·</i><b class="ok">${paceTxt(runPace(r.x))}</b></span></span></button>`).join('')}</div>` : ''}`;
   view.onclick = e => {
     const pt = e.target.closest('[data-ptab]'); if (pt) { progTab = pt.dataset.ptab; return render(); }
     const pe = e.target.closest('[data-prex]'); if (pe) { progEx = pe.dataset.prex; progTab = 'graph'; return render(); }
@@ -4970,7 +4991,7 @@ function vProgress() {
   const b = bests(progEx), bestSet = sess.reduce((a, s) => s.e > a.e ? s : a, sess[0]);
   const PT = exType(exById(progEx)), hasW = PT.k === 'wr' || PT.k === 'wd', top = sess.map(x => ({ x: x.t, y: hasW ? x.mw : x.mr }));
   const unit = hasW ? 'kg' : PT.k === 't' ? PT.u : PT.k === 'd' ? 'm' : 'reps', bestTop = Math.max(...top.map(p => p.y)), lastTop = top.at(-1).y;
-  view.innerHTML = `${streakCard()}${progSegHtml()}
+  view.innerHTML = `<h1 class="pg-h">Progress</h1>${streakCard()}${progSegHtml()}
     <p class="h">Exercise progress</p>
     <button class="card pg-pick" id="progSel" type="button" aria-haspopup="dialog">${thumb(exById(progEx))}<span class="sp"><b>${esc(exById(progEx).name)}</b><span class="small mute">${esc(MH[exById(progEx).muscle] || exById(progEx).muscle)} · ${L(sess.length + ' baar', sess.length + (sess.length === 1 ? ' time' : ' times'))} · aakhri ${fmtDate(sess.at(-1).t)}</span></span><span class="pg-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
     <div class="stat pg-stat" style="margin-top:10px"><button type="button" class="pst" data-pst="pr" aria-label="PR: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${kg(b.w)}</b><span>PR (kg)</span></button><button type="button" class="pst" data-pst="rm" aria-label="Est. 1RM: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${kg(b.e)}</b><span>Est. 1RM (kg)</span></button><button type="button" class="pst" data-pst="ss" aria-label="Sessions: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${sess.length}</b><span>Sessions</span></button></div>
@@ -4990,7 +5011,7 @@ function vProgressRun(used) {
   const sess = S.workouts.filter(w => w.items.some(it => it.ex === progEx)).sort((a, b) => a.start - b.start).map(w => { const it = w.items.find(x => x.ex === progEx), d = it.sets.filter(s => s.done);
     return { t: w.start, km: Math.max(0, ...d.map(s => s.km || 0)), tot: d.reduce((a, s) => a + (s.km || 0), 0), pace: Math.min(...d.map(s => runPace(s) || Infinity)) }; });
   const top = sess.map(x => ({ x: x.t, y: Math.round(x.km * 100) / 100 })), tot = sess.reduce((a, x) => a + x.tot, 0);
-  view.innerHTML = `${streakCard()}${progSegHtml()}
+  view.innerHTML = `<h1 class="pg-h">Progress</h1>${streakCard()}${progSegHtml()}
     <p class="h">Exercise progress</p>
     <button class="card pg-pick" id="progSel" type="button" aria-haspopup="dialog">${thumb(ex)}<span class="sp"><b>${esc(ex.name)}</b><span class="small mute">Running · ${L(sess.length + ' baar', sess.length + (sess.length === 1 ? ' time' : ' times'))} · ${L('total', 'total')} ${kmTxt(tot)}</span></span><span class="pg-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
     <div class="stat pg-stat" style="margin-top:10px"><button type="button" class="pst" data-pst="pr" aria-label="Longest: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${+rb.km.toFixed(2)}</b><span>${L('Sabse lamba (km)', 'Longest (km)')}</span></button><button type="button" class="pst" data-pst="rm" aria-label="Pace: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${rb.pace ? paceTxt(rb.pace).replace(' /km', '') : '--'}</b><span>${L('Best pace (/km)', 'Best pace (/km)')}</span></button><button type="button" class="pst" data-pst="ss" aria-label="Sessions: matlab samjho"><i class="pst-i" aria-hidden="true">i</i><b>${sess.length}</b><span>Sessions</span></button></div>
@@ -4998,7 +5019,7 @@ function vProgressRun(used) {
       <p class="small mute" style="margin:0 0 6px">${L('Abhi', 'Latest')}: <b style="color:var(--ink)">${kmTxt(top.at(-1).y)}</b> · Best: <b style="color:var(--ok)">${kmTxt(rb.km)}</b></p>
       <div class="fig" id="e1Fig"><svg></svg></div></div>
     <div class="card run-rec" style="margin-top:10px"><p class="h" style="margin:0 0 8px;font-size:15px">${L('Records', 'Records')}</p>
-      ${[['📏', L('Sabse lamba run', 'Longest run'), rb.long], ['⚡', L('Sabse tez pace', 'Fastest pace'), rb.fast]].map(([ic, t, x]) => `<div class="rr"><span class="rr-ic" aria-hidden="true">${ic}</span><span class="sp"><span class="small mute">${t}${x ? ' · ' + fmtDate(new Date(x.t)) : ''}</span>
+      ${[[UIC.route, L('Sabse lamba run', 'Longest run'), rb.long], [UIC.bolt, L('Sabse tez pace', 'Fastest pace'), rb.fast]].map(([ic, t, x]) => `<div class="rr"><span class="rr-ic" aria-hidden="true">${ic}</span><span class="sp"><span class="small mute">${t}${x ? ' · ' + fmtDate(new Date(x.t)) : ''}</span>
         <span class="rr-v">${x ? `<b>${kmTxt(x.km)}</b><i>·</i><b>${fmtDur(x.r)}</b><i>·</i><b class="ok">${paceTxt(runPace(x))}</b>` : '–'}</span></span></div>`).join('')}</div>`;
   { const isPt = document.body.classList.contains('ptg'); lineChart($('e1Fig'), top, 'km', document.documentElement.dataset.theme === 'light' ? (isPt ? '#b47b00' : '#16a34a') : (isPt ? '#f5c451' : '#8ef14a'), true); }
   $('progSel').onclick = () => progPicker(used);
@@ -5091,7 +5112,7 @@ function vTrashItem() {
   view.innerHTML = `<button class="back-link" data-a="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Wapas</button>
     <div class="tr-banner">🗑 Ye ${isW ? 'history workout' : 'saved workout'} delete hua hai · ${trashLeft(t)} din me hamesha ke liye hat jayega</div>
     ${isW ? `<section class="det-hero"><p class="det-date">${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
-      <h2 class="det-name">${esc(it.name || 'Workout')}</h2><div class="det-stats"><div><b>${fmtDur((it.end - it.start) / 1000)}</b><span>⏱ Time</span></div><div><b>${setsOf(it)}</b><span>💪 Sets</span></div><div><b>${bigStat(it)[0]}</b><span>${bigStat(it)[2]} ${bigStat(it)[1]}</span></div></div></section>
+      <h2 class="det-name">${esc(it.name || 'Workout')}</h2><div class="det-stats"><div><b>${fmtDur((it.end - it.start) / 1000)}</b><span>Time</span></div><div><b>${setsOf(it)}</b><span>Sets</span></div><div><b>${bigStat(it)[0]}</b><span>${bigStat(it)[2]} ${bigStat(it)[1]}</span></div></div></section>
       <div class="det-list">${it.items.map(x => { const ex = exById(x.ex); return `<div class="card det-ex"><div class="det-ex-h">${thumb(ex)}<span class="sp"><b class="exn" data-exn="${ex.id}">${esc(ex.name)}</b><br><span class="small mute">${esc(MH[ex.muscle] || ex.muscle)}</span></span></div>
         <div class="det-sets">${x.sets.map((st, j) => `<div class="det-set"><span class="ds-n">${j + 1}</span><b>${fmtSet(ex, st)}</b></div>`).join('')}</div></div>`; }).join('')}</div>`
     : `<div class="rv-head"><h2 class="rv-name">${esc(it.name || 'Bina naam ka workout')}</h2><p class="rc-meta">${it.items.length} exercises · ${it.items.reduce((a, x) => a + (+x.sets || 0), 0)} sets</p></div>
@@ -5201,7 +5222,7 @@ function langCard() {
 function themeCard() {
   const th = window.THEME_PREF === 'light' || window.THEME_PREF === 'dark' ? window.THEME_PREF : 'system';
   const b = (v, t) => `<button type="button" role="radio" aria-checked="${th === v}" data-a="theme" data-th="${v}">${t}</button>`;
-  return `<div class="card theme-card"><p class="h" style="margin-top:0">${L('Theme', 'Theme')}</p><div class="gpick lang-pick theme-pick" role="radiogroup" aria-label="Theme">${b('system', '📱 System')}${b('dark', '🌙 Dark')}${b('light', '☀️ Light')}</div></div>`;
+  return `<div class="card theme-card"><p class="h" style="margin-top:0">${L('Theme', 'Theme')}</p><div class="gpick lang-pick theme-pick" role="radiogroup" aria-label="Theme">${b('system', UIC.auto + 'System')}${b('dark', UIC.moon + 'Dark')}${b('light', UIC.sun + 'Light')}</div></div>`;
 }
 function installCard() {
   const inApp = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -5245,7 +5266,7 @@ function vMore() {
     ${socialCard()}
     ${RO() ? '' : '<div class="card acc-del"><p class="h" style="margin-top:0">Saara data mitao</p><p class="small mute" style="margin:0 0 10px">Workouts, history aur apni exercises mit jayengi. Account aur login rahega.</p><button class="btn red wide" data-a="reset" type="button">Saara data mitao</button></div>'}
     <div class="card acc-del"><p class="h" style="margin-top:0">Account delete karo</p><p class="small mute" style="margin:0 0 10px">Aapka account aur saara online data hamesha ke liye mit jayega.</p>
-      <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `${langCard()}${themeCard()}${RO() ? `<div class="card plan-over-card"><p class="h" style="margin-top:0">⌛ Plan khatam ho gaya</p><p class="small mute" style="margin:0 0 10px">History aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.</p>${waBtn('renew')}</div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
+      <button class="btn red wide" data-a="delAcc" type="button">Account delete karo</button></div>` : `<h1 class="pg-h">More</h1>${langCard()}${themeCard()}${RO() ? `<div class="card plan-over-card"><p class="h" style="margin-top:0">⌛ Plan khatam ho gaya</p><p class="small mute" style="margin:0 0 10px">History aur progress dekh sakte ho. Naya workout log karne ke liye plan renew karwao.</p>${waBtn('renew')}</div>` : `<div class="card"><p class="h" style="margin-top:0">Rest timer</p>
       <label class="tgl"><span class="sp"><b>Rest timer chalu</b><br><span class="small mute">${S.settings.restOn === false ? 'Band hai: set ✓ karne par timer nahi chalega' : 'Set ✓ karne par timer chalega'}</span></span>
         <input type="checkbox" id="restOn" role="switch" ${S.settings.restOn === false ? '' : 'checked'}><span class="sw" aria-hidden="true"></span></label>
       <div class="row" style="margin-top:10px;${S.settings.restOn === false ? 'opacity:.4;pointer-events:none' : ''}">${[60, 90, 120, 150, 180].map(s => `<button class="btn ${S.settings.rest === s ? '' : 'alt'} sm" data-rest="${s}" type="button">${fmtDur(s)}</button>`).join('')}</div>
@@ -5253,12 +5274,12 @@ function vMore() {
     <div class="card more-tour"><p class="h" style="margin-top:0">${L('App ka tour', 'App tour')}</p><p class="small mute" style="margin:0 0 10px">${L('Har screen aur uske kaam ki cheezein ek-ek karke dekho.', 'See every screen and its main features, one by one.')}</p>
       <button class="btn alt wide" data-a="tour" type="button">${L('▶ Tour dekho', '▶ Watch the tour')}</button>${isPT() ? `<button class="btn alt wide" data-a="ptTourM" type="button" style="margin-top:8px">${L('▶ PT tour dekho', '▶ Watch the PT tour')}</button>` : ''}</div>
     <div class="card"><p class="h" style="margin-top:0">Workouts share karo</p><p class="small mute" style="margin:0 0 10px">Workout chal raha ho tab bhi apne saved workouts yahan se share kar sakte ho.</p>
-      <button class="btn alt wide" data-a="shareList" type="button">🔗 Workouts share karo</button></div>`}
+      <button class="btn alt wide" data-a="shareList" type="button">Workouts share karo</button></div>`}
     ${ACC && ACC.adminLink ? `<div class="card"><p class="h" style="margin-top:0">🛠 Admin app</p><p class="small mute" style="margin:0 0 10px">Clients approve karna, plan dena aur exercises badalna. Ise alag app ki tarah install bhi kar sakte ho.</p>
       <a class="btn alt wide" href="https://admin.theabhinavarc.com/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Admin app kholo</a></div>` : ''}
     ${socialCard()}
     ${RO() ? '' : `<div class="card"><p class="h" style="margin-top:0">Delete kiye hue</p><p class="small mute" style="margin:0 0 10px">Delete kiye saved workouts aur history ke workouts ${TRASH_DAYS} din tak yahan rehte hain. Chaho to wapas la sakte ho.</p>
-      <button class="btn alt wide" data-a="trash" type="button">🗑 Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
+      <button class="btn alt wide" data-a="trash" type="button">Delete kiye hue dekho${(S.trash || []).length ? ` (${S.trash.length})` : ''}</button></div>`}
     <div class="card"><p class="h" style="margin-top:0">${L('Privacy', 'Privacy')}</p><p class="small mute" style="margin:0 0 10px">${L('Aapka data kaun dekh sakta hai, kya save hota hai aur use kaise mitayein.', 'Who can see your data, what is saved and how to delete it.')}</p>
       <button class="btn alt wide" data-a="privacy" type="button">🔒 ${L('Privacy note padho', 'Read the privacy note')}</button></div>
     ${installCard()}
