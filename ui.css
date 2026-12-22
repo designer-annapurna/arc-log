@@ -479,3 +479,11 @@ html[data-theme] .hero2 .h2-foot{grid-row:2/4}
 :is(.auth,.gate) .auth-lg{right:auto!important;left:16px}
 html[data-theme] .auth-lg button{width:auto;padding:0 11px;font-size:13px;font-weight:700}
 @media(max-width:359px){:is(.auth,.gate) .auth-th{right:12px}:is(.auth,.gate) .auth-lg{left:12px}html[data-theme] .auth-lg button{padding:0 8px;font-size:12px}html[data-theme] .auth-th:not(.auth-lg) button{width:36px}}
+
+/* ---------- 19 v151 ---------- */
+/* a page that slides in never makes the screen wider for a moment (some phones answer that with a small zoom) */
+@media(max-width:760px){#view{overflow-x:clip}}
+/* a page that could not be drawn */
+.pg-fail{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:420px;margin:12vh auto 0;padding:28px 22px;border-radius:var(--r);background:var(--sf);box-shadow:var(--lift);text-align:center}
+.pg-fail .pf-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--tint);color:var(--ontint);font:700 28px/1 "Fira Sans",system-ui,sans-serif}
+.pg-fail h2{margin:4px 0 0}.pg-fail p{margin:0 0 6px;color:var(--mute)}

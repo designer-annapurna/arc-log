@@ -386,6 +386,7 @@ function save() {
   if (!USER || !S) return;
   if (accMode() !== 'full') { roToast(); return; }
   try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { toast('Phone me save nahi hua: storage bhari ho sakti hai.'); }
+  try { localStorage.setItem('arclog_dirty_' + USER.uid, String(Date.now())); } catch (e) { }   /* v151: marked here too, for when cloud.js is not there (yet): slow or no internet */
   if (window.cloudSave) window.cloudSave();
 }
 /* Called by cloud.js */
@@ -396,7 +397,7 @@ const App = {
     if (u && !S && !LOCKED_SHOWN()) showLoading('Login ho raha hai…'); },
   local(uid) { try { return JSON.parse(localStorage.getItem(userKey(uid))); } catch (e) { return null; } },
   setS(s, keepView) { S = normalize(s); try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { } showApp(true); if (!keepView) { tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } render(); setTimeout(openShared, 300); setTimeout(pickResume, 350); setTimeout(profileCheck, 900); setTimeout(ptLinkCheck, 400); setTimeout(tourAuto, 1400); },
-  busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine') || ptDirty(),
+  busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine') || ptDirty() || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ''),
   dropData(uid) { if (USER && USER.uid === uid) { S = null; PT = null; PTD = null; tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } },
   loggedOut() { S = null; USER = null; ACC = null; PT = null; PTD = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
@@ -507,7 +508,43 @@ function runMig(d) {
   (d.trash || []).forEach(t => t && t.item && (t.kind === 'workout' ? fixList(t.item) : Array.isArray(t.item.items) && t.item.items.forEach(it => { const e = M.get(it.ex); if (e && e.to) it.ex = e.to; })));
   d.mig96 = 1; return d;
 }
+/* v151: one damaged record (a list missing, a number that is text, an empty entry) must never keep the app from opening.
+   Healthy records are not touched at all, so nothing is sent to the account again because of this. */
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x), okNum = v => typeof v === 'number' && isFinite(v);
+function mendWorkout(w, running) {
+  if (!isObj(w) || w.id == null) return null;
+  if (!okNum(w.start)) { const t = Date.parse(w.start), id = parseInt(String(w.id).slice(0, 8), 36);
+    w.start = okNum(t) ? t : okNum(w.end) ? w.end : id > 1.5e12 && id < 4e12 ? id : running ? Date.now() : Array.isArray(w.items) && w.items.length ? new Date(2026, 0, 1).getTime() : NaN; if (!okNum(w.start)) return null; }
+  if (!running && !(okNum(w.end) && w.end >= w.start)) w.end = w.start;
+  if (w.name != null && typeof w.name !== 'string') w.name = String(w.name);
+  if (!Array.isArray(w.items)) w.items = []; else if (w.items.some(it => !isObj(it) || it.ex == null)) w.items = w.items.filter(it => isObj(it) && it.ex != null);
+  for (const it of w.items) { if (!Array.isArray(it.sets)) it.sets = []; else if (it.sets.some(s => !isObj(s))) it.sets = it.sets.filter(isObj);
+    for (const s of it.sets) for (const k of ['w', 'r', 'km']) if (s[k] != null && !okNum(s[k])) { const n = parseFloat(s[k]); s[k] = isFinite(n) ? n : null; }
+    if (it.note != null && typeof it.note !== 'string') delete it.note; }
+  if (w.prs != null && !Array.isArray(w.prs)) delete w.prs;
+  return w;
+}
+function mendPlan(r) {
+  if (!isObj(r) || r.id == null) return null;
+  if (r.name != null && typeof r.name !== 'string') r.name = String(r.name);
+  if (!Array.isArray(r.items)) r.items = []; else if (r.items.some(it => !isObj(it) || it.ex == null)) r.items = r.items.filter(it => isObj(it) && it.ex != null);
+  for (const it of r.items) { if (!(+it.sets >= 1 && +it.sets <= 20)) it.sets = 3; if (it.note != null && typeof it.note !== 'string') delete it.note; }
+  return r;
+}
+function mend(d) {
+  const list = (l, f) => { if (!Array.isArray(l)) return []; const out = l.map(f).filter(Boolean); return out.length === l.length ? l : out; };
+  if (!isObj(d)) return null;
+  d.workouts = list(d.workouts, w => mendWorkout(w)); if (d.routines != null) d.routines = list(d.routines, mendPlan);
+  d.runs = list(d.runs, r => isObj(r) && r.id != null && okNum(+r.km) && /^\d{4}-\d\d-\d\d/.test(r.date || '') ? r : null);
+  d.custom = list(d.custom, e => isObj(e) && e.id != null && String(e.name || '').trim() ? e : null);
+  d.trash = list(d.trash, t => isObj(t) && (t.kind === 'workout' ? mendWorkout(t.item) : mendPlan(t.item)) ? t : null);
+  if (d.active) d.active = isObj(d.active) && Array.isArray(d.active.items) ? mendWorkout(d.active, true) : null;   /* without its list there is nothing in it */
+  if (d.settings != null && !isObj(d.settings)) d.settings = {};
+  if (d.settings) { const s = d.settings; if (s.rest != null && !(+s.rest >= 5 && +s.rest <= 3600)) delete s.rest; if (s.goal != null && !(+s.goal >= 1 && +s.goal <= 7)) delete s.goal; if (s.barKg != null && !okNum(+s.barKg)) delete s.barKg; }
+  return d;
+}
 function normalize(d) {
+  try { d = mend(d); } catch (e) { console.warn('mend', e); }
   d = runMig(d);
   const f = fresh();
   const cleanTag = w => { if (!w || !Array.isArray(w.items)) return; w.items.forEach(it => { if (it && Array.isArray(it.sets)) it.sets.forEach(s => { if (s && s.tag && !['w', 'd', 'f'].includes(s.tag)) delete s.tag; }); }); };
@@ -1310,7 +1347,7 @@ function ask(text, yes, danger, no) {
     (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close(); if (a.dataset.a === 'yes') yes(); else if (no) no(); });
 }
 
-function render() {
+function drawPage() {
   if (!S || LOCKED()) return;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('topRight').innerHTML = '';
@@ -1328,6 +1365,16 @@ function render() {
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
   cwSync();
   if (window.FX) FX.page(tab, S.active && tab === 'workout' ? 'active' : sub, view);
+}
+/* v151: if a page cannot be drawn, say so and offer a way on instead of leaving an empty or frozen screen */
+function render() {
+  try { drawPage(); } catch (e) {
+    console.warn('page', tab, sub, e); if (!S || LOCKED()) return;
+    view.onclick = view.oninput = view.onchange = null; document.body.dataset.tab = tab;
+    view.innerHTML = `<div class="pg-fail" role="alert"><span class="pf-ic" aria-hidden="true">!</span><h2>${L('Ye page khul nahi paya', 'This page did not open')}</h2><p>${L('Aapka data safe hai. App ko dobara khol kar dekho.', 'Your data is safe. Please reopen the app and try again.')}</p>
+      <button class="btn wide" type="button" data-pf="re">${L('App dobara kholo', 'Reopen the app')}</button>${tab !== 'workout' || sub ? `<button class="btn alt wide" type="button" data-pf="home">${L('Home par jao', 'Go to Home')}</button>` : ''}</div>`;
+    view.onclick = ev => { const b = ev.target.closest('[data-pf]'); if (!b) return; if (b.dataset.pf === 're') return location.reload(); go('workout'); };
+  }
 }
 
 /* ---------- PT (personal training) ----------
@@ -4729,7 +4776,8 @@ function finish() {
   const added = plan ? A.items.filter(it => !inPlan.has(it.ex) && it.sets.some(x => x.done)) : [];
   /* plan exercises that were removed from the running workout (every plan exercise is copied in at the start, so a missing one was taken out) */
   const removed = plan ? plan.items.filter(x => !A.items.some(it => it.ex === x.ex)).map(x => x.ex) : [];
-  A.end = Date.now(); A.items = normGroups(A.items.map(it => { const o = { ...it, sets: it.sets.filter(s => s.done) }; if (o.note != null) { o.note = String(o.note).trim().slice(0, 300); if (!o.note) delete o.note; } return o; }).filter(it => it.sets.length));
+  A.end = Date.now(); if (A.start > A.end - 1000) A.start = A.end - 60000;   /* v151: the phone's clock was set back during the workout */
+  A.items = normGroups(A.items.map(it => { const o = { ...it, sets: it.sets.filter(s => s.done) }; if (o.note != null) { o.note = String(o.note).trim().slice(0, 300); if (!o.note) delete o.note; } return o; }).filter(it => it.sets.length));
   const prs = [];
   for (const it of A.items) { const b = bests(it.ex, A.start), name = exById(it.ex).name; if (!lastSets(it.ex, A.start)) continue;
     if (exType(exById(it.ex)).k === 'kt') { const rb = runBests(it.ex, A.start), dn = it.sets.filter(s => s.done && s.km && s.r), ls = dn.reduce((a, s) => !a || s.km > a.km ? s : a, null), fs = dn.reduce((a, s) => !a || runPace(s) < runPace(a) ? s : a, null);

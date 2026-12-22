@@ -29,7 +29,7 @@ const $ = id => document.getElementById(id);
 const App = window.App;
 
 /* ---------- sync ---------- */
-let uidNow = null, loaded = false, dirtyWhileLoading = false, timer = null, pending = 0, lastErr = '';
+let uidNow = null, loaded = false, timer = null, pending = 0, lastErr = '', retryT = null, retryN = 0, loading = false;
 let synced = { meta: null, w: new Map(), r: new Map() };
 const metaOf = S => JSON.stringify({ v: S.v || 1, settings: S.settings, routines: S.routines, custom: S.custom, active: S.active || null, trash: S.trash || [], profile: S.profile || null });
 const clean = o => JSON.parse(JSON.stringify(o));
@@ -57,8 +57,8 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 
 window.cloudSave = () => {
   if (!uidNow || App.accMode() !== 'full') return;
-  lsSet(DIRTYK(uidNow), '1');
-  if (!loaded) { dirtyWhileLoading = true; return; }
+  lsSet(DIRTYK(uidNow), String(Date.now()));   /* v151: when the phone copy last changed (older versions wrote '1') */
+  if (!loaded) return;                         /* load() brings both copies together and sends the difference */
   clearTimeout(timer); timer = setTimeout(push, 800);
 };
 addEventListener('pagehide', () => { if (timer) { clearTimeout(timer); push(); } });
@@ -66,7 +66,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 function push() {
   timer = null;
-  const S = App.getS(); if (!S || !uidNow || App.accMode() !== 'full') return;
+  const S = App.getS(); if (!S || !uidNow || !loaded || App.accMode() !== 'full') return;   /* v151: nothing goes up before the account's copy was read */
   const uid = uidNow, ops = [];
   const m = metaKey(S); if (m !== synced.meta) ops.push(['set', doc(db, 'users', uid), { ...JSON.parse(metaOf(S)), ck: ckAll(S), updated: Date.now() }]);
   const sync = (list, map, col) => {
@@ -84,19 +84,64 @@ function push() {
     b.commit().then(() => { lastErr = ''; }).catch(e => {
       lastErr = e.code === 'permission-denied' ? 'permission nahi mili (plan check karo)' : 'server se jud nahi paaye';
       if (e.code === 'permission-denied' && auth.currentUser) accessCheck(auth.currentUser);
-      synced = { meta: null, w: new Map(), r: new Map() }; /* resend everything next time */
+      if (!failed && uidNow === uid) { loaded = false; loadSoon(); }   /* v151: read the account again, then send only what is missing there */
       failed = true; App.toast('Online save nahi hua. Data phone me safe hai.');
     }).finally(() => { pending--; showStatus(); if (!pending && !timer && !failed && uidNow === uid) lsSet(DIRTYK(uid), null); });
   }
 }
 
+/* ---------- bringing the phone's copy and the account's copy together (v151) ----------
+   The phone copy is what the user sees and changes at once; the account copy is what the server has. Rules:
+   - Only an answer that really came from the server counts. An empty or half answer from Firestore's own cache (net just gone) is never used,
+     and with no answer nothing is written to the account. A phone that has no copy yet stays on the loading screen and tries again by itself.
+   - Phone has nothing unsent: the account's copy is shown.
+   - Phone has unsent changes: base = the last copy both agreed on, if it is known (changes made while loading). Then each item goes by itself:
+     changed on the phone → phone's, else the account's. If base is not known (app was closed with unsent changes), the side that changed last
+     wins, items that are only on one side are kept, and an item missing on the phone is only removed from the account if it is in the phone's trash. */
+const js = o => JSON.stringify(o === undefined ? null : o);
+const idMap = l => new Map((Array.isArray(l) ? l : []).filter(x => x && x.id != null).map(x => [String(x.id), x]));
+function mergeList(phone, cloud, base, newer, gone) {
+  const P = idMap(phone), C = idMap(cloud), B = base ? idMap(base) : null, first = newer ? P : C, out = [];
+  for (const id of new Set([...first.keys(), ...P.keys(), ...C.keys()])) {
+    const p = P.get(id), c = C.get(id), b = B && B.get(id);
+    if (p && c) out.push(B ? (js(p) === js(b) ? c : p) : newer ? p : c);
+    else if (p) { if (!(B ? b && js(p) === js(b) : gone.cloud.has(id) && !newer)) out.push(p); }
+    else if (!(B ? b && js(c) === js(b) : gone.phone.has(id))) out.push(c);
+  }
+  return out;
+}
+const trashIds = (o, kind) => new Set((o.trash || []).filter(t => t && t.item && t.kind === kind).map(t => String(t.item.id)));
+function mergeCopies(P, C, B, newer) {
+  const list = (k, kind) => mergeList(P[k], C[k], B && B[k], newer, { phone: trashIds(P, kind), cloud: trashIds(C, kind) });
+  const one = k => B ? (js(P[k]) === js(B[k]) ? C[k] : P[k]) : newer ? P[k] : (C[k] ?? P[k]);
+  const ps = P.settings || {}, cs = C.settings || {}, bs = B && (B.settings || {}), settings = {};
+  for (const k of new Set([...Object.keys(ps), ...Object.keys(cs)])) { const v = bs ? (js(ps[k]) === js(bs[k]) ? cs[k] : ps[k]) : newer ? ps[k] ?? cs[k] : cs[k] ?? ps[k]; if (v !== undefined) settings[k] = v; }
+  const workouts = list('workouts', 'workout').sort((a, b) => (a.start || 0) - (b.start || 0)); let active = one('active');
+  if (!B && !newer && !active && P.active) active = P.active;                                              /* a running workout is never dropped by an older copy … */
+  if (active && workouts.some(w => String(w.id) === String(active.id))) active = null;                      /* … unless it was already finished */
+  return { ...C, v: C.v || P.v || 1, settings, routines: list('routines', 'routine'), custom: list('custom', ''), active: active || null, profile: one('profile') || C.profile || P.profile || null,
+    trash: mergeList(P.trash, C.trash, B && B.trash, newer, { phone: new Set(), cloud: new Set() }).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 60),
+    workouts, runs: list('runs', '').sort((a, b) => String(a.id).localeCompare(String(b.id))) };
+}
+/* no answer from the server: try again soon (at once when the net is back) */
+function loadSoon() {
+  clearTimeout(retryT); const u = auth.currentUser; if (!u) return;
+  retryT = setTimeout(() => { if (loaded || loading || !readOk || !sameUser(u)) return; if (App.getS() && App.busy && App.busy()) return loadSoon(); load(u); }, [4000, 8000, 15000, 30000, 60000, 180000][Math.min(retryN++, 5)]);
+}
+addEventListener('online', () => { retryN = 0; if (!loaded && !loading && readOk && auth.currentUser) { clearTimeout(retryT); retryT = setTimeout(() => { if (!loaded && !loading && readOk && auth.currentUser) load(auth.currentUser); }, 600); } });
+
 async function load(user) {
-  loaded = false; dirtyWhileLoading = false; uidNow = user.uid;
-  synced = { meta: null, w: new Map(), r: new Map() };
-  const uid = user.uid, local = App.local(uid), T = +lsGet(SYNCK(uid)) || 0;
-  let inc = !!(T && local && Array.isArray(local.workouts) && Array.isArray(local.runs) && !lsGet(DIRTYK(uid)));
+  if (loading) return; loading = true; clearTimeout(retryT);
+  try { await loadNow(user); } finally { loading = false; if (!loaded && readOk && uidNow) loadSoon(); }
+}
+async function loadNow(user) {
+  loaded = false; uidNow = user.uid;
+  const uid = user.uid, local = App.local(uid), T = +lsGet(SYNCK(uid)) || 0, wasDirty = !!lsGet(DIRTYK(uid));
+  const base = wasDirty ? null : js(App.getS() || local);   /* nothing unsent: this is the copy both sides agreed on */
+  let inc = !!(T && local && Array.isArray(local.workouts) && Array.isArray(local.runs) && !wasDirty);
   const col = c => collection(db, 'users', uid, c), since = () => where('_u', '>=', new Date(T + 1));   /* docs of the newest batch seen share T: skip them */
-  const fetchAll = (part) => Promise.all([getDoc(doc(db, 'users', uid)), getDocs(part ? query(col('workouts'), since()) : col('workouts')), getDocs(part ? query(col('runs'), since()) : col('runs'))]);
+  const fetchAll = async part => { const a = await Promise.all([getDoc(doc(db, 'users', uid)), getDocs(part ? query(col('workouts'), since()) : col('workouts')), getDocs(part ? query(col('runs'), since()) : col('runs'))]);
+    if (a.some(x => x.metadata && x.metadata.fromCache)) throw new Error('not from the server'); return a; };
   let meta, ws, rs;
   try {
     [meta, ws, rs] = await fetchAll(inc);
@@ -107,24 +152,24 @@ async function load(user) {
       const sv = meta.data().ck, mine = ckAll({ workouts: [...mw.values()], runs: [...mr.values()] });
       if (sv && JSON.stringify(sv) === JSON.stringify(mine)) { ws = { docs: [...ws.docs], merged: [...mw.values()] }; rs = { docs: [...rs.docs], merged: [...mr.values()] }; }
       else { inc = false; [meta, ws, rs] = await fetchAll(false); }
-    } else if (inc) inc = false;
+    } else if (inc) { inc = false; [meta, ws, rs] = await fetchAll(false); }
   } catch (e) {
-    /* offline with nothing cached: keep this phone's copy */
-    const local = App.local(user.uid);
-    if (local) { if (!App.getS()) App.setS(local); }
-    else App.setS(App.fresh());
-    loaded = true; lastErr = 'server se jud nahi paaye'; showStatus(); return;
+    /* no internet: show this phone's copy. Changes wait on the phone and go up when the server answers (loadSoon) */
+    if (uidNow !== uid) return;
+    const l = App.local(uid); if (l && !App.getS()) App.setS(l);
+    lastErr = 'server se jud nahi paaye'; showStatus(); return;
   }
-  if (uidNow !== user.uid) return;
-  if (!meta.exists()) {
+  if (uidNow !== uid) return;
+  retryN = 0; lastErr = ''; synced = { meta: null, w: new Map(), r: new Map() };
+  if (!meta.exists() && !ws.docs.length) {
     /* new account: bring in the phone's old data (from before login) if there is any */
-    let start = App.local(user.uid), moved = false;
+    let start = App.getS() || App.local(uid), moved = false;
     if (!start) { try { const old = JSON.parse(localStorage.getItem('arclog_v1')); if (old && ((old.workouts || []).length || (old.runs || []).length || (old.custom || []).length)) { start = old; moved = true; } } catch (e) { } }
-    App.setS(start || App.fresh());
+    App.setS(start || App.fresh(), !!App.getS());
     if (moved) { try { localStorage.setItem('arclog_v1_moved', localStorage.getItem('arclog_v1')); localStorage.removeItem('arclog_v1'); } catch (e) { } App.toast('Phone ka purana data aapke account me daal diya ✓'); }
     loaded = true; push(); return;
   }
-  const m = meta.data(), workouts = (ws.merged || ws.docs.map(docData)).sort((a, b) => (a.start || 0) - (b.start || 0)), runs = (rs.merged || rs.docs.map(docData)).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const m = meta.exists() ? meta.data() : {}, workouts = (ws.merged || ws.docs.map(docData)).sort((a, b) => (a.start || 0) - (b.start || 0)), runs = (rs.merged || rs.docs.map(docData)).sort((a, b) => String(a.id).localeCompare(String(b.id)));
   /* newest server write time seen (docs from before v98 have none: 1 still lets the next load ask only for newer docs) */
   lsSet(SYNCK(uid), String(Math.max(inc ? T : 0, ...ws.docs.map(uOf), ...rs.docs.map(uOf), 1)));
   const ckFix = !m.ck || JSON.stringify(m.ck) !== JSON.stringify(ckAll({ workouts, runs }));
@@ -132,12 +177,19 @@ async function load(user) {
   synced.meta = ckFix ? null : metaKey({ ...App.fresh(), ...cloud, settings: { ...App.fresh().settings, ...(m.settings || {}) } });
   for (const w of workouts) synced.w.set(String(w.id), JSON.stringify(w));
   for (const r of runs) synced.r.set(String(r.id), JSON.stringify(r));
-  if (dirtyWhileLoading && App.getS()) { loaded = true; push(); }   /* user already changed things on this phone: phone copy wins */
-  else {
-    const cur = App.getS(), same = cur && JSON.stringify([cur.workouts, cur.runs]) === JSON.stringify([workouts, runs]) && metaOf(cur) === synced.meta;
-    if (!same) App.setS(cloud, !!cur); loaded = true;
-    if (!timer && !pending) lsSet(DIRTYK(uid), null);   /* v107: the phone now holds exactly the account's copy */
-  }
+  const full = { ...App.fresh(), ...cloud, routines: cloud.routines || [], settings: { ...App.fresh().settings, ...(m.settings || {}) } };
+  const decide = () => {
+    const cur = App.getS(), dirtyAt = +lsGet(DIRTYK(uid)) || 0, phone = cur || App.local(uid);
+    const next = dirtyAt && phone && Array.isArray(phone.workouts) && App.accMode() === 'full' ? mergeCopies(JSON.parse(js(phone)), JSON.parse(js(full)), base ? JSON.parse(base) : null, dirtyAt >= (+m.updated || 0)) : null, to = next || cloud;
+    return { to, dirty: !!next, show: !cur || js([to.workouts, to.runs]) !== js([cur.workouts, cur.runs]) || metaOf(next || full) !== metaOf(cur) };
+  };
+  /* a sheet is open or something is being typed: wait a little (20 s at most) before the page changes under the finger */
+  let d = decide();
+  for (let i = 0; i < 40 && d.show && App.getS() && App.busy && App.busy(); i++) { await new Promise(r => setTimeout(r, 500)); if (uidNow !== uid) return; d = decide(); }
+  if (d.show) App.setS(d.to, !!App.getS());
+  loaded = true;
+  if (d.dirty) push();                                     /* only the difference to the account goes up */
+  else if (!timer && !pending) lsSet(DIRTYK(uid), null);   /* v107: the phone now holds exactly the account's copy */
   if (ckFix && App.accMode() === 'full' && !timer) timer = setTimeout(push, 1500);   /* write the counts / hashes the next load checks */
   showStatus();
 }
@@ -159,7 +211,7 @@ async function getWa() { try { const c = await getDoc(doc(db, 'config', 'app'));
 function afterAccess(user) {
   const m = App.accMode(), canRead = m === 'full' || m === 'ro';
   if (canRead && !readOk) { readOk = true; load(user); }
-  else if (!canRead) { readOk = false; uidNow = null; loaded = false; clearTimeout(timer); timer = null; }
+  else if (!canRead) { readOk = false; uidNow = null; loaded = false; clearTimeout(timer); timer = null; clearTimeout(retryT); }
 }
 function pendingProfile(user) {
   let p = null; try { p = JSON.parse(localStorage.getItem('arclog_pending_profile') || 'null'); } catch (e) { }
@@ -306,7 +358,7 @@ onAuthStateChanged(auth, user => {
   readOk = false;
   if (user) { hadUser = true; const pv = user.providerData || []; if (pv.length === 1 && !lastM()) markM(pv[0].providerId === 'google.com' ? 'google' : 'email');
     App.setUser({ uid: user.uid, email: user.email }); accessCheck(user).then(() => watchAccess(user)); }
-  else { uidNow = null; loaded = false; App.setUser(null); App.loggedOut(); if (hadUser) { hadUser = false; setMode('login'); setStage('home'); }
+  else { uidNow = null; loaded = false; clearTimeout(retryT); App.setUser(null); App.loggedOut(); if (hadUser) { hadUser = false; setMode('login'); setStage('home'); }
     let k = false; try { k = !!sessionStorage.getItem('arc_kicked'); sessionStorage.removeItem('arc_kicked'); } catch (e) { }
     if (k) { setMode('login'); $('aErr').style.color = 'var(--yel)'; $('aErr').textContent = 'Aapka account doosre phone par login hua, isliye yahan se logout ho gaya. Ek account ek samay par ek hi phone par chalta hai.'; } }
 });
