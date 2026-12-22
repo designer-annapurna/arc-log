@@ -16,9 +16,11 @@
       const k = tab + '|' + (sub || ''), was = last; last = k; if (!root || k === was || !ok()) return;
       const [t0, s0] = (was || '|').split('|'), x = t0 === tab ? (sub && !s0 ? 26 : !sub && s0 ? -26 : 0) : 0;
       let n = 0;
-      for (const el of root.children) { if (n > 40) break; const cs = getComputedStyle(el); if (cs.position === 'fixed' || cs.display === 'none') continue;
-        const hold = el.querySelector('.add-fab,.rv-dock,#rest'), from = hold ? {} : { transform: x ? `translateX(${x}px)` : 'translateY(16px)' };
-        el.animate([{ opacity: 0, ...from }, { opacity: 1, ...(hold ? {} : { transform: 'none' }) }], { duration: 400, delay: Math.min(n, 8) * 32, easing: EASE, fill: 'backwards' }); n++; }
+      /* a block with a fixed bar inside is never animated itself: opacity or transform would trap the bar in that block, behind the cards that follow. Its other parts move instead, the bar stands still on top */
+      const slide = box => { for (const el of box.children) { if (n > 40) break; const cs = getComputedStyle(el); if (cs.position === 'fixed' || cs.display === 'none') continue;
+        if (el.querySelector('.add-fab,.rv-dock,#rest')) { slide(el); continue; }
+        el.animate([{ opacity: 0, transform: x ? `translateX(${x}px)` : 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: Math.min(n, 8) * 32, easing: EASE, fill: 'backwards' }); n++; } };
+      slide(root);
       each(root, '.det-stats b, .hist-sum b, .pg-stat b, .sk-num, .sk-best b', rise);
       each(root, '.h2-ring .rg-fg, .mr-ring .mr-arc', ring);
       each(root, '.week .on, .pt-week .on', (el, i) => el.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, delay: 220 + i * 60, easing: POP, fill: 'backwards' }));
