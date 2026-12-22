@@ -346,7 +346,7 @@ Running|Outdoor Walk|Outdoor
 Back|Bent-over Row (Barbell)|Barbell
 Back|Lat Pulldown (Mid Grip)|Cable`.split('\n').map((l, i) => { const [muscle, name, equip] = l.split('|'); return { id: 'y' + i, name, muscle, equip }; });
 LIB.push(...EXTRA);
-const ROW_BACK = false;   /* v154: true = undo the Barbell Row merge */
+const ROW_BACK = false;   /* v155: true = undo the Barbell Row merge */
 /* library changes asked by Abhinav: ids stay the same so old workouts keep working */
 { const by = n => LIB.find(e => e.name === n);
   const lh = by('Cable Fly (Low to High)'); if (lh) lh.hidden = true;
@@ -365,7 +365,7 @@ const ROW_BACK = false;   /* v154: true = undo the Barbell Row merge */
   for (const [n, was] of [['Incline Treadmill Walk (minutes)', 'min'], ['Treadmill Walk (minutes)', 'min'], ['Slow Walk (minutes)', 'min'], ['Sprint (meters)', 'm'], ['Treadmill Run (minutes)', 'min']]) {
     const e = by(n); if (!e) continue; e.imgName = n; e.name = n.replace(/ \((minutes|meters)\)$/, ''); e.muscle = 'Running'; e.was = was; }
   { const d = LIB.find(e => e.imgName === 'Treadmill Run (minutes)'), t = LIB.find(e => e.name === 'Treadmill Run' && !e.was); if (d && t) { d.hidden = true; d.to = t.id; } }
-  /* v154: "Barbell Row" is the same movement as "Bent-over Row (Barbell)": hidden, `to` = the one that stays, its history moves there
+  /* v155: "Barbell Row" is the same movement as "Bent-over Row (Barbell)": hidden, `to` = the one that stays, its history moves there
      (moveRow below). To undo it, set ROW_BACK to true and publish: both are in the list again and every moved entry goes back. */
   { const d = by('Barbell Row'), t = by('Bent-over Row (Barbell)'); if (d && t && !ROW_BACK) { d.hidden = true; d.to = t.id; } }
   /* in the list: Sprint next to Strides, the walks after Outdoor Walk */
@@ -515,7 +515,7 @@ function runMig(d) {
   (d.trash || []).forEach(t => t && t.item && (t.kind === 'workout' ? fixList(t.item) : Array.isArray(t.item.items) && t.item.items.forEach(it => { const e = M.get(it.ex); if (e && e.to) it.ex = e.to; })));
   d.mig96 = 1; return d;
 }
-/* v154: Barbell Row (x13) → Bent-over Row (Barbell) (y292) in workouts, saved workouts, the running workout and the trash. Not once per account but
+/* v155: Barbell Row (x13) → Bent-over Row (Barbell) (y292) in workouts, saved workouts, the running workout and the trash. Not once per account but
    every time a copy is read: running it again changes nothing, and a phone still on an older version can send x13 again.
    `wasEx` on a moved entry says where it came from, so it can be undone (ROW_BACK). Returns how many entries it changed. */
 const ROW_FROM = 'x13', ROW_TO = 'y292';

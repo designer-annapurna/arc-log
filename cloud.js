@@ -138,7 +138,7 @@ async function loadNow(user) {
   loaded = false; uidNow = user.uid;
   const uid = user.uid, local = App.local(uid), T = +lsGet(SYNCK(uid)) || 0, wasDirty = !!lsGet(DIRTYK(uid));
   const base = wasDirty ? null : js(App.getS() || local);   /* nothing unsent: this is the copy both sides agreed on */
-  /* v154: this phone's copy may already have Barbell Row moved (moveRow in app.js) while the account still has the old id. Reading only the new docs
+  /* v155: this phone's copy may already have Barbell Row moved (moveRow in app.js) while the account still has the old id. Reading only the new docs
      would take the phone's copy for the account's and never send it, so read everything until the account is seen without old entries */
   lsSet('arclog_row_' + (App.rowDir === 'to' ? 'back' : 'to') + '_' + uid, null);   /* merged ↔ undone: the other one starts fresh */
   const rowKey = 'arclog_row_' + App.rowDir + '_' + uid, rowFull = App.accMode() === 'full' && !lsGet(rowKey) && App.rowSeen(local);
