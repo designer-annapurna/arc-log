@@ -1306,7 +1306,7 @@ function render() {
   profBtn();
   document.body.classList.toggle('ptg', isPT() && !RO());
   document.body.dataset.tab = tab;
-  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), planBarHtml() + dietBarHtml() + ptBar()) : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) { setTimeout(planNewCheck, 700); setTimeout(msCheck, 900); } }
+  if (tab === 'workout' && !sub && !S.active) { const bar = planBar() + (isPT() ? (ptLoad(), PT || RO() || !navigator.onLine ? planBarHtml() + dietBarHtml() + ptBar() : '<div class="sk pt-wait" aria-hidden="true"><i style="height:74px"></i></div>') : ''); if (bar) view.insertAdjacentHTML('afterbegin', bar); if (isPT()) { setTimeout(planNewCheck, 700); setTimeout(msCheck, 900); } }
   if (tab === 'pt' && !sub && isPT()) { setTimeout(welcomeCheck, 300); setTimeout(ptTourAuto, 900); }
   if (tab === 'workout' && !sub) setTimeout(guard, 0);
   cwSync();
@@ -1329,9 +1329,11 @@ const ptThisCi = () => PT && PT.checks.find(c => c.id === ymd(sundayOf()));
 /* the Sunday check-in: due from Sunday until it is filled (for the week whose Sunday came after the form) */
 function ciDue() { if (!isPT() || RO() || !ptSubmitted()) return false; const sun = sundayOf(); return PT.doc.submittedAt < sun.getTime() && !ptThisCi(); }
 function ptLoad(force) {
-  if (!USER || !window.cloudPT || ptBusy || (ACC && ACC.admin)) return;
-  if (PT && PT.uid === USER.uid && !force && Date.now() - PT.at < 60000) return;
+  if (!USER || (ACC && ACC.admin)) return;
+  /* v149: the copy on the phone is read first, also before cloud.js is ready: the coach's cards are there in the first picture after a refresh */
   if (!PT || PT.uid !== USER.uid) { try { const c = JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null'); PT = c && c.uid === USER.uid ? { ...c, at: 0 } : null; } catch (e) { PT = null; } }
+  if (!window.cloudPT || ptBusy) return;
+  if (PT && PT.uid === USER.uid && !force && Date.now() - PT.at < 60000) return;
   ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm, PT.cnotes, PT.meas]);
   window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {}, plan: r.plan === undefined ? (PT && PT.plan) || null : r.plan,
       diet: r.diet === undefined ? (PT && PT.diet) || null : r.diet, dietForm: r.dietForm === undefined ? (PT && PT.dietForm) || null : r.dietForm,
@@ -1512,10 +1514,13 @@ function planBarHtml() {
   if (planDone(today)) return `<div class="pl-bar done"><span class="pl-ic" aria-hidden="true">✓</span><span class="sp"><b>${L('Aaj ka workout ho gaya', 'Today\'s workout is done')}</b><span>${wk} · ${esc(n.day.name || '')}</span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Plan', 'Plan')}</button></div>`;
   if (n.day.rest) { const tm = planDay((n.di + 1) % 7);
     return `<div class="pl-bar off"><span class="pl-ic" aria-hidden="true">😴</span><span class="sp"><b>${L('Aaj rest day hai', 'Today is a rest day')}</b><span>${wk} · ${L('Kal', 'Tomorrow')}: ${tm.rest ? L('rest', 'rest') : esc(tm.name || L('workout', 'workout'))}</span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Plan', 'Plan')}</button></div>`; }
-  return `<div class="pl-bar"><span class="pl-ic" aria-hidden="true">${UIC.goal}</span><span class="sp"><b>${L('Aaj', 'Today')}: ${esc(n.day.name || L('Coach ka workout', 'Coach workout'))}</b><span>${wk} · ${n.day.items.length} exercises</span></span><button class="btn sm" data-a="plStart" data-di="${n.di}" type="button">${L('Shuru karo', 'Start')}</button></div>`;
+  return `<div class="pl-bar"><span class="pl-ic" aria-hidden="true">${UIC.goal}</span><span class="sp"><b>${L('Aaj', 'Today')}: ${esc(n.day.name || L('Coach ka workout', 'Coach workout'))}</b><span>${wk} · <span class="nw">${n.day.items.length} ${n.day.items.length === 1 ? 'exercise' : 'exercises'}</span></span></span><button class="btn alt sm" data-a="plGo" type="button">${L('Dekho', 'View')}</button></div>`;
 }
-$('view').addEventListener('click', e => { const b = e.target.closest('[data-a=plStart],[data-a=plGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation();
-  if (b.dataset.a === 'plGo') { PLDAY = null; return ptGo('wk'); } planStart(+b.dataset.di); }, true);
+/* the plan's page inside PT, moved to today's workout (same as the diet button) */
+function plView() { PLDAY = null; ptGo('wk'); toCard('plDay'); }
+/* scroll a part of the page just under the top bar; offsetTop, because the page is still sliding in */
+function toCard(id) { setTimeout(() => { let y = 0; for (let el = $(id); el; el = el.offsetParent) y += el.offsetTop; if (y) scrollTo({ top: Math.max(0, y - ((document.querySelector('.top') || {}).offsetHeight || 0) - 12), behavior: 'smooth' }); }, 120); }
+$('view').addEventListener('click', e => { const b = e.target.closest('[data-a=plGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation(); plView(); }, true);
 /* a new plan from the coach: say so once (the PT tab's plan card also marks it seen) */
 const planSeenKey = () => 'arclog_planseen_' + (USER && USER.uid);
 function planSeen() { try { return +(localStorage.getItem(planSeenKey()) || 0); } catch (e) { return 0; } }
@@ -1527,7 +1532,7 @@ function planNewCheck() {
   modal(`<div class="pl-new"><span class="pl-new-ic" aria-hidden="true">📋</span><p class="h" style="margin:8px 0 4px">${L('Abhinav ne naya training plan bheja hai', 'Abhinav sent you a new training plan')}</p>
     <p class="small mute" style="margin:0 0 14px">${esc(P.name || '')}${P.name ? ' · ' : ''}${L(`${P.weeks} hafte`, `${P.weeks} weeks`)}</p>
     <button class="btn wide" data-a="see" type="button">${L('Plan dekho', 'View plan')}</button><button class="btn alt wide" data-a="later" type="button" style="margin-top:8px">${L('Baad me', 'Later')}</button></div>`,
-    (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close(); if (a.dataset.a === 'see') { PLDAY = null; setTimeout(() => ptGo('wk'), 30); } });
+    (e, close) => { const a = e.target.closest('[data-a]'); if (!a) return; close(); if (a.dataset.a === 'see') setTimeout(plView, 30); });
 }
 /* PT tab: the plan card (week strip, the open day, start) */
 function planCardHtml() {
@@ -1548,7 +1553,7 @@ function planCardHtml() {
     <div class="pl-prog" aria-hidden="true"><span style="width:${n.before ? 0 : pct}%"></span></div>
     <p class="small mute" style="margin:6px 0 0">${fmtDate(n.start)} – ${fmtDate(n.end)}${n.over ? ' · ' + L('Abhinav naya plan bhejenge', 'Abhinav will send a new plan') : ''}</p>
     ${n.P.note ? `<p class="pl-note">💬 ${esc(n.P.note)}</p>` : ''}
-    <div class="pl-strip" role="group" aria-label="${L('Hafte ke din', 'Days of the week')}">${strip}</div>
+    <div class="pl-strip" id="plDay" role="group" aria-label="${L('Hafte ke din', 'Days of the week')}">${strip}</div>
     <p class="pl-day-h"><b>${DOW()[di]}${isToday ? ' · ' + L('Aaj', 'Today') : ''}</b>${day.rest ? '' : ` · ${esc(day.name || '')}`}</p>${list}</div>`;
 }
 /* ---------- diet (PT Phase 1: A form, C client diet) ----------
@@ -1630,7 +1635,7 @@ function dietBarHtml() {
   return `<div class="pl-bar dt-bar ${all ? 'done' : ''}"><span class="pl-ic" aria-hidden="true">${UIC.diet}</span><span class="sp"><b>${L('Aaj ka diet', 'Today\'s diet')} · ${d.done.length}/${D.meals.length} meals${all ? ' ✓' : ''}</b><span>${dtNum(t.kcal)}${D.tg && D.tg.kcal ? ' / ' + dtNum(D.tg.kcal) : ''} kcal · ${dtNum(t.p)}${D.tg && D.tg.p ? ' / ' + dtNum(D.tg.p) : ''} g protein</span></span><button class="btn alt sm" data-a="dtGo" type="button">${L('Kholo', 'Open')}</button></div>`;
 }
 $('view').addEventListener('click', e => { const b = e.target.closest('[data-a=dtGo]'); if (!b || tab !== 'workout' || S.active) return; e.stopPropagation();
-  ptGo('diet'); setTimeout(() => { const c = $('dtCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); }, true);
+  ptGo('diet'); toCard('dtCard'); }, true);
 /* PT tab: the diet form card (fill / the filled form) */
 function dietFormCardHtml(ro) {
   if (!ptSubmitted()) return '';
@@ -1769,7 +1774,7 @@ function ptWkLine() {
   if (n.over) return L('Naya plan aa raha hai', 'New plan coming');
   const d = n.day; if (d.rest) return L('Aaj rest day 😴', 'Rest day today 😴');
   if (planDone(ymd(new Date()))) return L('Aaj ka ho gaya ✓', 'Done for today ✓');
-  return L(`Aaj: ${esc(d.name || 'Workout')} · ${d.items.length} exercises`, `Today: ${esc(d.name || 'Workout')} · ${d.items.length} exercises`);
+  return `${L('Aaj', 'Today')}: ${esc(d.name || 'Workout')}<span class="nw ln">${d.items.length} ${d.items.length === 1 ? 'exercise' : 'exercises'}</span>`;
 }
 function ptDietLine() {
   const D = PT && PT.diet; if (!D || !D.meals.length) return dfDone() ? L('Plan jald aa raha hai', 'Plan coming soon') : L('Pehle diet form bharo', 'Fill the diet form first');
@@ -5053,7 +5058,7 @@ function vProgress() {
     <div class="card" style="margin-top:10px"><p class="h" style="margin:0 0 2px;font-size:15px">${hasW ? 'Har baar ka sabse bhaari weight' : 'Har baar ka best'} (${unit})</p>
       <p class="small mute" style="margin:0 0 6px">Jab bhi ye exercise ki, us din ka sabse zyada ${hasW ? 'weight' : unit}. Abhi: <b style="color:var(--ink)">${kg(lastTop)} ${unit}</b> · Best: <b style="color:var(--ok)">${kg(bestTop)} ${unit}</b></p>
       <div class="fig" id="e1Fig"><svg></svg></div>
-    ${hasW ? `<p class="small mute" style="margin:8px 0 0">Best set: ${kg(bestSet.best.w || 0)} kg × ${bestSet.best.r} reps · ${fmtDate(bestSet.t)}.</p>` : ''}</div>`;
+    ${hasW ? `<div class="bset"><span class="lt-ic" aria-hidden="true">${UIC.cup}</span><span class="sp"><small>Best set</small><span class="bs-v"><b>${kg(bestSet.best.w || 0)}</b> kg<i>×</i><b>${bestSet.best.r}</b> reps</span></span><em>${fmtDate(bestSet.t)}</em></div>` : ''}</div>`;
   { const isPt = document.body.classList.contains('ptg'); lineChart($('e1Fig'), top, unit, document.documentElement.dataset.theme === 'light' ? (isPt ? '#b47b00' : '#16a34a') : (isPt ? '#f5c451' : '#8ef14a'), true); }
   $('progSel').onclick = () => progPicker(used);
   view.onclick = e => { const pt = e.target.closest('[data-ptab]'); if (pt) { progTab = pt.dataset.ptab; return render(); } };

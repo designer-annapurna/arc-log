@@ -58,7 +58,8 @@ html[data-theme=light] .auth-art{--art:url(img/start-light.webp)}html[data-theme
 @keyframes kb{to{transform:scale(1.045)}}
 /* the photo melts into the page: into black in dark mode, into white in light mode (v146) */
 .auth-art::after,.gate-art::after{content:"";position:absolute;inset:auto 0 -1px;height:17%;background:linear-gradient(transparent,var(--bg))}
-html[data-theme=light] .auth-art::after,html[data-theme=light] .gate-art::after{height:20%;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.12) 22%,rgba(255,255,255,.42) 48%,rgba(255,255,255,.8) 74%,#fff 96%)}
+/* v149: same height as in dark mode; a gentler start, because white shows on a dark photo sooner than black does */
+html[data-theme=light] .auth-art::after,html[data-theme=light] .gate-art::after{background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.09) 25%,rgba(255,255,255,.3) 50%,rgba(255,255,255,.62) 75%,#fff)}
 html[data-theme] .auth-in,html[data-theme] .gate-in{position:relative;z-index:1;flex:none;width:100%;max-width:560px;padding:10px 22px calc(12px + env(safe-area-inset-bottom));text-align:left}
 @media(min-width:600px){.auth-art,.gate-art{-webkit-mask-image:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 200px),#000 calc(50% + 200px),transparent calc(50% + 280px));mask-image:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 200px),#000 calc(50% + 200px),transparent calc(50% + 280px))}html[data-theme] .auth-in,html[data-theme] .gate-in{max-width:440px}}
 .auth .auth-th{position:absolute;z-index:3;top:calc(14px + env(safe-area-inset-top));right:16px;margin:0;padding:3px;background:rgba(8,11,16,.42);border:0;box-shadow:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
@@ -432,3 +433,13 @@ html[data-theme] .modal.howto .pg-stat button{background:var(--sf);box-shadow:va
 .run-rec.lt .rr:first-child{border-top:0}
 .sets .pv{line-height:1.25}.sets .pv b{display:block;font-size:14.5px;white-space:nowrap}.sets .pv span{white-space:nowrap}
 html[data-theme] .hero2 .h2-l1{white-space:nowrap;gap:7px}html[data-theme] .hero2 .h2-l1 em{white-space:nowrap}
+
+/* ---------- 17 v149 ---------- */
+/* Graph / PR Wall switch: its track stands out from the page in light mode */
+html[data-theme=light] .prw-seg{background:#cfdad3;box-shadow:inset 0 0 0 1px rgba(15,23,42,.07)}
+html[data-theme=light] .prw-seg button:not([aria-selected=true]){color:#334155}
+.nw{white-space:nowrap}.nw.ln{display:block}
+.bset{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border-radius:16px;background:var(--sf2)}
+.bset .sp{min-width:0}.bset small{display:block;color:var(--mute);font-size:12.5px;font-weight:600}
+.bs-v{display:block;margin-top:1px;color:var(--mute);font-size:14px;white-space:nowrap}.bs-v b{color:var(--ink);font-size:20px;font-weight:700}.bs-v i{margin:0 7px;font-style:normal}
+.bset em{flex:none;color:var(--mute);font-size:13px;font-style:normal;text-align:right}
