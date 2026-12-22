@@ -944,7 +944,11 @@ function toast(msg, kind) { document.querySelectorAll('.toast').forEach(t => t.r
    so back returns to Workout (or closes an open sheet) instead of leaving the app. */
 const ROOT = { t: 'workout', s: null, d: 0 };
 let modalBackT = null, ignorePop = 0, ignoreT = null;
-function histBack(n) { ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); history.go(-n); }
+/* v147: HS = the history entry the app is on (popstate only tells the entry we land on, this tells the one we left) */
+let HS = history.state, backAs = null;
+for (const k of ['pushState', 'replaceState']) { const f = history[k].bind(history); history[k] = (s, ...r) => { f(s, ...r); HS = s; }; }
+/* as = what the entry we land on should say (it can belong to another page) */
+function histBack(n, as = null) { backAs = as; ignorePop++; clearTimeout(ignoreT); ignoreT = setTimeout(() => { ignorePop = 0; }, 2500); history.go(-n); }
 /* Workout page → a History workout, with back landing on the History list.
    Browsers skip a history entry that was added without a fresh tap, so only ONE entry may be pushed per tap:
    the Workout page's guard entry becomes the History list, and the workout is pushed on top of it. */
@@ -978,8 +982,12 @@ function go(t, s = null, back = false) {
   const st = history.state || ROOT, m = st.m || 0, d = st.d || 0;
   const want = { t, s, d: 0 };
   if (t === 'workout' && !s) { if (d + m > 0) histBack(d + m); else history.replaceState(st.g ? { ...ROOT, g: 1 } : ROOT, ''); return; }
-  if (!s && st.t === t && st.s && d > 0) { histBack(Math.max(1, d - 1) + m); return; }
-  if (m) { history.replaceState({ ...want, d: Math.max(d, 1) }, ''); return; }
+  if (!s && st.t === t && st.s && d > 0) { const main = { ...want, d: 1 }; if (d === 1 && !m) history.replaceState(main, ''); else histBack(d - 1 + m, main); return; }
+  /* v147: a page of another tab (Profile, a PT form, a workout from the coach page) opens ON TOP of the page you are on: o = "over", back returns there.
+     Only the bottom bar (back = true) puts the tab's own main page under it. An editor that was just left is not kept under it. */
+  const over = t !== 'workout' && s && st.t !== t && !back ? { o: 1 } : {};
+  if (m) { history.replaceState({ ...want, ...over, d: Math.max(d, 1) }, ''); return; }
+  if (over.o) { if (st.s === 'routine' || String(st.s).startsWith('e:')) history.replaceState({ ...want, ...over, d: Math.max(d, 1) }, ''); else history.pushState({ ...want, ...over, d: d + 1 }, ''); return; }
   if (t !== 'workout' && s && st.t !== t) {
     if (st.g || d >= 1) { history.replaceState({ t, s: null, d: Math.max(1, d) }, ''); history.pushState({ ...want, d: Math.max(1, d) + 1 }, ''); }
     else history.pushState({ ...want, d: 1 }, '');
@@ -989,7 +997,8 @@ function go(t, s = null, back = false) {
   if (d === 0) history.pushState({ ...want, d: 1 }, ''); else history.replaceState({ ...want, d }, '');
 }
 addEventListener('popstate', e => {
-  if (ignorePop > 0) { ignorePop--; return; }
+  const left = HS; HS = e.state;
+  if (ignorePop > 0) { ignorePop--; if (backAs && !ignorePop) { history.replaceState(backAs, ''); backAs = null; } return; }
   if (TOUR) tourEnd();
   document.querySelectorAll('.toast.t-bad').forEach(x => x.remove());
   const open = document.querySelectorAll('.modal');
@@ -1020,7 +1029,7 @@ addEventListener('popstate', e => {
   if (sub === 'routine' && !stayEd) { editSnap = null; keepSnap(); }
   const fromRun = tab === 'workout' && !sub && S && S.active && !LOCKED();
   /* v143: go() can leave another tab's entry under this one (Profile → History tab). Back from a tab goes to the Workout home, never to that other tab */
-  let st = e.state || ROOT; if (st.t && st.t !== 'workout' && st.t !== tab && st.d > 0) { histBack(st.d + (st.m || 0)); st = ROOT; }
+  let st = e.state || ROOT; if (!(left && left.o) && st.t && st.t !== 'workout' && st.t !== tab && st.d > 0) { histBack(st.d + (st.m || 0)); st = ROOT; }
   keepPos(); tab = st.t || 'workout'; sub = st.s || null; if (!sub) TABSUB[tab] = null; render(); restorePos(); guard();
   /* back on a running workout never leaves it: a sheet says how to end it */
   if (fromRun && tab === 'workout' && !sub && S.active) setTimeout(exitAsk, 0);
@@ -1166,11 +1175,7 @@ $('profBtn').addEventListener('click', () => { if (tab === 'workout' && sub === 
   if (tab === 'history' && String(sub).startsWith('e:') && hDirty()) return askLeaveH(() => go('more', 'profile'));
   if (ptDirty()) return askLeavePT(goProfile); goProfile(); });
 /* v102: the profile opens on top of the page you were on, so back returns there (a PT form opens again with its draft) */
-function goProfile() {
-  if (tab === 'more' || !sub) return go('more', 'profile');
-  const st = history.state || ROOT; keepPos(); keepSel(); tab = 'more'; sub = 'profile'; render(); scrollTo(0, 0); setTimeout(guard, 0);
-  history.pushState({ t: 'more', s: 'profile', d: (st.d || 0) + 1 }, '');
-}
+const goProfile = () => go('more', 'profile');
 /* each tab keeps the page you were on: coming back by the bottom bar opens it again (tap the tab once more for its main page).
    Editors are not kept: leaving them already asks to save or drop. */
 const TABSUB = {};
@@ -1196,31 +1201,8 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
 setTimeout(guard, 0);
 
 const histModals = () => [...document.querySelectorAll('.modal:not(.nohist)')];
-/* v145: on Android the keyboard lies over the page (VirtualKeyboard API) instead of shrinking it: shrinking showed a black strip behind the
-   keyboard while it slid in. The app then has to know the keyboard's height itself. Other browsers keep the old way (visualViewport). */
-let VKH = 0; const VK = navigator.virtualKeyboard && 'overlaysContent' in navigator.virtualKeyboard ? navigator.virtualKeyboard : null;
-const kbInset = () => { const vv = window.visualViewport; return VKH || (vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0); };
+const kbInset = () => { const vv = window.visualViewport; return vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0; };
 const kbField = () => { const a = document.activeElement; return a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, [contenteditable=true]') ? a : null; };
-/* the page (or the sheet) gets room below it for the keyboard, and the field in use moves above it */
-let kbBox = null;
-function kbRoom() {
-  const a = VKH ? kbField() : null; let box = null;
-  if (a && !a.closest('.modal:not(.full)')) { for (let el = a.parentElement; el && el !== document.body; el = el.parentElement) { if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.clientHeight > 120) { box = el; break; } } box = box || document.body; }
-  if (kbBox && kbBox !== box) { kbBox.style.paddingBottom = ''; kbBox = null; }
-  if (box) { kbBox = box; box.style.paddingBottom = VKH + 24 + 'px'; }
-  if (a) kbShow(a);
-}
-function kbShow(a) { const r = a.getBoundingClientRect(), bar = document.querySelector('.top'), lo = innerHeight - VKH - 18, hi = (bar && bar.offsetHeight || 0) + 10; if (r.bottom <= lo && r.top >= hi) return;
-  let d = r.bottom > lo ? r.bottom - lo : r.top - hi; if (r.top - d < hi) d = r.top - hi;
-  for (let el = a.parentElement; el && el !== document.body; el = el.parentElement) if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) { el.scrollTop += d; return; }
-  scrollBy(0, d); }
-if (VK) { try { VK.overlaysContent = true; } catch (e) { }
-  VK.addEventListener('geometrychange', () => { VKH = Math.round(VK.boundingRect.height) || 0; kbRoom(); syncModalKb(); kbCheck(); });
-  document.addEventListener('focusin', () => { if (!kbField()) return;
-    if (VKH) return setTimeout(() => { kbRoom(); syncModalKb(); }, 30);
-    /* a phone that does not tell the height: keep the field in the upper part of the screen */
-    if (matchMedia('(pointer: coarse)').matches) setTimeout(() => { const a = kbField(); if (!a || VKH || kbInset() > 100 || a.closest('.modal:not(.full)')) return; const r = a.getBoundingClientRect(); if (r.bottom > innerHeight * .5) scrollBy(0, r.bottom - innerHeight * .42); }, 600); });
-  document.addEventListener('focusout', () => setTimeout(() => { if (!kbField()) kbRoom(); }, 60)); }
 /* v145: the keyboard's Next key jumped over a question with buttons (energy 1-5, gender) to the next text box.
    If buttons come next the key is Done: the keyboard closes and that question comes into view. */
 const KB_CTL = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select, .pt-chips, .gpick, .chips';
@@ -1237,7 +1219,7 @@ function syncModalKb() {
   for (const m of ms) {
     m.style.paddingBottom = kb ? kb + 'px' : '';
     const sh = m.querySelector('.sheet');
-    if (sh) sh.style.maxHeight = kb && vv ? Math.max(220, Math.floor((VKH ? innerHeight - kb : vv.height) - 20)) + 'px' : '';
+    if (sh) sh.style.maxHeight = kb && vv ? Math.max(220, Math.floor(vv.height - 20)) + 'px' : '';
   }
   const ae = document.activeElement;
   if (kb > 0 && ae && ae.closest && ae.closest('.modal:not(.full)') && ae.scrollIntoView) {
@@ -2587,7 +2569,7 @@ function shareRoutine(r) {
   if (!r.items.length) { toast('Pehle workout me exercise jodo'); return; }
   const { m, close } = modal(`<p class="h" style="margin-top:0">"${esc(r.name || 'Workout')}" share karo</p>
     <button class="share-opt" data-a="link" type="button"><span class="so-ic">🔗</span><span class="sp"><b>Link bhejo</b><br><span class="small mute">WhatsApp, Instagram DM ya kahin bhi. Link kholne wala ye workout apne app me jod sakta hai.</span></span></button>
-    <button class="share-opt" data-a="img" type="button"><span class="so-ic" aria-hidden="true">${UIC.mobile}</span><span class="sp"><b>Story image banao</b><br><span class="small mute">Instagram story ya WhatsApp status ke liye image.</span></span></button>
+    <button class="share-opt" data-a="img" type="button"><span class="so-ic" aria-hidden="true">📱</span><span class="sp"><b>Story image banao</b><br><span class="small mute">Instagram story ya WhatsApp status ke liye image.</span></span></button>
     ${r.log && !RO() ? `<button class="share-opt" data-a="savePlan" type="button"><span class="so-ic">📋</span><span class="sp"><b>${L('Saved workouts me jodo', 'Add to saved workouts')}</b><br><span class="small mute">${L('Ye workout aapke "My workouts" me plan ban jaega, agli baar seedha shuru karo.', 'This workout becomes a plan in "My workouts", ready to start next time.')}</span></span></button>` : ''}
     <p class="small" id="shMsg" role="status" style="min-height:1.4em;margin:8px 2px 0;color:var(--mute)"></p>`,
     async (e) => { const a = e.target.closest('[data-a]'); if (!a) return; const msg = m.querySelector('#shMsg');
@@ -4329,7 +4311,7 @@ function kbCheck() { const vv = window.visualViewport, h = vv ? vv.height : inne
   const a = document.activeElement, field = !!a && a.matches('input:not([type=checkbox]):not([type=radio]), textarea, select');
   const kb = kbInset();   /* keyboard drawn over the page (the page itself did not shrink) */
   document.documentElement.style.setProperty('--kb', kb + 'px');
-  document.body.classList.toggle('typing', field && (h < vvMax - 150 || VKH > 150));   /* a field has focus and the screen got much shorter: the keyboard is up */
+  document.body.classList.toggle('typing', field && h < vvMax - 150);   /* a field has focus and the screen got much shorter: the keyboard is up */
   document.body.classList.toggle('kbover', field && kb > 100); }
 document.addEventListener('focusin', () => setTimeout(kbCheck, 250));
 document.addEventListener('focusout', () => setTimeout(kbCheck, 60));

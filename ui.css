@@ -49,14 +49,16 @@ html[data-theme] .tabs button[aria-current=page] svg{transform:translateY(-1px) 
 html[data-theme] .auth,html[data-theme] .gate{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:100vh;min-height:100dvh;padding:0;overflow:hidden;background:var(--bg)}
 .auth-art,.gate-art{position:relative;flex:1 1 auto;width:100%;min-height:0;overflow:hidden;background:#05080d;transition:flex-basis .5s var(--ease)}
 html[data-theme=light] .auth,html[data-theme=light] .gate,html[data-theme=light] .auth-art,html[data-theme=light] .gate-art{background:#fff}
-.auth-art::before,.gate-art::before{content:"";position:absolute;left:50%;bottom:0;width:max(100%,1px);max-width:560px;aspect-ratio:864/1000;transform:translateX(-50%);transform-origin:50% 80%;background:url(img/login-dark.webp) center/100% 100% no-repeat;-webkit-mask-image:linear-gradient(180deg,transparent,#000 16%);mask-image:linear-gradient(180deg,transparent,#000 16%);animation:kb 16s ease-in-out infinite alternate}
-html[data-theme=light] .auth-art::before{background-image:url(img/login-light.webp)}
-.gate-art::before{background-image:url(img/start-dark.webp)}
-html[data-theme=light] .gate-art::before{background-image:url(img/start-light.webp)}
-@keyframes kb{to{transform:translateX(-50%) scale(1.045)}}
+/* v147: the photo fills its whole area up to the top edge. Login = athlete tying his shoe (start-*), waiting / closed pages = athlete with the plate (login-*),
+   small areas (login form, details form, short phones) = the Workout header photo (plate-*) */
+.auth-art,.gate-art{--art:url(img/start-dark.webp);--ap:58% 100%}
+.gate-art{--art:url(img/login-dark.webp);--ap:50% 100%}
+html[data-theme=light] .auth-art{--art:url(img/start-light.webp)}html[data-theme=light] .gate-art{--art:url(img/login-light.webp)}
+.auth-art::before,.gate-art::before{content:"";position:absolute;inset:0;margin:auto;width:100%;max-width:560px;transform-origin:50% 80%;background:var(--art) var(--ap)/cover no-repeat;animation:kb 16s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.045)}}
 /* the photo melts into the page: into black in dark mode, into white in light mode (v146) */
 .auth-art::after,.gate-art::after{content:"";position:absolute;inset:auto 0 -1px;height:17%;background:linear-gradient(transparent,var(--bg))}
-html[data-theme=light] .auth-art::after,html[data-theme=light] .gate-art::after{height:24%;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.12) 22%,rgba(255,255,255,.42) 48%,rgba(255,255,255,.8) 74%,#fff 96%)}
+html[data-theme=light] .auth-art::after,html[data-theme=light] .gate-art::after{height:20%;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.12) 22%,rgba(255,255,255,.42) 48%,rgba(255,255,255,.8) 74%,#fff 96%)}
 html[data-theme] .auth-in,html[data-theme] .gate-in{position:relative;z-index:1;flex:none;width:100%;max-width:560px;padding:10px 22px calc(12px + env(safe-area-inset-bottom));text-align:left}
 @media(min-width:600px){.auth-art,.gate-art{-webkit-mask-image:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 200px),#000 calc(50% + 200px),transparent calc(50% + 280px));mask-image:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 200px),#000 calc(50% + 200px),transparent calc(50% + 280px))}html[data-theme] .auth-in,html[data-theme] .gate-in{max-width:440px}}
 .auth .auth-th{position:absolute;z-index:3;top:calc(14px + env(safe-area-inset-top));right:16px;margin:0;padding:3px;background:rgba(8,11,16,.42);border:0;box-shadow:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
@@ -84,7 +86,6 @@ html[data-theme] #aHome .linkb{min-height:44px;padding:4px;color:var(--mute);fon
 html[data-theme] .auth .fine{color:var(--mute)}
 .auth[data-stage=form] .auth-art{flex:0 1 19vh}
 .auth[data-stage=form]{justify-content:flex-start!important}
-.auth[data-stage=form] .auth-art::before{bottom:auto;top:-18%}
 html[data-theme=light] .auth[data-stage=form] .auth-in{flex:1 0 auto}
 .a-bk{display:grid;place-items:center;width:44px;height:44px;margin:-6px 0 12px -12px;border:0;border-radius:50%;background:none;color:var(--ink)}
 .a-bk svg{width:26px;height:26px}
@@ -107,7 +108,7 @@ html[data-theme] .g-who span{display:inline-flex;align-items:center;gap:7px;max-
 html[data-theme] .gate-in .btn.wide{min-height:56px;font-size:16.5px}
 html[data-theme] .gate-in .linkb{margin:-2px 0 0;min-height:44px;padding:4px}
 .gate[data-m=form] .gate-art{flex:1 1 15vh;min-height:110px;max-height:46vh}
-.gate[data-m=form] .gate-art::before{bottom:auto;top:-14%}html[data-theme] .gate[data-m=form] .gate-art::after,html[data-theme] .auth[data-stage=form] .auth-art::after{height:70%}
+html[data-theme] .gate[data-m=form] .gate-art::after,html[data-theme] .auth[data-stage=form] .auth-art::after{height:30%}
 html[data-theme] .g-det{background:none;border:0;padding:0;border-radius:0}
 html[data-theme] .g-det .fld input{min-height:54px}
 html[data-theme] .g-det .gpick{border-radius:var(--r2)}
@@ -320,7 +321,7 @@ html[data-theme] .soc{border:0;border-radius:18px;background:var(--sf2);padding:
 /* ---------- 10 sheets ---------- */
 /* no blur behind sheets: on phones it made the rounded corners flash square */
 html[data-theme] .modal{backdrop-filter:none;-webkit-backdrop-filter:none}
-html[data-theme] .modal:not(.full) .sheet{border:0;border-radius:28px 28px 0 0;background:var(--sf);padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 var(--hair),0 -20px 60px rgba(0,0,0,.35)}
+html[data-theme] .modal:not(.full) .sheet{border:0;border-radius:28px 28px 0 0;background:linear-gradient(var(--sf),var(--sf));padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 var(--hair),0 -20px 60px rgba(0,0,0,.35)}
 html[data-theme] .modal:not(.full) .pk-sheet{padding-bottom:0}
 html[data-theme] .pk-head,html[data-theme] .pk-list{margin-left:-18px;margin-right:-18px;padding-left:18px;padding-right:18px}
 html[data-theme] .share-opt,html[data-theme] .stag-opt,html[data-theme] .ms-row{border-color:transparent;border-radius:20px;background:var(--sf2)}
@@ -356,7 +357,7 @@ html[data-theme] .toast{transition:opacity .25s,transform .4s var(--spring)}
 
 /* ---------- 12 small fixes from the v144 checks ---------- */
 html[data-theme] .gd-two{margin-top:14px}
-@media(max-width:359px){html[data-theme] .gd-two{grid-template-columns:1fr;gap:14px}.gate:not([data-m=form]) .gate-art::before{bottom:auto;top:-26%}}
+@media(max-width:359px){html[data-theme] .gd-two{grid-template-columns:1fr;gap:14px}}
 html[data-theme] body .btn.wa-btn{color:#06240f!important}
 html[data-theme] .start-row{gap:10px}
 html[data-theme] .start-empty,html[data-theme] .start-new{gap:9px;padding:10px}
@@ -375,7 +376,6 @@ html[data-theme] .r-search .in{padding-left:44px}html[data-theme] .r-search svg{
 html[data-theme] .rest{overflow:hidden;padding-bottom:17px}
 html[data-theme] .rest .bar{left:18px;right:18px;bottom:7px;height:4px;border-radius:4px;transform:scaleX(var(--p,1));transform-origin:0 50%;transition:transform .25s linear}
 /* sheets: corners are cut by the sheet itself, and buttons inside do not shrink (that made its own layer and squared the corners) */
-html[data-theme] .modal:not(.full) .sheet{clip-path:inset(0 round 28px 28px 0 0)}
 .modal .sheet :is(button,.btn,.pick,.share-opt,.chip-b,.seg button,.gpick button,.stp):active{scale:1!important;transform:none}
 .modal .sheet :is(.btn,.chip-b,.pc-addbtn,.share-opt,.stp):active{filter:none;background-image:linear-gradient(rgba(128,140,134,.22),rgba(128,140,134,.22))}
 .btn>svg:not([class]){width:18px;height:18px;vertical-align:-4px;margin-right:4px}
@@ -386,5 +386,22 @@ html[data-theme] .modal:not(.full) .sheet{clip-path:inset(0 round 28px 28px 0 0)
 html[data-theme=light] :is(.auth,.gate) .auth-th{background:rgba(255,255,255,.8);box-shadow:0 0 0 1px rgba(15,23,42,.08),0 4px 14px rgba(15,23,42,.08)}
 html[data-theme=light] :is(.auth,.gate) .auth-th button:not([aria-checked=true]){color:#334155}
 html[data-theme=light] :is(.auth-in,.gate-in){margin-top:-2px;background:#fff}
-.gate[data-m=form] .gate-art::before{top:calc(-1*min(27vw,150px))}
-@media(max-width:359px){.gate:not([data-m=form]) .gate-art::before{top:-27vw}}
+
+/* ---------- 15 v147 ---------- */
+.auth[data-stage=form] .auth-art,.gate[data-m=form] .gate-art{--art:url(img/plate-dark.webp);--ap:100% 100%;flex:none;height:clamp(150px,50vw,230px);min-height:0;max-height:none}
+html[data-theme=light] .auth[data-stage=form] .auth-art,html[data-theme=light] .gate[data-m=form] .gate-art{--art:url(img/plate-light.webp)}
+@media(max-height:660px){.gate .gate-art{--art:url(img/plate-dark.webp);--ap:100% 100%;flex:1 0 auto;height:50vw}html[data-theme=light] .gate .gate-art{--art:url(img/plate-light.webp)}}
+/* sheets: the colour is a background image, so the phone paints it with the rounded box itself and not on the scrolling layer (that layer showed square corners
+   while its scroll bar or size changed); no scroll bar on the sheet */
+.modal:not(.full) .sheet{scrollbar-width:none}.modal:not(.full) .sheet::-webkit-scrollbar{display:none}
+.modal .filters,.filters{scrollbar-width:none}.filters::-webkit-scrollbar{display:none}
+.so-ic{font-size:22px}
+/* Workout header: the whole group (plate, shoes, rope) stays above the last-workout card */
+html[data-theme] .hero2 .h2-side{margin-top:calc(clamp(241px,61.8vw,330px) - 215px)}
+.hero2::before{height:clamp(241px,61.8vw,330px);background-position:center,right center}
+.pt-hero.photo::before{aspect-ratio:auto;top:0;bottom:0;background:url(img/start-dark.webp) center -45.6vw/100% auto no-repeat}
+html[data-theme=light] .pt-hero.photo::before{background-image:url(img/start-light.webp)}
+.pt-hero.photo.run::before{background:url(img/login-dark.webp) center -11vw/100% auto no-repeat}html[data-theme=light] .pt-hero.photo.run::before{background-image:url(img/login-light.webp)}
+@media(min-width:560px){.pt-hero.photo::before{top:0;background-size:cover;background-position:50% 62%}.pt-hero.photo.run::before{background-size:cover;background-position:50% 20%}}
+html[data-theme=dark] :is(.auth-in,.gate-in){margin-top:-2px;background:var(--bg)}
+html[data-theme] .gate[data-m=load] .gate-in{margin:0;background:none}
