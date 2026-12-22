@@ -5587,7 +5587,11 @@ setInterval(verCheck, 15 * 60000); setTimeout(verCheck, 3000);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 /* v134: clean update query param & dismiss theme-matched splash screen */
 try { const cu = new URL(location.href); if (cu.searchParams.has('_u')) { cu.searchParams.delete('_u'); history.replaceState(history.state, '', cu.pathname + cu.search + cu.hash); } } catch (e) { }
-const hideSplash = () => { const sp = $('appSplash'); if (!sp || sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 320); };
+/* the app opens through the plate's hole. The splash never holds the app back: on a very fast start the plate finishes rolling in while it already opens; with reduced motion the splash just goes */
+const hideSplash = () => { const sp = $('appSplash'); if (!sp || sp.classList.contains('out')) return;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try { sp.querySelectorAll('.sp-roll,.sp-disc').forEach(x => x.getAnimations().forEach(a => { if (a.playState === 'running') a.updatePlaybackRate(3); })); } catch (e) { }
+  sp.classList.add('out', still ? 'fade' : 'zoom'); setTimeout(() => sp.remove(), still ? 320 : 400); };
 setTimeout(hideSplash, 2500);
 /* fast start: show the last account's data from this phone while the cloud connects */
 (() => { let last = null; try { last = JSON.parse(localStorage.getItem('arclog_last')); } catch (e) { }
