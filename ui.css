@@ -360,3 +360,4 @@ html[data-theme] .start-row{gap:10px}
 html[data-theme] .start-empty,html[data-theme] .start-new{gap:9px;padding:10px}
 html[data-theme] .sb-t b{font-size:14.5px;letter-spacing:-.01em}
 @media(max-width:359px){html[data-theme] .hero2 .h2-more{display:none}html[data-theme] .hero2 .h2-stack .thumb.sm:nth-child(3){display:none}html[data-theme] .sb-t b{white-space:normal}html[data-theme] .hero2 .h2-l1,html[data-theme] .hero2 .h2-l3{white-space:nowrap}}
+html[data-theme] .hero2:not(:first-child){margin-top:2px}
