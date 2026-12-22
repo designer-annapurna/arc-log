@@ -48,16 +48,17 @@ html[data-theme] .tabs button[aria-current=page] svg{transform:translateY(-1px) 
 /* ---------- 3 login + access pages: photo on top, panel at the bottom ---------- */
 html[data-theme] .auth,html[data-theme] .gate{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:100vh;min-height:100dvh;padding:0;overflow:hidden;background:var(--bg)}
 .auth-art,.gate-art{position:relative;flex:1 1 auto;width:100%;min-height:0;overflow:hidden;background:#05080d;transition:flex-basis .5s var(--ease)}
-html[data-theme=light] .auth-art,html[data-theme=light] .gate-art{background:#5f86b4}
+html[data-theme=light] .auth,html[data-theme=light] .gate,html[data-theme=light] .auth-art,html[data-theme=light] .gate-art{background:#fff}
 .auth-art::before,.gate-art::before{content:"";position:absolute;left:50%;bottom:0;width:max(100%,1px);max-width:560px;aspect-ratio:864/1000;transform:translateX(-50%);transform-origin:50% 80%;background:url(img/login-dark.webp) center/100% 100% no-repeat;-webkit-mask-image:linear-gradient(180deg,transparent,#000 16%);mask-image:linear-gradient(180deg,transparent,#000 16%);animation:kb 16s ease-in-out infinite alternate}
 html[data-theme=light] .auth-art::before{background-image:url(img/login-light.webp)}
 .gate-art::before{background-image:url(img/start-dark.webp)}
 html[data-theme=light] .gate-art::before{background-image:url(img/start-light.webp)}
 @keyframes kb{to{transform:translateX(-50%) scale(1.045)}}
-html[data-theme=dark] .auth-art::after,html[data-theme=dark] .gate-art::after{content:"";position:absolute;inset:auto 0 0;height:17%;background:linear-gradient(transparent,var(--bg))}
+/* the photo melts into the page: into black in dark mode, into white in light mode (v146) */
+.auth-art::after,.gate-art::after{content:"";position:absolute;inset:auto 0 -1px;height:17%;background:linear-gradient(transparent,var(--bg))}
+html[data-theme=light] .auth-art::after,html[data-theme=light] .gate-art::after{height:24%;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.12) 22%,rgba(255,255,255,.42) 48%,rgba(255,255,255,.8) 74%,#fff 96%)}
 html[data-theme] .auth-in,html[data-theme] .gate-in{position:relative;z-index:1;flex:none;width:100%;max-width:560px;padding:10px 22px calc(12px + env(safe-area-inset-bottom));text-align:left}
-html[data-theme=light] .auth-in,html[data-theme=light] .gate-in{margin-top:-26px;padding-top:26px;border-radius:28px 28px 0 0;background:#fff;box-shadow:0 -18px 44px rgba(15,23,42,.20)}
-@media(min-width:600px){.auth-art,.gate-art{-webkit-mask-image:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 200px),#000 calc(50% + 200px),transparent calc(50% + 280px));mask-image:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 200px),#000 calc(50% + 200px),transparent calc(50% + 280px))}html[data-theme] .auth-in,html[data-theme] .gate-in{max-width:440px}html[data-theme=light] .auth-in,html[data-theme=light] .gate-in{margin:0 0 24px;border-radius:28px}}
+@media(min-width:600px){.auth-art,.gate-art{-webkit-mask-image:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 200px),#000 calc(50% + 200px),transparent calc(50% + 280px));mask-image:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 200px),#000 calc(50% + 200px),transparent calc(50% + 280px))}html[data-theme] .auth-in,html[data-theme] .gate-in{max-width:440px}}
 .auth .auth-th{position:absolute;z-index:3;top:calc(14px + env(safe-area-inset-top));right:16px;margin:0;padding:3px;background:rgba(8,11,16,.42);border:0;box-shadow:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 html[data-theme] .auth-th button{width:40px;height:36px;padding:0;justify-content:center;color:#fff}
 .auth-th button svg{width:16px;height:16px}
@@ -97,7 +98,7 @@ html[data-theme] #authForm .gpick button,html[data-theme] .g-det .gpick button{b
 .a-sw{margin:14px 0 0;text-align:center;color:var(--mute);font-size:15px}
 .a-sw button{border:0;background:none;min-height:44px;padding:0 6px;color:var(--ok);font:inherit;font-weight:700}
 #aFine{margin-top:4px}
-html[data-theme] .gate-in{gap:12px}html[data-theme=dark] .gate-in{padding-top:0}
+html[data-theme] .gate-in{gap:12px}html[data-theme] .gate-in{padding-top:0}
 html[data-theme] .gate-in h2{margin:0 0 -2px}
 html[data-theme] .gate-in>p.mute{font-size:15.5px;margin:0 0 6px}
 .g-who{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
@@ -106,7 +107,7 @@ html[data-theme] .g-who span{display:inline-flex;align-items:center;gap:7px;max-
 html[data-theme] .gate-in .btn.wide{min-height:56px;font-size:16.5px}
 html[data-theme] .gate-in .linkb{margin:-2px 0 0;min-height:44px;padding:4px}
 .gate[data-m=form] .gate-art{flex:1 1 15vh;min-height:110px;max-height:46vh}
-.gate[data-m=form] .gate-art::before{bottom:auto;top:-14%}html[data-theme=dark] .gate[data-m=form] .gate-art::after,html[data-theme=dark] .auth[data-stage=form] .auth-art::after{height:70%}
+.gate[data-m=form] .gate-art::before{bottom:auto;top:-14%}html[data-theme] .gate[data-m=form] .gate-art::after,html[data-theme] .auth[data-stage=form] .auth-art::after{height:70%}
 html[data-theme] .g-det{background:none;border:0;padding:0;border-radius:0}
 html[data-theme] .g-det .fld input{min-height:54px}
 html[data-theme] .g-det .gpick{border-radius:var(--r2)}
@@ -380,3 +381,10 @@ html[data-theme] .modal:not(.full) .sheet{clip-path:inset(0 round 28px 28px 0 0)
 .btn>svg:not([class]){width:18px;height:18px;vertical-align:-4px;margin-right:4px}
 .so-ic svg{width:22px;height:22px;display:block}
 .pick{content-visibility:auto;contain-intrinsic-size:auto 68px}
+
+/* ---------- 14 v146: white pages ---------- */
+html[data-theme=light] :is(.auth,.gate) .auth-th{background:rgba(255,255,255,.8);box-shadow:0 0 0 1px rgba(15,23,42,.08),0 4px 14px rgba(15,23,42,.08)}
+html[data-theme=light] :is(.auth,.gate) .auth-th button:not([aria-checked=true]){color:#334155}
+html[data-theme=light] :is(.auth-in,.gate-in){margin-top:-2px;background:#fff}
+.gate[data-m=form] .gate-art::before{top:calc(-1*min(27vw,150px))}
+@media(max-width:359px){.gate:not([data-m=form]) .gate-art::before{top:-27vw}}
