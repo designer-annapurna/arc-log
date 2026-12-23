@@ -5415,7 +5415,7 @@ function vProgWeek() {
   view.innerHTML = `<h1 class="pg-h">Progress</h1>${streakCard()}${progSegHtml()}
     <section class="card mw" aria-label="${L('Hafte ka muscle map', 'Weekly muscle map')}">
       <div class="mw-head"><button class="icon-btn" type="button" data-mw="-1" aria-label="${L('Ek hafta peeche', 'One week back')}">${chev('M15 6l-6 6 6 6')}</button><span class="sp" aria-live="polite"><b id="mwT"></b><small id="mwD"></small></span><button class="icon-btn" type="button" data-mw="1" aria-label="${L('Ek hafta aage', 'One week forward')}">${chev('M9 6l6 6-6 6')}</button></div>
-      <div class="mw-fig">${body('front')}${body('back')}</div>
+      <div class="mw-fig">${body('front')}${body('back')}</div><p class="small mute mw-nopic">${L('Body ki photo internet aane par dikhegi. Sets neeche dekh sakte ho.', 'The body picture shows when you are online again. The sets are listed below.')}</p>
       <div class="mw-leg"><span><i style="opacity:.4"></i>${L('5 se kam', 'Under 5')}</span><span><i style="opacity:.7"></i>5 – 9</span><span><i></i>10+ sets</span><button type="button" data-mwi aria-label="${L('Sets kaise gine jaate hain', 'How sets are counted')}">i</button></div>
     </section><div id="mwRest"></div>`;
   const draw = () => {
@@ -5426,7 +5426,7 @@ function vProgWeek() {
     view.querySelector('[data-mw="-1"]').disabled = mwOff <= first; view.querySelector('[data-mw="1"]').disabled = mwOff >= 0;
     for (const f of view.querySelectorAll('.mw-b')) { const v = f.dataset.view, box = f.querySelector('.mw-pic');
       for (const m of MUS.VIEWS[v]) { const op = MW_OP[mwLvl((W.mus[m] || {}).n || 0)]; let im = box.querySelector(`[data-m="${m}"]`);
-        if (!im) { if (!op) continue; im = new Image(522, 999); im.alt = ''; im.draggable = false; im.dataset.m = m; im.src = MUS.src(m, v); box.append(im); void im.offsetWidth; }
+        if (!im) { if (!op) continue; im = new Image(522, 999); im.alt = ''; im.draggable = false; im.dataset.m = m; im.onerror = e => e.target.remove(); im.src = MUS.src(m, v); box.append(im); void im.offsetWidth; }
         im.style.opacity = op; } }
     const on = Object.keys(W.mus).sort((a, b) => W.mus[b].n - W.mus[a].n), off = Object.keys(MUS.NAMES).filter(m => !W.mus[m]), max = Math.max(10, ...on.map(m => W.mus[m].n)), shown = mwAll ? on : on.slice(0, 6);
     const d = (a, b) => { if (!hasP) return ''; const x = a - b; return `<em class="${x > 0 ? 'up' : ''}">${x > 0 ? '+' + x : x < 0 ? '−' + -x : L('barabar', 'same')}</em>`; };
@@ -5445,6 +5445,8 @@ function vProgWeek() {
       ${tr.length > 1 ? `<div class="card"><p class="h" style="margin:0 0 12px">${L('Har hafte total sets', 'Total sets each week')}</p><div class="mw-tr">${tr.map(([o, v]) => `<button type="button" data-off="${o}" aria-pressed="${o === mwOff}" aria-label="${mwDates(o)}: ${v} sets"><b>${v}</b><i style="height:${Math.max(3, Math.round(v / th * 84))}px"></i><small>${o ? monOf(o).getDate() + '/' + (monOf(o).getMonth() + 1) : L('Abhi', 'Now')}</small></button>`).join('')}</div></div>` : ''}`;
   };
   draw();
+  /* no internet and not on the phone yet: a line of text instead of an empty box; tried again when the net is back */
+  view.querySelectorAll('.mw-pic>img:not([data-m])').forEach(x => { x.onerror = () => { const c = x.closest('.mw'); if (!c) return; c.classList.add('nopic'); addEventListener('online', () => { if (c.isConnected && c.classList.contains('nopic')) render(); }, { once: true }); }; });
   /* the other pictures too, so the map is complete without internet later (the service worker keeps them) */
   if (!mwWarm && navigator.onLine !== false) { mwWarm = true; setTimeout(() => { for (const v in MUS.VIEWS) for (const m of MUS.VIEWS[v]) fetch(MUS.src(m, v)).catch(() => { mwWarm = false; }); }, 1500); }
   view.onclick = e => {

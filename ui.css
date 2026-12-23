@@ -253,6 +253,7 @@ html[data-theme] .rr-ic{width:40px;height:40px;flex:none;display:grid;place-item
 .mw-head .icon-btn{width:44px;height:44px;flex:none}.mw-head .icon-btn svg{width:20px;height:20px}.mw-head .icon-btn:disabled{opacity:.28}
 .mw-fig{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:440px;margin:12px auto 0}
 .mw-b{margin:0;text-align:center}.mw-b figcaption{margin-top:4px;color:var(--mute);font-size:13px}
+.mw-nopic{display:none;margin:18px 4px;text-align:center}.mw.nopic .mw-nopic{display:block}.mw.nopic .mw-fig{display:none}
 .mw-pic{position:relative;aspect-ratio:522/999;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .mw-pic img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .mw-pic img[data-m]{opacity:0;transition:opacity .45s var(--ease)}
