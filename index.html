@@ -254,6 +254,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 .pt-chips.col{flex-direction:column}.pt-chips.col button{width:100%}
 .pt-chips.num{flex-wrap:nowrap;gap:6px}.pt-chips.num button{flex:1;min-width:0;padding:9px 0;text-align:center}
 .pt-chips.mini button{min-height:36px;padding:5px 14px;font-size:14px}
+.ht-row{align-items:center;justify-content:space-between;margin:14px 0 8px}.ht-row .l{margin:0}.ht-row .pt-chips.mini button{min-width:68px;min-height:40px;padding:8px 14px;text-align:center}
 .pt-chips.energy{flex-wrap:nowrap;gap:6px}.pt-chips.energy button{flex:1;min-width:0;text-align:center;padding:8px 2px;font-size:18px}
 .pt-chips.energy button small{font-size:10.5px;line-height:1.15}
 .pt-hint{background:#16210f;border:1px solid #2f4a1c;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4;margin:0 0 14px}
@@ -261,6 +262,7 @@ span.ss-chip.on{display:inline-block;min-height:0;padding:1px 8px;font-size:11px
 
 /* gender: four buttons in one row */
 .gpick{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#0f1115;border:1px solid var(--line);border-radius:14px;padding:4px}
+.gpick[data-n3]{grid-template-columns:repeat(3,1fr)}
 .gpick button{border:0;background:none;border-radius:10px;min-height:42px;padding:4px 2px;font-size:14px;font-weight:700;color:var(--mute);line-height:1.15;transition:background .15s,color .15s}
 .gpick button[aria-checked=true]{background:var(--ok);color:#10140c}
 .gpick button:focus-visible{outline:2px solid var(--ok);outline-offset:1px}
