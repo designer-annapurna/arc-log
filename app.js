@@ -1588,10 +1588,13 @@ function planNow(t = new Date()) {
   return { P, n, before: n < 0, over: n >= weeks * 7, week: Math.min(weeks, Math.floor(Math.max(0, n) / 7) + 1), weeks, start: s, end, di, day: planDay(di) };
 }
 const planDay = di => { const d = PT && PT.plan && PT.plan.days[di]; return d && !d.rest && Array.isArray(d.items) && d.items.length ? d : { ...(d || {}), rest: true, items: [] }; };
+/* v164, a run in the plan: km and pace alone = exactly that. kmMin / paceMax = the other end of a range (pace: the slower end). lim = what has no other end is a maximum: not further, not faster */
+const planKm = x => !x.km ? '' : +x.kmMin > 0 && +x.kmMin < +x.km ? `${+(+x.kmMin).toFixed(2)}–${kmTxt(x.km)}` : x.lim && !x.kmMin ? L(`${kmTxt(x.km)} tak, isse zyada nahi`, `up to ${kmTxt(x.km)}, not more`) : kmTxt(x.km);
+const planPace = x => !x.pace ? '' : x.paceMax && x.paceMax !== x.pace ? `pace ${x.pace}–${x.paceMax} /km` : x.lim && !x.paceMax ? L(`pace ${x.pace} /km se tez nahi`, `no faster than ${x.pace} /km`) : `pace ${x.pace} /km`;
 /* what the coach asked for, as one short line */
 function planTgt(x) {
   const n = Math.max(1, Math.min(20, +x.sets || 1));
-  if (x.k === 'kt' || x.km || x.pace) return [n > 1 ? `${n} × ` + (x.km ? kmTxt(x.km) : L('rounds', 'rounds')) : x.km ? kmTxt(x.km) : '', x.pace ? `pace ${x.pace} /km` : '', x.tgt || ''].filter(Boolean).join(' · ');
+  if (x.k === 'kt' || x.km || x.pace) return [n > 1 ? `${n} × ` + (x.km ? planKm(x) : L('rounds', 'rounds')) : planKm(x), planPace(x), x.tgt || ''].filter(Boolean).join(' · ');
   return `${n} sets${x.tgt ? ' × ' + x.tgt : ''}`;
 }
 /* this week's plan workouts done (by date) */
@@ -1602,7 +1605,7 @@ function planStart(di) {
   const items = day.items.slice(0, 40).map(x => {
     let e = x.ex && exStay(allEx().find(z => z.id === x.ex)); if (!e || e.hidden) e = matchEx(x.name);
     if (!e) { e = { id: 'c' + uid(), name: String(x.name || 'Exercise').slice(0, 40), muscle: MUSCLES.includes(x.muscle) ? x.muscle : 'Full body', equip: 'Other', ...(x.k && KMAP[x.k] ? { k: x.k } : {}) }; S.custom.push(e); }
-    const run = exType(e).k === 'kt', km = run && +x.km > 0 ? +x.km : null;
+    const run = exType(e).k === 'kt', km = run && +x.km > 0 && !x.lim && !(+x.kmMin > 0 && +x.kmMin < +x.km) ? +x.km : null;   /* a range or a maximum is not filled in: he writes what he really ran, the next week is made from it */
     return { ex: e.id, tgt: planTgt({ ...x, k: run ? 'kt' : x.k }), ...(x.note ? { note: String(x.note).slice(0, 300) } : {}),
       sets: Array.from({ length: Math.max(1, Math.min(20, +x.sets || (run ? 1 : 3))) }, () => ({ w: null, r: null, done: false, ...(km ? { km } : {}) })) }; });
   S.active = { id: uid(), name: (day.name || L('Coach ka workout', 'Coach workout')).slice(0, 60), start: Date.now(), plan: { d: ymd(new Date()), di, ver: n.P.ver || 1 }, items: normGroups(items) };
@@ -4616,7 +4619,7 @@ function runSheet(A, i, j) {
   const [h0, m0, s0] = sp(s.r), [ph, pm, ps] = sp(p && p.r);
   let mode = 'time', saved = false;
   const box = (id, v, pl, lab, max) => `<label class="rs-box"><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${v}" placeholder="${pl}" data-max="${max}" aria-label="${lab}"><span>${lab}</span></label>`;
-  const { m, close } = modal(`<p class="h" style="margin:0">${L(`Set ${j + 1}: distance aur time`, `Set ${j + 1}: distance and time`)}</p><p class="small mute" style="margin:2px 0 12px">${esc(name)}</p>
+  const { m, close } = modal(`<p class="h" style="margin:0">${L(`Set ${j + 1}: distance aur time`, `Set ${j + 1}: distance and time`)}</p><p class="small mute" style="margin:2px 0 12px">${esc(name)}${CUR && CUR.plan && it.tgt ? `<br>Coach: <b>${esc(it.tgt)}</b>` : ''}</p>
     <label class="l" for="rsKm">Distance (km)</label>
     <div class="rs-km"><input class="in" id="rsKm" type="text" inputmode="decimal" autocomplete="off" value="${s.km ?? ''}" placeholder="${p && p.km ? p.km : '5'}"><span>km</span></div>
     <div class="rs-chips">${[1, 2, 3, 5, 10, 21.1].map(k => `<button type="button" class="chip-b" data-km="${k}">${k}</button>`).join('')}</div>
@@ -4895,7 +4898,8 @@ function toggleSet(i, si, sure) {
   const T = exType(exById(it.ex)), hasW = T.k === 'wr' || T.k === 'wd';
   const mark = f => { const el = view.querySelector(`[data-f="${f}"][data-i="${i}"][data-s="${si}"]`); if (el) { el.classList.add('bad'); el.focus(); } };
   const run = T.k === 'kt';
-  if (!s.done) { if (s.w == null && p && hasW) s.w = p.w; if (s.r == null && p) s.r = p.r; if (!hasW) s.w = null; if (run && s.km == null && p && p.km != null) s.km = p.km;
+  if (!s.done) { if (run && CUR.plan && it.tgt && (s.km == null || s.r == null)) return runSheet(CUR, i, si);   /* a run of the coach's plan: never filled in from last time, the coach needs what he really ran */
+    if (s.w == null && p && hasW) s.w = p.w; if (s.r == null && p) s.r = p.r; if (!hasW) s.w = null; if (run && s.km == null && p && p.km != null) s.km = p.km;
     if (run && (s.km == null || s.r == null)) return runSheet(CUR, i, si);
     if (run && !okVal(T, 'km', s.km)) { toast(limMsg(T, 'km')); mark('km'); return; }
     if (hasW && s.w == null) { toast('Pehle weight (kg) likho'); mark('w'); return; }
