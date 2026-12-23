@@ -42,6 +42,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Fira Sans",s
 h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.4px;margin:0;line-height:1.1}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
+/* long press or drag must not select the UI text; only text fields stay selectable (Safari needs the explicit "text") */
+html{-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable]:not([contenteditable=false]){-webkit-user-select:text;user-select:text}
 :focus-visible{outline:3px solid var(--cy);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .top{position:sticky;top:0;z-index:5;background:rgba(12,13,16,.94);backdrop-filter:blur(8px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
