@@ -426,7 +426,7 @@ function keepHere() {
 /* logout: the page stays open (no reload), so nothing of this login may stay in it for the next one: drafts, search, open pages, rest timer, the drawn page */
 function pageFresh() {
   stopRest(); if (TOUR) tourEnd(); cwSync();
-  editing = editSnap = viewing = hDraft = CUR = histMonth = progEx = PLDAY = DL = null; DLU = hDraft0 = rQuery = ''; rSearchOn = prShowAll = false; CURMODE = 'active'; progTab = 'graph'; MSEL = 'weightKg'; RMON = 0;
+  editing = editSnap = viewing = hDraft = CUR = histMonth = progEx = PLDAY = DL = null; DLU = hDraft0 = rQuery = ''; rSearchOn = prShowAll = false; CURMODE = 'active'; progTab = 'week'; mwOff = 0; mwAll = false; MSEL = 'weightKg'; RMON = 0;
   expanded.clear(); for (const o of [SCROLL, TABSUB]) for (const k in o) delete o[k];
   const v = $('view'); v.innerHTML = ''; v.onclick = v.onkeydown = v.oninput = v.onchange = null;
 }
