@@ -2,8 +2,8 @@
 // v151: a weak connection must not keep the app waiting. Pages: network first, but after 3.5 s without an answer the saved copy opens.
 // Files and pictures: the saved copy at once, and a fresh one is fetched behind it for next time (new versions have a new ?v=, so they are never stale).
 // Firebase API calls (googleapis.com) are never cached here.
-const CACHE = 'arclog-v168', PICS = 'arclog-pics';
-const SHELL = ['./', 'index.html', 'imgs.js?v=168', 'howto.js?v=168', 'howto_en.js?v=168', 'i18n.js?v=168', 'pdf.js?v=168', 'ui.css?v=168', 'fx.js?v=168', 'story.js?v=168', 'muscles.js?v=168', 'app.js?v=168', 'cloud.js?v=168', 'manifest.webmanifest', 'manifest-light.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'arclog-v169', PICS = 'arclog-pics';
+const SHELL = ['./', 'index.html', 'imgs.js?v=169', 'howto.js?v=169', 'howto_en.js?v=169', 'i18n.js?v=169', 'pdf.js?v=169', 'ui.css?v=169', 'fx.js?v=169', 'story.js?v=169', 'muscles.js?v=169', 'app.js?v=169', 'cloud.js?v=169', 'manifest.webmanifest', 'manifest-light.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('message', e => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== PICS).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
