@@ -5382,25 +5382,33 @@ function vPRWall(used) {
 }
 /* ---------- weekly muscle map (Progress > Week) ----------
    Worked out from the workouts on the phone each time it is shown; nothing of it is saved. The exercise → muscle table and the pictures' names are in muscles.js.
-   A done set counts 1 for the main muscle and 0.5 for each helping one. Not counted: warm-up sets, cardio, running, stretches. Week = Monday to Sunday, the phone's time. */
+   A done set counts 1 for the main muscle and 0.5 for each helping one. A run counts by its time: 10 min = 1 set for calves and quads, 0.5 for hamstrings and glutes; a walk half of that (owner's choice).
+   Not counted: warm-up sets, cardio machines, stretches. "Total sets" stays strength only. Week = Monday to Sunday, the phone's time. */
 let mwOff = 0, mwAll = false, mwWarm = false;   /* weeks back; whole muscle list open; pictures fetched for offline use */
 const MUS_CACHE = new Map();
+const RUN_MUS = { main: 'calves', too: 'quads', help: ['hamstrings', 'glutes'] };
+const isMain = (r, m) => !!r && (r.main === m || r.too === m), isWalk = e => /\bwalk\b/i.test(e.name) && !/run/i.test(e.name);
 function musOf(e) {
   const k = e.id + '|' + e.name + '|' + e.muscle; if (MUS_CACHE.has(k)) return MUS_CACHE.get(k);
   const o = LIB_ORIG.get(e.id); let r;
-  if (o) r = MUS.MAP.get(o.imgName || o.name) || null;   /* in our own list: not in the table = no muscle of the map (stretches, shin) */
+  if (e.muscle === 'Running') r = exType(e).k === 'kt' ? RUN_MUS : null;
+  else if (o) r = MUS.MAP.get(o.imgName || o.name) || null;   /* in our own list: not in the table = no muscle of the map (stretches, shin) */
   else { const t = matchEx(e.name), to = t && t.id !== e.id && t.muscle === e.muscle && LIB_ORIG.get(t.id); r = (to && MUS.MAP.get(to.imgName || to.name)) || MUS.guess(e); }
   MUS_CACHE.set(k, r); return r;
 }
 const isLift = e => !['Cardio', 'Running'].includes(e.muscle) && !/stretch/i.test(e.name);
 const liftSets = it => isLift(exById(it.ex)) ? it.sets.filter(s => s.done && s.tag !== 'w').length : 0;
+const runSecs = it => it.sets.reduce((a, s) => a + (s.done && s.km > 0 && s.r > 0 ? +s.r : 0), 0);
+/* how many sets an exercise of a workout is worth on the map */
+const mwWorth = (it, e, r) => r === RUN_MUS ? runSecs(it) / 600 * (isWalk(e) ? .5 : 1) : liftSets(it);
 const monOf = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * off); return d; };
 /* everything between two times: workouts, sets, km, records, and per muscle {n, main, ex: exercise id → sets} */
 function mwSum(a, b) {
   const ws = S.workouts.filter(w => w.start >= a && w.start < b), mus = {}; let sets = 0;
-  for (const w of ws) for (const it of w.items) { const n = liftSets(it); if (!n) continue; sets += n;
-    const e = exStay(exById(it.ex)), r = musOf(e); if (!r) continue;
-    for (const m of [r.main, ...r.help]) { const x = mus[m] || (mus[m] = { n: 0, main: 0, ex: new Map() }), v = m === r.main ? n : n / 2; x.n += v; if (m === r.main) x.main += n; x.ex.set(e.id, (x.ex.get(e.id) || 0) + v); } }
+  for (const w of ws) for (const it of w.items) { sets += liftSets(it);
+    const e = exStay(exById(it.ex)), r = musOf(e), n = r ? mwWorth(it, e, r) : 0; if (!n) continue; const run = r === RUN_MUS ? runSecs(it) : 0;
+    for (const m of [r.main, r.too, ...r.help]) { if (!m) continue; const x = mus[m] || (mus[m] = { n: 0, main: 0, ex: new Map(), secs: new Map() }), M = isMain(r, m), v = M ? n : n / 2; x.n += v; if (M) x.main += n; if (run) x.secs.set(e.id, (x.secs.get(e.id) || 0) + run); x.ex.set(e.id, (x.ex.get(e.id) || 0) + v); } }
+  for (const m in mus) if (!(mus[m].n = Math.round(mus[m].n * 10) / 10)) delete mus[m];   /* the number shown is the number that picks the colour */
   const km = ws.reduce((x, w) => x + kmOf(w), 0) + S.runs.reduce((x, r) => { const t = new Date(r.date + 'T12:00').getTime(); return x + (t >= a && t < b ? +r.km || 0 : 0); }, 0);
   return { ws, sets, km, mus, prs: ws.flatMap(w => (w.prs || []).map(p => String(p))) };
 }
@@ -5415,8 +5423,8 @@ const mwFirst = () => { const t = Math.min(...S.workouts.map(w => w.start)); let
 function mwTip(W, off) {
   const n = m => (W.mus[m] || {}).n || 0, main = (...l) => l.reduce((x, m) => x + ((W.mus[m] || {}).main || 0), 0), all = (...l) => l.reduce((x, m) => x + n(m), 0), now = off === 0, left = 6 - (new Date().getDay() + 6) % 7;
   if (!W.ws.length) return now ? L('Is hafte abhi koi workout nahi hua. Pehla workout save hote hi body par rang aane lagega.', 'No workout yet this week. The body starts to fill in as soon as you save the first one.') : L('Us hafte koi workout nahi hua.', 'There was no workout that week.');
-  if (!W.sets) return L('Is hafte koi strength set nahi hua, isliye body khaali hai. Ek strength workout bhi jodo.', 'No strength sets in this week, so the body is empty. Add a strength workout too.');
-  const miss = [['Legs', main('quads', 'hamstrings', 'glutes')], ['Back', main('lats', 'upper_back', 'lower_back')], ['Chest', main('chest')], ['Shoulders', all('shoulders')], ['Arms', all('biceps', 'triceps')], ['Core', all('abs', 'obliques')]].filter(x => !x[1]).map(x => x[0]);
+  if (!W.sets) return W.mus.calves ? L('Is hafte sirf running / walking hui. Ek strength workout bhi jodo.', 'Only running or walking in this week. Add a strength workout too.') : L('Is hafte koi strength set nahi hua, isliye body khaali hai. Ek strength workout bhi jodo.', 'No strength sets in this week, so the body is empty. Add a strength workout too.');
+  const miss = [['Legs', Math.floor(main('quads', 'hamstrings', 'glutes'))], ['Back', main('lats', 'upper_back', 'lower_back')], ['Chest', main('chest')], ['Shoulders', all('shoulders')], ['Arms', all('biceps', 'triceps')], ['Core', all('abs', 'obliques')]].filter(x => !x[1]).map(x => x[0]);
   if (miss.length) { const t = miss.slice(0, 2), hi = t.join(' aur '), en = t.join(' and '), pl = t.length > 1 || /s$/.test(t[0]);
     if (!now) return L(`Is hafte ${hi} nahi ${pl ? 'hue' : 'hua'}.`, `${en} ${pl ? 'were' : 'was'} not trained in this week.`);
     return L(`${hi} abhi baaki ${pl ? 'hain' : 'hai'}. ${left ? `Hafte me ${left} din aur ${left === 1 ? 'bacha hai' : 'bache hain'}.` : 'Aaj hafte ka aakhri din hai.'}`, `${en} ${pl ? 'are' : 'is'} still to do. ${left ? `${left} more ${left === 1 ? 'day' : 'days'} left in the week.` : 'Today is the last day of the week.'}`); }
@@ -5455,7 +5463,7 @@ function vProgWeek() {
     $('mwRest').innerHTML = `<div class="mw-tip" role="note"><span aria-hidden="true">${UIC.goal}</span><p>${esc(mwTip(W, mwOff))}</p></div>
       ${S.active && !mwOff ? `<p class="small mute mw-note">${L('Jo workout abhi chal raha hai, wo Finish karne par judega.', 'The workout that is running now is added when you finish it.')}</p>` : ''}
       <div class="stat mw-stat">${tile(W.ws.length, 'Workouts', d(W.ws.length, P.ws.length))}${tile(W.sets, L('Total sets', 'Total sets'), d(W.sets, P.sets))}${tile(W.prs.length, L('Naye record', 'New records'), d(W.prs.length, P.prs.length))}</div>
-      ${hasP ? `<p class="small mute mw-note">${mwOff ? L('Farak: us se pichhle hafte se', 'Change: from the week before') : L('Farak: pichhle hafte isi din, isi waqt tak se', 'Change: from last week up to this same day and time')}${W.km ? ` · <span class="nw">${kmTxt(W.km)} run</span>` : ''}</p>` : W.km ? `<p class="small mute mw-note">${kmTxt(W.km)} run</p>` : ''}
+      ${hasP ? `<p class="small mute mw-note">${mwOff ? L('Farak: us se pichhle hafte se', 'Change: from the week before') : L('Farak: pichhle hafte isi din, isi waqt tak se', 'Change: from last week up to this same day and time')}${W.km ? ` · <span class="nw">${kmTxt(W.km)} run / walk</span>` : ''}</p>` : W.km ? `<p class="small mute mw-note">${kmTxt(W.km)} run / walk</p>` : ''}
       ${W.prs.length ? `<div class="card mw-prs"><p class="h">${L('Naye record', 'New records')}</p>${W.prs.slice(0, 5).map(p => { const i = p.indexOf(': '); return `<div class="mw-pr"><span class="rr-ic" aria-hidden="true">${UIC.cup}</span><span class="sp"><b>${esc(i > 0 ? p.slice(0, i) : p)}</b>${i > 0 ? `<small>${esc(p.slice(i + 2))}</small>` : ''}</span></div>`; }).join('')}${W.prs.length > 5 ? `<p class="small mute" style="margin:8px 0 0">${L(`aur ${W.prs.length - 5}, History me dekho`, `and ${W.prs.length - 5} more in History`)}</p>` : ''}</div>` : ''}
       <div class="card mw-list"><p class="h">${L('Kis muscle ke kitne sets', 'Sets per muscle')}</p>
         ${shown.map(m => { const x = W.mus[m].n; return `<button type="button" data-mus="${m}"><span>${MUS.NAMES[m]}</span><i aria-hidden="true"><u class="mw-c${mwLvl(x)}" style="width:${Math.max(4, x / max * 100)}%"></u></i><b>${mwN(x)}</b></button>`; }).join('') || `<p class="small mute" style="margin:0">${L('Abhi koi set nahi.', 'No sets yet.')}</p>`}
@@ -5481,22 +5489,22 @@ function vProgWeek() {
 /* one muscle: its sets in the shown week and where they came from, when it was last trained, exercises for it */
 function mwSheet(m) {
   const W = mwSum(monOf(mwOff).getTime(), monOf(mwOff + 1).getTime()), P = mwSum(monOf(mwOff - 1).getTime(), monOf(mwOff).getTime()), x = W.mus[m], p = (P.mus[m] || {}).n || 0;
-  const mainly = e => (musOf(e) || {}).main === m, cnt = new Map(); let last = 0;
-  for (const w of S.workouts) for (const it of w.items) { if (!liftSets(it)) continue; const e = exStay(exById(it.ex)), r = musOf(e); if (!r) continue; if (r.main === m) cnt.set(e.id, (cnt.get(e.id) || 0) + 1); if ((r.main === m || r.help.includes(m)) && w.start > last) last = w.start; }
+  const mainly = e => isMain(musOf(e), m), cnt = new Map(); let last = 0;
+  for (const w of S.workouts) for (const it of w.items) { const e = exStay(exById(it.ex)), r = musOf(e); if (!r || !mwWorth(it, e, r)) continue; if (isMain(r, m)) cnt.set(e.id, (cnt.get(e.id) || 0) + 1); if ((isMain(r, m) || r.help.includes(m)) && w.start > last) last = w.start; }
   const mine = [...cnt].sort((a, b) => b[1] - a[1]).map(([id]) => exById(id)).filter(e => !e.hidden && e.name !== 'Unknown exercise'), done = new Set(x ? x.ex.keys() : []);
-  const idea = [...new Set([...mine, ...LIB.filter(e => !e.hidden && mainly(e))])].filter(e => !done.has(e.id)).slice(0, 3);
+  const idea = [...new Set([...mine, ...LIB.filter(e => !e.hidden && mainly(e))])].filter(e => !done.has(e.id) && e.muscle !== 'Running').slice(0, 3);
   const row = (e, r) => `<button type="button" class="mw-ex" data-ex="${esc(e.id)}">${thumb(e, 'sm')}<span class="sp"><b>${esc(e.name)}</b>${r ? `<small>${r}</small>` : ''}</span></button>`;
   modal(`<div class="mw-sheet" data-noi18n><p class="h">${MUS.NAMES[m]}</p>
     <div class="stat two"><div><b>${mwN(x ? x.n : 0)}</b><span>${mwName(mwOff)} (sets)</span></div><div><b>${mwN(p)}</b><span>${mwOff ? L('Us se pichhle hafte', 'Week before') : L('Pichhle poore hafte', 'All of last week')}</span></div></div>
     <p class="small mute mw-last">${last ? L(`Aakhri baar: ${fmtDate(last)}`, `Last trained: ${fmtDate(last)}`) : L('Ye muscle abhi tak train nahi hua.', 'This muscle has not been trained yet.')}</p>
-    ${x ? `<p class="mw-sub">${L('Kahan se aaye', 'Where they came from')}</p>${[...x.ex].sort((a, b) => b[1] - a[1]).map(([id, n]) => { const e = exById(id); return row(e, `${mwSets(n)}${mainly(e) ? '' : L(' · madad ki, aadha gina', ' · helped, counted as half')}`); }).join('')}` : ''}
+    ${x ? `<p class="mw-sub">${L('Kahan se aaye', 'Where they came from')}</p>${[...x.ex].sort((a, b) => b[1] - a[1]).map(([id, n]) => { const e = exById(id); const t = x.secs.get(id); return row(e, `${mwSets(Math.round(n * 10) / 10)}${t ? ` · ${Math.max(1, Math.round(t / 60))} min` : ''}${mainly(e) ? '' : L(' · madad ki, aadha gina', ' · helped, counted as half')}`); }).join('')}` : ''}
     ${idea.length ? `<p class="mw-sub">${L(`${MUS.NAMES[m]} ke liye exercises`, `Exercises for ${MUS.NAMES[m]}`)}</p>${idea.map(e => row(e, cnt.has(e.id) ? L('Aap pehle kar chuke ho', 'You have done this before') : esc(e.equip || ''))).join('')}` : ''}
     <button class="btn alt wide" data-a="x" type="button" style="margin-top:14px">${L('Band karo', 'Close')}</button></div>`, (e, close) => {
       const r = e.target.closest('[data-ex]'); if (r) return exInfo(exById(r.dataset.ex)); if (e.target.closest('[data-a=x]')) close(); });
 }
 function mwInfo() {
   infoSheet({ ic: 'i', t: L('Sets kaise gine jaate hain', 'How sets are counted'), lead: L('Jis muscle ke zyada sets, uska rang utna gehra.', 'The more sets a muscle gets, the deeper its colour.'),
-    pts: [L('Main muscle ko har set ka <b>1</b>, madad karne wale muscle ko <b>0.5</b>. Jaise Bench Press: Chest 1, Triceps 0.5.', 'The main muscle gets <b>1</b> per set, a helping muscle <b>0.5</b>. Bench Press, for example: Chest 1, Triceps 0.5.'), L('Warm-up sets, cardio, running aur stretching nahi gine jaate.', 'Warm-up sets, cardio, running and stretching are not counted.'), L('Hafta Monday se Sunday tak hai.', 'A week runs from Monday to Sunday.'), L('Body ke kisi bhi muscle par tap karke uski exercises dekho.', 'Tap any muscle on the body to see its exercises.')] });
+    pts: [L('Main muscle ko har set ka <b>1</b>, madad karne wale muscle ko <b>0.5</b>. Jaise Bench Press: Chest 1, Triceps 0.5.', 'The main muscle gets <b>1</b> per set, a helping muscle <b>0.5</b>. Bench Press, for example: Chest 1, Triceps 0.5.'), L('Running time se ginti hai: <b>10 min = 1 set</b> calves aur quads ko, aadha hamstrings aur glutes ko. Walk ka aadha ginta hai.', 'Running counts by time: <b>10 min = 1 set</b> for calves and quads, half for hamstrings and glutes. A walk counts half of that.'), L('Total sets me sirf strength ke sets hain. Warm-up sets, cardio machines aur stretching nahi gine jaate.', 'Total sets has strength sets only. Warm-up sets, cardio machines and stretching are not counted.'), L('Hafta Monday se Sunday tak hai.', 'A week runs from Monday to Sunday.'), L('Body ke kisi bhi muscle par tap karke uski exercises dekho.', 'Tap any muscle on the body to see its exercises.')] });
 }
 function vProgress() {
   const used = [...new Set(S.workouts.flatMap(w => w.items.map(it => it.ex)))].map(exById).sort((a, b) => a.name.localeCompare(b.name));
