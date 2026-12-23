@@ -735,6 +735,8 @@ input.in.bad{border-color:var(--bad);box-shadow:0 0 0 3px rgba(255,90,100,.18)}
 .info-hero{position:relative}
 .info-hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}
 .info-hero video.on{opacity:1}
+/* phone: the video goes from edge to edge (only pages with a video: the older photos are 320 px and would look blurred this big) */
+@media (max-width:599px){html[data-theme] .info-hero.film{width:100%;height:auto;aspect-ratio:1;margin:0;border:0;border-radius:0;box-shadow:none}}
 .info-play{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;display:grid;place-items:center;border-radius:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .info-play i{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:rgba(12,13,16,.72);color:#fff;visibility:hidden}
 .info-play.on i{visibility:visible}
