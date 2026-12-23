@@ -1452,7 +1452,7 @@ const ptKeep = () => { if (PT && USER) try { localStorage.setItem(ptKey(USER.uid
 /* the choices on the form; labels mix Hinglish and English, the stored values stay short English keys */
 const PTO = { /* answers are always English (questions follow the app language) */
   train: [['gym', 'Gym', 'Weights and strength'], ['run', 'Running', 'Running only'], ['both', 'Hybrid', 'Gym + running']],
-  goal: [['fatloss', 'Fat loss', 'Lose body fat'], ['muscle', 'Muscle gain', 'Build size and strength'], ['stamina', 'Running stamina', 'Run longer and easier'], ['marathon', 'Marathon prep', 'Get ready for a race'], ['general', 'General fitness', 'Stay fit and active']],
+  goal: [['fatloss', 'Fat loss', 'Lose body fat'], ['muscle', 'Muscle gain', 'Build size and strength'], ['gain', 'Weight gain', 'Put on healthy weight'], ['stamina', 'Running stamina', 'Run longer and easier'], ['marathon', 'Marathon prep', 'Get ready for a race'], ['general', 'General fitness', 'Stay fit and active']],
   level: [['beginner', 'Beginner', 'Just started / under 6 months'], ['intermediate', 'Intermediate', '6 months – 2 years, regular'], ['advanced', 'Advanced', 'Over 2 years, solid form']],
   runLevel: [['beginner', 'Beginner', 'New, or can\'t run 5 km non-stop yet'], ['intermediate', 'Intermediate', 'Run 5–10 km regularly'], ['advanced', 'Advanced', 'Half marathon or more']],
   setup: [['gym', 'Commercial gym'], ['home_none', 'Home, no equipment'], ['home_db', 'Home, dumbbells / bands'], ['run_only', 'Running only (track or road)']],
@@ -2391,6 +2391,7 @@ function ptCheck() {
     const w = num(v.weightKg), t = num(v.targetKg);
     if (!(w >= 25 && w <= 250)) E.weightKg = 'Weight 25 se 250 kg ke beech likho.';
     if (!(t >= 25 && t <= 250)) E.targetKg = 'Target weight 25 se 250 kg ke beech likho.';
+    if (v.goals[0] === 'gain' && w >= 25 && t >= 25 && t <= w) E.targetKg = L('Weight gain chuna hai, to target weight abhi ke weight se zyada likho.', 'You picked weight gain, so the target must be more than your weight now.');
     if (!v.goals.length) E.goals = 'Kam se kam ek goal chuno.';
     if (!v.train) E.train = 'Gym, Running ya Hybrid me se chuno.';
     for (const [k, m] of [['smoke', 'Smoking ke liye kuch chuno.'], ['alcohol', 'Alcohol ke liye kuch chuno.'], ...(v.train !== 'run' ? [['level', v.train === 'both' ? L('Gym ka level chuno.', 'Pick your gym level.') : 'Level chuno.']] : []), ...(v.train && v.train !== 'gym' ? [['runLevel', L('Running ka level chuno.', 'Pick your running level.')]] : []), ['daysPerWeek', 'Din chuno.'], ['sessionMin', 'Session ka time chuno.'], ['setup', 'Kahan train karoge, ye chuno.'], ['diet', 'Diet chuno.'], ['job', 'Kaam kaisa hai, ye chuno.']]) if (!v[k]) E[k] = m;
