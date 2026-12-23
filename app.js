@@ -423,6 +423,13 @@ function keepHere() {
   try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { toast('Phone me save nahi hua: storage bhari ho sakti hai.'); }
   try { localStorage.setItem('arclog_dirty_' + USER.uid, String(Date.now())); } catch (e) { }   /* v151: marked here too, for when cloud.js is not there (yet): slow or no internet */
 }
+/* logout: the page stays open (no reload), so nothing of this login may stay in it for the next one: drafts, search, open pages, rest timer, the drawn page */
+function pageFresh() {
+  stopRest(); if (TOUR) tourEnd(); cwSync();
+  editing = editSnap = viewing = hDraft = CUR = histMonth = progEx = PLDAY = DL = null; DLU = hDraft0 = rQuery = ''; rSearchOn = prShowAll = false; CURMODE = 'active'; progTab = 'graph'; MSEL = 'weightKg'; RMON = 0;
+  expanded.clear(); for (const o of [SCROLL, TABSUB]) for (const k in o) delete o[k];
+  const v = $('view'); v.innerHTML = ''; v.onclick = v.onkeydown = v.oninput = v.onchange = null;
+}
 /* Called by cloud.js */
 const App = {
   fresh, render: () => render(), lib: () => LIB, ptReload: () => ptLoad(true),
@@ -435,7 +442,7 @@ const App = {
   trashFit: l => trashFit(l),
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine') || ptDirty() || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ''),
   dropData(uid) { if (USER && USER.uid === uid) { S = null; PT = null; PTD = null; tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } },
-  loggedOut() { S = null; USER = null; ACC = null; PT = null; PTD = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } showApp(false); profBtn(); },
+  loggedOut() { S = null; USER = null; ACC = null; PT = null; PTD = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } pageFresh(); showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
   profileErr: (n, a, g, ph) => profileErr(n, a, g, ph), normPhone: x => normPhone(x),
   setCoachPic: p => setCoachPic(p),
