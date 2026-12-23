@@ -352,6 +352,8 @@ const ROW_BACK = false;   /* v155: true = undo the Barbell Row merge */
 { const by = n => LIB.find(e => e.name === n);
   const lh = by('Cable Fly (Low to High)'); if (lh) lh.hidden = true;
   const hl = by('Cable Fly (High to Low)'); if (hl) { hl.imgName = hl.name; hl.name = 'Decline Cable Fly'; }
+  /* the mid one of the three cable flies; the photo, video and steps still come from the old name */
+  const cc = by('Cable Crossover'); if (cc) { cc.imgName = cc.name; cc.name = 'Cable Crossover (Mid Fly)'; }
   /* v77: dips named by the bars they use; the photo and steps still come from the old name */
   const cd = by('Chest Dip'); if (cd) { cd.imgName = cd.name; cd.name = 'Chest Parallel Bar Dip'; }
   /* v90: variants side by side, so the old ones say what they use */
