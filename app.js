@@ -10,16 +10,19 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* v104: clock times always show as 12-hour am/pm. Data keeps "HH:MM" (24 h); t12 turns it into "7:30 am".
    tp12 draws an hour / minute / am-pm picker that writes "HH:MM" into a hidden input carrying the given attributes,
-   and fires input + change on it, so the form code that listens on the hidden input keeps working. */
+   and fires input + change on it, so the form code that listens on the hidden input keeps working.
+   night = a bedtime: an empty picker starts on pm, and hours 12 to 4 turn it to am (12 pm would be noon) until am / pm is picked by hand. */
 const t12 = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '').trim()); if (!m) return String(s || ''); const h = +m[1] % 24; return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`; };
-const tp12 = (attrs, val, label, step = 5) => {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(val || '')), H = m ? +m[1] % 24 : null, M = m ? +m[2] : null, ap = H == null ? '' : H < 12 ? 'am' : 'pm', h12 = H == null ? '' : (H % 12 || 12);
+const tp12 = (attrs, val, label, step = 5, night = false) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(val || '')), H = m ? +m[1] % 24 : null, M = m ? +m[2] : null, ap = H == null ? (night ? 'pm' : '') : H < 12 ? 'am' : 'pm', h12 = H == null ? '' : (H % 12 || 12);
   const mins = []; for (let i = 0; i < 60; i += step) mins.push(i); if (M != null && !mins.includes(M)) mins.push(M); mins.sort((a, b) => a - b);
   const id = (/\bid="([^"]+)"/.exec(attrs) || [])[1], hid = id ? ` id="${id}_h"` : '';
-  return `<span class="tp12" role="group" aria-label="${esc(label)}"><select class="in tp-h"${hid} aria-label="${esc(label)}: hour"><option value="">--</option>${Array.from({ length: 12 }, (_, i) => i + 1).map(n => `<option value="${n}"${n === h12 ? ' selected' : ''}>${n}</option>`).join('')}</select><b aria-hidden="true">:</b><select class="in tp-m" aria-label="${esc(label)}: minute">${mins.map(n => `<option value="${n}"${n === M ? ' selected' : ''}>${String(n).padStart(2, '0')}</option>`).join('')}</select><select class="in tp-ap" aria-label="${esc(label)}: am or pm"><option value="am"${ap !== 'pm' ? ' selected' : ''}>am</option><option value="pm"${ap === 'pm' ? ' selected' : ''}>pm</option></select><input type="hidden" ${attrs} value="${m ? String(H).padStart(2, '0') + ':' + m[2] : ''}"></span>`;
+  return `<span class="tp12"${night && !m ? ' data-night' : ''} role="group" aria-label="${esc(label)}"><select class="in tp-h"${hid} aria-label="${esc(label)}: hour"><option value="">--</option>${Array.from({ length: 12 }, (_, i) => i + 1).map(n => `<option value="${n}"${n === h12 ? ' selected' : ''}>${n}</option>`).join('')}</select><b aria-hidden="true">:</b><select class="in tp-m" aria-label="${esc(label)}: minute">${mins.map(n => `<option value="${n}"${n === M ? ' selected' : ''}>${String(n).padStart(2, '0')}</option>`).join('')}</select><select class="in tp-ap" aria-label="${esc(label)}: am or pm"><option value="am"${ap !== 'pm' ? ' selected' : ''}>am</option><option value="pm"${ap === 'pm' ? ' selected' : ''}>pm</option></select><input type="hidden" ${attrs} value="${m ? String(H).padStart(2, '0') + ':' + m[2] : ''}"></span>`;
 };
 document.addEventListener('change', e => {
   const g = e.target.closest && e.target.closest('.tp12'); if (!g || e.target.type === 'hidden') return;
+  if (e.target.matches('.tp-ap')) g.removeAttribute('data-night');
+  else if (g.hasAttribute('data-night') && e.target.matches('.tp-h')) { const n = +e.target.value; g.querySelector('.tp-ap').value = n === 12 || (n >= 1 && n <= 4) ? 'am' : 'pm'; }
   const h = g.querySelector('.tp-h').value, mm = g.querySelector('.tp-m').value, ap = g.querySelector('.tp-ap').value, out = g.querySelector('input[type=hidden]');
   out.value = h === '' ? '' : `${String((+h % 12) + (ap === 'pm' ? 12 : 0)).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   out.dispatchEvent(new Event('input', { bubbles: true })); out.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1823,7 +1826,7 @@ function vPTDiet() {
       <textarea class="in" id="dfAv" data-f="avoidNote" rows="2" maxlength="300" placeholder="${L('Detail likho: jaise doodh se pet kharab, mushroom pasand nahi', 'Details: e.g. milk upsets my stomach, I don\'t like mushrooms')}" aria-label="${L('Jo nahi khate uski detail', 'Details')}">${esc(v.avoidNote)}</textarea>${fErr('avoid')}</fieldset>
     <fieldset class="card"><legend class="h">${L('Routine', 'Routine')}</legend>
       <div class="he-two"><div><label class="l" for="dfWk_h">${L('Uthne ka time', 'Wake-up time')}</label>${tp12('id="dfWk" data-f="wake"', v.wake, L('Uthne ka time', 'Wake-up time'))}</div>
-        <div><label class="l" for="dfSl_h">${L('Sone ka time', 'Bedtime')}</label>${tp12('id="dfSl" data-f="sleep"', v.sleep, L('Sone ka time', 'Bedtime'))}</div></div>${fErr('wake')}
+        <div><label class="l" for="dfSl_h">${L('Sone ka time', 'Bedtime')}</label>${tp12('id="dfSl" data-f="sleep"', v.sleep, L('Sone ka time', 'Bedtime'), 5, true)}</div></div>${fErr('wake')}
       <p class="l">${L('Workout kab karte ho?', 'When do you work out?')}</p>${chips('trainTime', PTO.dTrain, v.trainTime)}${fErr('trainTime')}
       <p class="l">${L('Khana kaun banata hai?', 'Who cooks your food?')}</p>${chips('cook', PTO.cook, v.cook, false, 'col')}${fErr('cook')}
       <p class="l">${L('Bahar ka khana kitni baar?', 'How often do you eat out?')}</p>${chips('outside', PTO.outside, v.outside, false, 'col')}${fErr('outside')}
