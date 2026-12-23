@@ -423,6 +423,16 @@ function keepHere() {
   try { localStorage.setItem(userKey(USER.uid), JSON.stringify(S)); } catch (e) { toast('Phone me save nahi hua: storage bhari ho sakti hai.'); }
   try { localStorage.setItem('arclog_dirty_' + USER.uid, String(Date.now())); } catch (e) { }   /* v151: marked here too, for when cloud.js is not there (yet): slow or no internet */
 }
+/* logout: the page stays open (no reload), so nothing of this login may stay in it for the next one: drafts, search, open pages, rest timer, the drawn page */
+let LOGN = 0;   /* counts logouts: an answer that comes after one belongs to the old login and is dropped */
+function pageFresh() {
+  LOGN++; ptBusy = 0; document.body.classList.remove('ptg'); delete document.body.dataset.tab;
+  try { for (const k of ['arc_sel', 'arc_snap', 'arc_pick', 'arc_hm', 'arc_pf_later']) sessionStorage.removeItem(k); } catch (e) { }
+  stopRest(); if (TOUR) tourEnd(); cwSync();
+  editing = editSnap = viewing = hDraft = CUR = histMonth = progEx = PLDAY = DL = null; DLU = hDraft0 = rQuery = ''; rSearchOn = prShowAll = false; CURMODE = 'active'; progTab = 'week'; mwOff = 0; mwAll = false; MSEL = 'weightKg'; RMON = 0;
+  expanded.clear(); for (const o of [SCROLL, TABSUB]) for (const k in o) delete o[k];
+  const v = $('view'); v.innerHTML = ''; v.onclick = v.onkeydown = v.oninput = v.onchange = null;
+}
 /* Called by cloud.js */
 const App = {
   fresh, render: () => render(), lib: () => LIB, ptReload: () => ptLoad(true),
@@ -435,7 +445,7 @@ const App = {
   trashFit: l => trashFit(l),
   busy: () => !!document.querySelector('.modal') || (tab === 'workout' && sub === 'routine') || ptDirty() || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ''),
   dropData(uid) { if (USER && USER.uid === uid) { S = null; PT = null; PTD = null; tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } } },
-  loggedOut() { S = null; USER = null; ACC = null; PT = null; PTD = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } showApp(false); profBtn(); },
+  loggedOut() { S = null; USER = null; ACC = null; PT = null; PTD = null; document.querySelectorAll('.modal, .modal-ghost').forEach(m => m.remove()); tab = 'workout'; sub = null; try { history.replaceState(ROOT, ''); } catch (e) { } pageFresh(); showApp(false); profBtn(); },
   setAccess(a) { setAccess(a); }, accMode: () => accMode(), access: () => ACC,
   profileErr: (n, a, g, ph) => profileErr(n, a, g, ph), normPhone: x => normPhone(x),
   setCoachPic: p => setCoachPic(p),
@@ -481,7 +491,7 @@ document.addEventListener('click', e => { const b = e.target.closest('.gpick [da
 const focusField = el => { if (!el) return; if (el.type === 'hidden') { const b = document.querySelector(`[data-gfor="${el.id}"] [data-gv]`); if (b) b.focus(); } else el.focus(); };
 window.focusField = focusField;
 const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '🙂';
-function profBtn() { const b = $('profBtn'); if (!b) return; if (!S || !USER) { b.hidden = true; return; }
+function profBtn() { const b = $('profBtn'); if (!b) return; if (!S || !USER) { b.hidden = true; b.textContent = ''; return; }
   const p = S.profile; b.hidden = false; b.innerHTML = `<span class="pb-av">${esc(p ? initials(p.name) : '🙂')}</span><span class="pb-nm">${esc(p ? p.name.split(' ')[0] : 'Profile')}</span>`;
   b.setAttribute('aria-label', 'Profile kholo'); }
 function profileSheet(first) {
@@ -524,7 +534,7 @@ function phoneAdopt() {
 function profSync() { const p = S && S.profile; if (!p || !ACC || ACC.admin || !window.cloudProfile) return;
   if (ACC.phone && ACC.phone !== p.phone && (ACC.phoneAt || 0) > (p.phoneAt || 0)) return;   /* admin's newer number wins */
   if (ACC.name === p.name && (ACC.phone || '') === (p.phone || '') && (ACC.age || null) === (p.age || null) && (ACC.gender || '') === (p.gender || '')) return;
-  window.cloudProfile(p).then(ok => { if (ok && ACC) { Object.assign(ACC, { name: p.name, phone: p.phone || '', phoneAt: p.phoneAt || 0, age: p.age || null, gender: p.gender || '' }); try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { } } }); }
+  const n0 = LOGN; window.cloudProfile(p).then(ok => { if (LOGN === n0 && ok && ACC) { Object.assign(ACC, { name: p.name, phone: p.phone || '', phoneAt: p.phoneAt || 0, age: p.age || null, gender: p.gender || '' }); try { localStorage.setItem(accKey(USER.uid), JSON.stringify(ACC)); } catch (e) { } } }); }
 const TRASH_DAYS = 30;
 /* deleted saved workouts and history workouts wait here for 30 days, then go for good */
 function trashPut(kind, item) { if (!item) return; S.trash = trashFit([{ id: uid(), kind, at: Date.now(), item: JSON.parse(JSON.stringify(item)) }, ...(S.trash || [])]); }
@@ -1447,7 +1457,7 @@ function render() {
    Data lives in pt/{uid} and pt/{uid}/checkins/{Sunday YYYY-MM-DD} (cloud.js); only the client and the admin can read it.
    A copy stays on the phone (arclog_pt_<uid>) so the tab opens fast and works offline. */
 const isPT = () => !!(ACC && ACC.pt && !ACC.admin);
-let PT = null, ptBusy = false, PTD = null;   /* PT = { uid, at, doc, checks, err }, PTD = the open form's draft */
+let PT = null, ptBusy = 0, PTD = null;   /* PT = { uid, at, doc, checks, err }, PTD = the open form's draft */
 const ptKey = u => 'arclog_pt_' + u;
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const sundayOf = (t = new Date()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; };
@@ -1462,14 +1472,14 @@ function ptLoad(force) {
   if (!PT || PT.uid !== USER.uid) { try { const c = JSON.parse(localStorage.getItem(ptKey(USER.uid)) || 'null'); PT = c && c.uid === USER.uid ? { ...c, at: 0 } : null; } catch (e) { PT = null; } }
   if (!window.cloudPT || ptBusy) return;
   if (PT && PT.uid === USER.uid && !force && Date.now() - PT.at < 60000) return;
-  ptBusy = true; const u0 = USER.uid, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm, PT.cnotes, PT.meas]);
-  window.cloudPT.get().then(r => { if (!USER || USER.uid !== u0) return; const wasDiet = PT && PT.diet; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {}, plan: r.plan === undefined ? (PT && PT.plan) || null : r.plan,
+  const u0 = USER.uid, busy = ptBusy = Math.random(), n0 = LOGN, before = JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm, PT.cnotes, PT.meas]);
+  window.cloudPT.get().then(r => { if (LOGN !== n0 || !USER || USER.uid !== u0) return; const wasDiet = PT && PT.diet; PT = { uid: u0, at: Date.now(), doc: r.doc, checks: r.checks, reports: r.reports || (PT && PT.reports) || {}, plan: r.plan === undefined ? (PT && PT.plan) || null : r.plan,
       diet: r.diet === undefined ? (PT && PT.diet) || null : r.diet, dietForm: r.dietForm === undefined ? (PT && PT.dietForm) || null : r.dietForm,
       cnotes: r.cnotes === undefined ? (PT && PT.cnotes) || {} : r.cnotes, meas: r.meas === undefined ? (PT && PT.meas) || [] : r.meas };
     if (dlMerge(r.dlog)) PT.dlch = Date.now(); if (dtCarry(wasDiet, PT.diet)) PT.dlch = Date.now();
     try { localStorage.setItem(ptKey(u0), JSON.stringify(PT)); } catch (e) { } })
-    .catch(() => { if (!USER || USER.uid !== u0) return; PT = PT && PT.uid === u0 ? { ...PT, at: Date.now(), err: !PT.doc && !PT.checks.length } : { uid: u0, at: Date.now(), doc: null, checks: [], err: true }; })
-    .finally(() => { ptBusy = false; if (!USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm, PT.cnotes, PT.meas]) === before && !(PT && PT.dlch > Date.now() - 5000) && !(PT && PT.err)) return;
+    .catch(() => { if (LOGN !== n0 || !USER || USER.uid !== u0) return; PT = PT && PT.uid === u0 ? { ...PT, at: Date.now(), err: !PT.doc && !PT.checks.length } : { uid: u0, at: Date.now(), doc: null, checks: [], err: true }; })
+    .finally(() => { if (ptBusy === busy) ptBusy = 0; if (LOGN !== n0 || !USER || USER.uid !== u0 || JSON.stringify(PT && [PT.doc, PT.checks, PT.reports, PT.plan, PT.diet, PT.dietForm, PT.cnotes, PT.meas]) === before && !(PT && PT.dlch > Date.now() - 5000) && !(PT && PT.err)) return;
       if (S && !LOCKED() && !document.querySelector('.modal') && ((tab === 'pt' && !ptDirty()) || (tab === 'workout' && !sub && !S.active) || (tab === 'history' && !String(sub || '').startsWith('e:')))) render(); });
 }
 const ptKeep = () => { if (PT && USER) try { localStorage.setItem(ptKey(USER.uid), JSON.stringify(PT)); } catch (e) { } };
@@ -1714,8 +1724,8 @@ function dlMerge(cloud) { if (!cloud || !USER) return false; const A = dlAll(); 
   const old = ymd(new Date(Date.now() - 40 * 864e5)); for (const k of Object.keys(A)) if (k < old) { delete A[k]; ch = true; }
   if (ch) try { localStorage.setItem(dlKey(), JSON.stringify(A)); } catch (e) { } return ch; }
 const dlGet = id => dlAll()[id] || null;
-function dlPut(id, rec) { const A = dlAll(); A[id] = { ...rec, at: Date.now(), pend: 1, mine: 1 }; try { localStorage.setItem(dlKey(), JSON.stringify(A)); } catch (e) { }
-  if (window.cloudPT && window.cloudPT.dayLog) window.cloudPT.dayLog(id, rec).then(r => { if (r !== 'queued' && A[id]) { delete A[id].pend; try { localStorage.setItem(dlKey(), JSON.stringify(A)); } catch (e) { } } }).catch(() => { }); }
+function dlPut(id, rec) { const A = dlAll(), n0 = LOGN; A[id] = { ...rec, at: Date.now(), pend: 1, mine: 1 }; try { localStorage.setItem(dlKey(), JSON.stringify(A)); } catch (e) { }
+  if (window.cloudPT && window.cloudPT.dayLog) window.cloudPT.dayLog(id, rec).then(r => { if (LOGN === n0 && r !== 'queued' && A[id]) { delete A[id].pend; try { localStorage.setItem(dlKey(), JSON.stringify(A)); } catch (e) { } } }).catch(() => { }); }
 const dtNum = v => Math.round(+v || 0);
 const optSum = o => (o && Array.isArray(o.items) ? o.items : []).reduce((t, x) => ({ kcal: t.kcal + (+x.kcal || 0), p: t.p + (+x.p || 0), c: t.c + (+x.c || 0), f: t.f + (+x.f || 0) }), { kcal: 0, p: 0, c: 0, f: 0 });
 const dtQty = x => { const q = +x.q; return q ? `${+q.toFixed(2)} ${x.u || ''}`.trim() : ''; };
@@ -1886,8 +1896,8 @@ function vPTOpt() {
         <p class="small pt-err" id="ptRqErr" role="alert"></p>
         <div class="pt-acts"><button class="btn wide" data-a="ptReq" type="button">Apply for PT</button>${waBtn('pt', 'alt')}</div></div>`}`;
   view.onclick = async e => { const b = e.target.closest('[data-a=ptReq]'); if (!b) return;
-    const note = ($('ptRq').value || '').trim(); b.disabled = true; b.textContent = 'Bhej rahe hain…';
-    try { await window.cloudPT.request(note, 'app'); PT = { ...(PT || { uid: USER.uid, checks: [] }), at: Date.now(), err: false, doc: { ...((PT && PT.doc) || {}), requestAt: Date.now(), requestNote: note } }; ptKeep(); toast('PT ke liye apply ho gaya ✓'); render(); }
+    const note = ($('ptRq').value || '').trim(); b.disabled = true; b.textContent = 'Bhej rahe hain…'; const n0 = LOGN;
+    try { await window.cloudPT.request(note, 'app'); if (LOGN !== n0) return; PT = { ...(PT || { uid: USER.uid, checks: [] }), at: Date.now(), err: false, doc: { ...((PT && PT.doc) || {}), requestAt: Date.now(), requestNote: note } }; ptKeep(); toast('PT ke liye apply ho gaya ✓'); render(); }
     catch (x) { b.disabled = false; b.textContent = 'Apply for PT'; $('ptRqErr').textContent = 'Request nahi gayi. Internet check karke dobara try karo.'; } };
 }
 /* PT client: form first, then the check-in, this week and the form summary */
@@ -2483,27 +2493,27 @@ async function ptSave(noNav) {
   if (keys.length) { const p = view.querySelector('.pt-err[id^=pe_]:not(:empty)'); if (p) { p.scrollIntoView({ block: 'center', behavior: 'smooth' }); const f = p.previousElementSibling && p.previousElementSibling.matches('input,select,textarea') ? p.previousElementSibling : null; if (f) setTimeout(() => f.focus({ preventScroll: true }), 300); }
     toast(keys.length === 1 ? L('Ek cheez baaki hai, laal likha dekho', '1 thing is missing, see the red text') : L(keys.length + ' cheezein baaki hain, laal likha dekho', keys.length + ' things are missing, see the red text'), 'bad'); return false; }
   const v = PTD.v, btn = view.querySelector('[data-a=ptSave]'), txt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Save ho raha hai…'; }
-  const clip = (s, n) => String(s || '').trim().slice(0, n);
+  const clip = (s, n) => String(s || '').trim().slice(0, n), n0 = LOGN;
   try {
     if (PTD.kind === 'form') {
       const cm = v.hUnit === 'cm' ? ptNum(v.heightCm) : (ptNum(v.ft) * 12 + (+v.inch || 0)) * 2.54, first = !ptSubmitted();
       const a = { name: clip(v.name, 40).replace(/\s+/g, ' '), age: +v.age, gender: v.gender, hUnit: v.hUnit, heightCm: Math.round(cm * 10) / 10, weightKg: kg1(ptNum(v.weightKg)), targetKg: kg1(ptNum(v.targetKg)),
         train: v.train, goals: v.goals.slice(0, 5), ...(v.train !== 'run' ? { level: v.level } : {}), ...(v.train !== 'gym' ? { runLevel: v.runLevel } : {}), ...rcOut(v), daysPerWeek: +v.daysPerWeek, ...(v.offDays && v.offDays.length ? { offDays: v.offDays.map(Number).sort() } : {}), sessionMin: +v.sessionMin, setup: v.setup, injuries: v.injuries.slice(0, 10), injuryNote: clip(v.injuryNote, 500),
         conditions: v.conditions.slice(0, 8), conditionNote: clip(v.conditionNote, 500), diet: v.diet, sleepHrs: Math.round(ptNum(v.sleepHrs) * 2) / 2, job: v.job, smoke: v.smoke, alcohol: v.alcohol, ...(v.tobacco ? { tobacco: v.tobacco } : {}), habitNote: clip(v.habitNote, 500) };
-      const r = await window.cloudPT.saveA(a, first);
+      const r = await window.cloudPT.saveA(a, first); if (LOGN !== n0) return false;
       PT.doc = { ...(PT.doc || {}), a, submittedAt: first ? Date.now() : PT.doc.submittedAt, updatedAt: Date.now() }; ptKeep(); PTD = null; ptDraftDrop('form');
       if (a.daysPerWeek) syncWeeklyGoal(a.daysPerWeek, 'form');
       toast(r === 'queued' ? 'Phone me save hua, net aate hi Abhinav ko chala jayega' : first ? 'Form Abhinav ko chala gaya ✓' : 'Form save ho gaya ✓');
     } else if (PTD.kind === 'diet') {
       const first = !dfDone(), f = { diet: v.diet, meals: +v.meals, dayFood: clip(v.dayFood, 800), likes: clip(v.likes, 300), avoid: v.avoid.slice(0, 8), avoidNote: clip(v.avoidNote, 300), wake: v.wake, sleep: v.sleep, trainTime: v.trainTime,
         cook: v.cook, outside: v.outside, budget: v.budget, water: Math.round(ptNum(v.water) * 2) / 2, tea: Math.round(ptNum(v.tea)), supps: v.supps.slice(0, 7), suppNote: clip(v.suppNote, 300), note: clip(v.note, 400) };
-      const r = await window.cloudPT.saveDF(f, first);
+      const r = await window.cloudPT.saveDF(f, first); if (LOGN !== n0) return false;
       PT.dietForm = { f, at: first ? Date.now() : PT.dietForm.at, updatedAt: Date.now() }; ptKeep(); PTD = null; ptDraftDrop('diet');
       toast(r === 'queued' ? L('Phone me save hua, net aate hi Abhinav ko chala jayega', 'Saved on the phone; it goes to Abhinav when you are online') : first ? L('Diet form Abhinav ko chala gaya ✓', 'Diet form sent to Abhinav ✓') : L('Diet form save ho gaya ✓', 'Diet form saved ✓'));
     } else if (PTD.kind === 'meas') {
       const id = ym(), old = measThis(), c = { note: clip(v.note, 300) };
       for (const [k] of MS) { const s = String(v[k] ?? '').trim(); c[k] = s === '' ? null : kg1(ptNum(s)); }
-      const r = await window.cloudPT.meas(id, c, !old);
+      const r = await window.cloudPT.meas(id, c, !old); if (LOGN !== n0) return false;
       PT.meas = [...(PT.meas || []).filter(x => x.id !== id), { ...c, id, at: old ? old.at : Date.now(), updatedAt: Date.now() }].sort((x, y) => x.id < y.id ? -1 : 1); ptKeep(); PTD = null; ptDraftDrop('meas');
       toast(r === 'queued' ? L('Phone me save hua, net aate hi chala jayega', 'Saved on the phone; it goes up when you are online') : L('Measurements save ho gaye ✓', 'Measurements saved ✓'));
     } else {
@@ -2511,7 +2521,7 @@ async function ptSave(noNav) {
       const c = { week: old ? old.week : PT.checks.filter(x => x.id < id).length + 1, weightKg: kg1(ptNum(v.weightKg)), energy: +v.energy, pain: !!v.pain, painNote: v.pain ? clip(v.painNote, 500) : '',
         feedback: v.feedback, feedbackNote: clip(v.feedbackNote, 500), nextDays: +v.nextDays, nextNote: clip(v.nextNote, 300) };
       const dw = dietForCi(id); if (dw) Object.assign(c, { dietPct: dw.pct, dietDone: dw.done, dietTot: dw.tot });
-      const r = await window.cloudPT.checkin(id, c, !old);
+      const r = await window.cloudPT.checkin(id, c, !old); if (LOGN !== n0) return false;
       PT.checks = [...PT.checks.filter(x => x.id !== id), { ...c, id, at: old ? old.at : Date.now(), updatedAt: Date.now() }].sort((x, y) => x.id < y.id ? -1 : 1); ptKeep(); PTD = null; ptDraftDrop('ci');
       if (c.nextDays > 0) syncWeeklyGoal(c.nextDays, 'ci');
       toast(r === 'queued' ? 'Phone me save hua, net aate hi chala jayega' : old ? 'Check-in save ho gaya ✓' : 'Check-in Abhinav ko chala gaya ✓');
@@ -2519,6 +2529,7 @@ async function ptSave(noNav) {
     if (!noNav && tab === 'pt' && PTSUB(sub)) history.back();
     return true;
   } catch (x) {
+    if (LOGN !== n0) return false;
     if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = txt; }
     toast(x && x.code === 'permission-denied' ? 'Save nahi hua: PT abhi chalu nahi hai ya plan khatam hai. Abhinav se baat karo.' : 'Save nahi hua. Internet check karke dobara try karo.', 'bad');
     return false;
