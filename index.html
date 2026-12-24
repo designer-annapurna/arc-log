@@ -1401,6 +1401,7 @@ html[data-theme="light"] .pt-steps li:not(:last-child)::after{background:#bbf7d0
 @keyframes ovSpin{to{transform:rotate(360deg)}}
 .ov-empty{position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px 14px;border-radius:18px;background:rgba(14,17,24,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 30px rgba(0,0,0,.42)}
 .ov-empty[hidden]{display:none}
+.ov-empty.low{top:92%;padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}.ov-empty.low .ov-empty-lbl{display:none}
 .ov-empty-lbl{font-size:11px;font-weight:700;color:rgba(255,255,255,.78);letter-spacing:.3px}
 .ov-empty-btns{display:flex;gap:8px}
 .ov-empty-btns button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.09);color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
@@ -1417,9 +1418,9 @@ html[data-theme="light"] .pt-steps li:not(:last-child)::after{background:#bbf7d0
 .ov-sep{width:1px;height:22px;background:rgba(255,255,255,.14);flex:none;margin:0 2px}
 .ov-dot{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.26);background:var(--dc,#8ef14a);padding:0;position:relative}
 .ov-dot.on{border-color:#fff;box-shadow:0 0 0 2px rgba(142,241,74,.65)}
-.ov-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding-top:2px;border-top:1px solid rgba(255,255,255,.07)}
+.ov-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding-top:2px;border-top:1px solid rgba(255,255,255,.07)}
 .ov-tab{border:0;background:transparent;color:rgba(255,255,255,.58);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px 2px;font-size:10px;font-weight:700;letter-spacing:.2px;border-radius:10px}
-.ov-tab svg{width:19px;height:19px}
+.ov-tab[hidden]{display:none}.ov-tab svg{width:19px;height:19px}
 .ov-tab.on{color:#8ef14a;background:rgba(142,241,74,.08)}
 html[data-theme="light"] .pc-adv{background:#f8faf9;border-color:#c3d0c7}
 html[data-theme="light"] .pc-adv summary{color:#334155}
